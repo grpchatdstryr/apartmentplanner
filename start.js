@@ -152,11 +152,16 @@ MY APARTMENT
 function fixLayout(p){
   const R=p.rooms,fixed=[],q=v=>Math.round(v*4)/4;
   R.forEach(r=>{r.x=q(r.x);r.y=q(r.y);r.w=Math.max(1,q(r.w));r.d=Math.max(1,q(r.d))});
-  // snap edges that are almost touching (under 0.6 ft apart)
-  const snap=axis=>{const E=[];R.forEach(r=>{E.push(axis?r.y:r.x);E.push(axis?r.y+r.d:r.x+r.w)});
-    R.forEach(r=>{const a=axis?"y":"x",s=axis?"d":"w";let lo=r[a],hi=r[a]+r[s];
-      E.forEach(e=>{if(e!==lo&&Math.abs(e-lo)<.6){lo=e}if(e!==hi&&Math.abs(e-hi)<.6){hi=e}});
-      if(hi-lo>=1&&(lo!==r[a]||hi!==r[a]+r[s])){r[a]=lo;r[s]=hi-lo;fixed.push(r.n)}})};
+  // line up edges that are almost touching: group nearby edge values, move every member onto one shared line
+  const snap=axis=>{const a=axis?"y":"x",z=axis?"d":"w",E=[];
+    R.forEach(r=>{E.push({r,lo:true,v:r[a]},{r,lo:false,v:r[a]+r[z]})});
+    E.sort((p,q)=>p.v-q.v);
+    const groups=[];E.forEach(e=>{const g=groups[groups.length-1];if(g&&e.v-g[0].v<.6)g.push(e);else groups.push([e])});
+    groups.forEach(g=>{if(g.length<2)return;
+      const cnt=new Map();g.forEach(e=>cnt.set(e.v,(cnt.get(e.v)||0)+1));          // most common value wins, ties go to the middle
+      const vals=[...cnt.keys()].sort((p,q)=>cnt.get(q)-cnt.get(p)||p-q),best=cnt.get(vals[0]),top=vals.filter(v=>cnt.get(v)===best),line=top[Math.floor((top.length-1)/2)];
+      g.forEach(e=>{if(e.v===line)return;const r=e.r,hi=r[a]+r[z];
+        if(e.lo){if(hi-line>=1){r[a]=line;r[z]=hi-line;fixed.push(r.n)}}else{if(line-r[a]>=1){r[z]=line-r[a];fixed.push(r.n)}}})})};
   snap(0);snap(1);
   // top-left corner at 0,0
   const mx=Math.min(...R.map(r=>r.x)),my=Math.min(...R.map(r=>r.y));

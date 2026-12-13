@@ -465,6 +465,7 @@ cv.addEventListener("pointerdown",()=>{try{window.focus();cv.focus({preventScrol
 cv.addEventListener("pointerdown",e=>{
   if(e.button!==0||VIEW)return;
   down={x:e.clientX,y:e.clientY};aim(e);
+  if(MODE==="walls"&&wallDown(e))return;
   if(MODE)return;
   const hit=pickHit();
   if(hit&&hit.object.userData.k==="art"&&!locked("art",plan().art[hit.object.userData.i])){
@@ -508,6 +509,7 @@ cv.addEventListener("pointermove",e=>{
 cv.addEventListener("pointerup",e=>{
   if(VIEW||(WALK&&!drag)){down=null;return}
   const moved=down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>5;
+  if(wallDrag){wallUp();down=null;return}
   if(MODE){if(down&&!moved)modeClick(e);down=null;return}
   if(drag){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
     if(d.moved&&moved){persist();build();renderCard()}else{hist.pop();if(redoBak)redo=redoBak;updUR()}down=null;return}
@@ -540,12 +542,58 @@ function setMode(m){
   MODE=MODE===m?null:m;mPend=null;mHover=null;
   $("mMeas").classList.toggle("on",MODE==="measure");
   $("mode").hidden=!MODE;view.className=MODE?"place":"grab";
-  $("modeTxt").textContent=MODE==="measure"?"click two spots · orange = snapped to an edge · shift = straight":MODE?`click a wall to add a ${MODE}`:"";
+  $("mWalls").classList.toggle("on",MODE==="walls");if(MODE!=="walls"){wallHL(null);wHover=null;cv.style.cursor=""}
+  $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?"click two spots · orange = snapped to an edge · shift = straight":MODE?`click a wall to add a ${MODE}`:"";
   $("mClear").hidden=MODE!=="measure"||!mLines.length;
   if(!MODE&&ghost){scene.remove(ghost);ghost=null;req()}
   drawMeasures();
 }
 $("mMeas").onclick=()=>setMode("measure");
+$("mWalls").onclick=()=>setMode("walls");
+
+/* ---------- move walls: drag a wall line, every room edge on it moves together ---------- */
+let wallDrag=null,wHover=null,hlGroup=new THREE.Group();scene.add(hlGroup);
+const WSTEP=.25,WMIN=1.5;
+function wallUnder(e){const fp=hitAt(e);return fp?wallNear(fp,.6):null}
+function wallHL(W,on){
+  hlGroup.children.slice().forEach(o=>{hlGroup.remove(o);o.geometry&&o.geometry.dispose()});
+  if(W){const wh=Math.max(.3,parseFloat($("wh").value)||8),len=W.b-W.a+T,mid=(W.a+W.b)/2,m=new THREE.MeshBasicMaterial({color:on?0xe08a3c:0x46607e,transparent:true,opacity:on?.55:.35,depthTest:false});
+    const g=W.o==="h"?new THREE.BoxGeometry(len,wh+.1,T*1.6):new THREE.BoxGeometry(T*1.6,wh+.1,len),me=new THREE.Mesh(g,m);
+    me.position.set((W.o==="h"?mid:W.k)-BC.cx,FLOOR+(wh+.1)/2,(W.o==="h"?W.k:mid)-BC.cy);me.renderOrder=19;hlGroup.add(me)}
+  req();
+}
+function wallDown(e){
+  const W=wallUnder(e);if(!W)return false;
+  const p=plan(),on=(v,a,b)=>Math.abs(v-W.k)<.01&&Math.min(b,W.b)-Math.max(a,W.a)>.01;
+  const rooms=[];p.rooms.forEach(r=>{
+    if(W.o==="v"){if(on(r.x,r.y,r.y+r.d))rooms.push({r,lo:true,p:r.x,s:r.w});if(on(r.x+r.w,r.y,r.y+r.d))rooms.push({r,lo:false,p:r.x,s:r.w})}
+    else{if(on(r.y,r.x,r.x+r.w))rooms.push({r,lo:true,p:r.y,s:r.d});if(on(r.y+r.d,r.x,r.x+r.w))rooms.push({r,lo:false,p:r.y,s:r.d})}});
+  if(!rooms.length)return false;
+  const inW=x=>x.o===W.o&&Math.abs(x.k-W.k)<.05&&x.c>=W.a-.01&&x.c<=W.b+.01;
+  let lo=-Infinity,hi=Infinity;rooms.forEach(q=>{if(q.lo)hi=Math.min(hi,q.s-WMIN);else lo=Math.max(lo,WMIN-q.s)});
+  const fp=floorAt(e);if(!fp)return false;
+  snap();
+  wallDrag={W,rooms,open:(p.open||[]).filter(inW).map(d=>({d,k:d.k})),art:(p.art||[]).filter(inW).map(a=>({a,k:a.k})),lo,hi,start:W.o==="v"?fp.x:fp.y,delta:0};
+  ctl.enabled=false;cv.setPointerCapture(e.pointerId);sel=null;wallHL(W,true);
+  return true;
+}
+function wallLabel(){const d=wallDrag;
+  $("modeTxt").textContent=d.rooms.map(q=>`${q.r.n} ${(+q.r.w.toFixed(2))} × ${(+q.r.d.toFixed(2))}`).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")+(d.delta?`  (moved ${d.delta>0?"+":""}${d.delta} ft)`:"")}
+function wallMove(e){
+  if(!wallDrag){const W=wallUnder(e);if(W!==wHover){wHover=W;wallHL(W,false);cv.style.cursor=W?(W.o==="v"?"ew-resize":"ns-resize"):""}return}
+  const fp=floorAt(e);if(!fp)return;const d=wallDrag;
+  let delta=Math.round(((d.W.o==="v"?fp.x:fp.y)-d.start)/WSTEP)*WSTEP;delta=Math.max(d.lo,Math.min(d.hi,delta));
+  if(delta===d.delta)return;d.delta=+delta.toFixed(3);
+  const v=d.W.o==="v";
+  d.rooms.forEach(q=>{if(q.lo){q.r[v?"x":"y"]=+(q.p+d.delta).toFixed(3);q.r[v?"w":"d"]=+(q.s-d.delta).toFixed(3)}else q.r[v?"w":"d"]=+(q.s+d.delta).toFixed(3)});
+  d.open.forEach(o=>o.d.k=+(o.k+d.delta).toFixed(3));d.art.forEach(o=>o.a.k=+(o.k+d.delta).toFixed(3));
+  build();wallHL(Object.assign({},d.W,{k:d.W.k+d.delta}),true);wallLabel();
+}
+function wallUp(){
+  const d=wallDrag;wallDrag=null;ctl.enabled=!WALK;
+  if(!d.delta){hist.pop();if(redoBak)redo=redoBak;updUR()}else{persist();msg(`wall moved ${d.delta>0?"+":""}${d.delta} ft — undo with cmd+z`)}
+  build();renderCard();renderSizes();wHover=null;wallHL(null);setTimeout(()=>{if(MODE==="walls")$("modeTxt").textContent="drag a wall to move it · rooms on both sides change together · 3 in steps"},1600);
+}
 $("mDone").onclick=()=>setMode(MODE);$("mClear").onclick=()=>{mLines=[];mPend=null;drawMeasures();$("mClear").hidden=true};
 function placeAt(fp){const W=wallNear(fp,2);if(!W)return null;const w=MODE==="door"?2.67:MODE==="opening"?3:4,len=W.b-W.a;if(len<w+.2)return null;
   const al=W.o==="h"?fp.x:fp.y;return{t:MODE,o:W.o,k:W.k,c:Math.min(W.b-w/2-.1,Math.max(W.a+w/2+.1,Math.round(al*4)/4)),w,s:1,hg:1,lock:false,n:MODE}}
@@ -583,6 +631,7 @@ function hitAt(e){aim(e);
   const h=ray.intersectObjects(group.children,true).find(x=>x.object.isMesh&&x.object.material&&x.object.material.visible!==false&&x.object.material.type!=="ShadowMaterial");
   return h?{x:h.point.x+BC.cx,y:h.point.z+BC.cy}:floorAt(e)}
 function modeMove(e){
+  if(MODE==="walls"){wallMove(e);return}
   if(MODE==="measure"){mLastE=e;const fp=hitAt(e);if(!fp)return;
     if(mPend)mPend.b=measPt(fp,mPend.a,e.shiftKey);else mHover=measPt(fp);
     drawMeasures();return}
@@ -860,6 +909,7 @@ document.addEventListener("keydown",e=>{
     if(k==="c"){cycleColor();return}}
   if(sel&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)){e.preventDefault();nudge(e.key,e.shiftKey?.5:1/12);return}
   if(e.key==="m"||e.key==="M")setMode("measure");
+  if(e.key==="e"||e.key==="E")setMode("walls");
   if(e.key==="g"||e.key==="G")toggleGrid();
   if(e.key==="a"||e.key==="A")openAdd($("add").hidden);
   if(e.key==="r"||e.key==="R")rotateSel();
