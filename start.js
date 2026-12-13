@@ -190,6 +190,16 @@ const ICON={
 };
 const ico=k=>`<span class="sti" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg></span>`;
 
+/* ---------- copy to clipboard: modern way first, old way as fallback (works on http too) ---------- */
+async function copyText(t){
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);return true}}catch(_){}
+  try{const ta=document.createElement("textarea");ta.value=t;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();return ok}catch(_){return false}
+}
+/* button says "copied ✓" for 2 seconds, so you can see it worked */
+function flash(btn,ok){if(!btn)return;clearTimeout(btn._ft);btn._lbl=btn._lbl||btn.textContent;
+  btn.textContent=ok?"copied ✓":"couldn't copy";btn.classList.toggle("ok",ok);btn._ft=setTimeout(()=>{btn.textContent=btn._lbl;btn.classList.remove("ok")},2000)}
+
 /* ---------- ui ---------- */
 const startEl=document.createElement("div");
 startEl.id="start";startEl.hidden=true;
@@ -241,8 +251,9 @@ startEl.addEventListener("click",async e=>{
 });
 $("stX").onclick=closeStart;
 startEl.addEventListener("keydown",e=>{if(e.key==="Escape")closeStart()});
-$("stCopy").onclick=async()=>{try{await navigator.clipboard.writeText(AI_PROMPT);msg("prompt copied — paste it into your ai")}
-  catch(_){$("stAns").value=AI_PROMPT;$("stAns").select();msg("press ctrl+c to copy, then clear the box")}};
+$("stCopy").onclick=async e=>{const b=e.currentTarget,ok=await copyText(AI_PROMPT);flash(b,ok);
+  if(ok)msg("prompt copied — paste it into your ai");
+  else{$("stAns").value=AI_PROMPT;$("stAns").select();msg("press cmd+c to copy, then clear the box")}};
 $("stBuild").onclick=()=>{
   try{let note={fixed:0,dropped:0};
     const list=readPlans($("stAns").value).map(p=>{Object.assign(p,{furn:[],art:[],open:p.open.filter(d=>d.t!=="window")});
@@ -263,6 +274,9 @@ $("plan").onchange=e=>{
 /* open file: goes through the same checker, adds copies */
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{if(f.size>1e6)throw 0;done(addPlans(readPlans(await f.text())," (file)"),"file opened")}catch(_){msg("that file did not load")}};
+
+/* room sizes → copy: same helper */
+$("copy").onclick=async e=>{const b=e.currentTarget,ok=await copyText($("js").value);flash(b,ok);if(ok)msg("copied");else{$("js").select();msg("press cmd+c to copy")}};
 
 /* room sizes → load pasted: also takes a whole backup file now (uses its first plan) */
 $("loadJ").onclick=()=>{try{const p=readPlans($("js").value)[0];snap();P[cur]=fixPlan(Object.assign(p,{name:plan().name}));sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
@@ -303,7 +317,7 @@ if(!window.claude){
     <p class="note" style="margin:0">it's a snapshot: move something later and send a fresh link.</p>
     <button id="shareX">done</button>`;
   $("shareX").onclick=()=>$("shareBox").hidden=true;
-  const copy=async()=>{try{await navigator.clipboard.writeText($("shLink").value);msg("link copied — paste it anywhere")}catch(_){$("shLink").select();msg("press cmd+c to copy")}};
+  const copy=async()=>{const ok=await copyText($("shLink").value);flash($("shCopy"),ok);if(ok)msg("link copied — paste it anywhere");else{$("shLink").select();msg("press cmd+c to copy")}};
   $("shCopy").onclick=copy;
   $("shareB").onclick=async()=>{
     if(!$("shareBox").hidden){$("shareBox").hidden=true;return}
