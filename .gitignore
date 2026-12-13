@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+*.log
+.env
+
+# personal plan backups: kept on this mac only, never in git.
+# open one with backup -> open file.
+plans/
+*-plans.json

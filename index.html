@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apartment planner · plan your place in 3d</title>
+<meta name="description" content="plan your place in 3d. drag in furniture, measure, and walk through it. free, no account, everything stays in your browser.">
+<meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="canonical" href="https://apartmentplanner.org/">
+<!-- link previews (imessage, discord, slack, facebook, x). images need the full url. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="apartment planner">
+<meta property="og:title" content="apartment planner · plan your place in 3d">
+<meta property="og:description" content="plan your place in 3d. drag in furniture, measure, and walk through it. free, no account, everything stays in your browser.">
+<meta property="og:url" content="https://apartmentplanner.org/">
+<meta property="og:image" content="https://apartmentplanner.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="a 3d cut-away view of a furnished one bedroom apartment">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="apartment planner · plan your place in 3d">
+<meta name="twitter:description" content="plan your place in 3d. drag in furniture, measure, and walk through it. free, no account, everything stays in your browser.">
+<meta name="twitter:image" content="https://apartmentplanner.org/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 11h7v9.5M10.5 3.5V8M14 11h6.5M14 11v3"/></svg></span>
+    <div class="bt"><h1 id="homeN" role="button" tabindex="0" title="click to rename">my apartment</h1><input id="homeI" hidden aria-label="home name" maxlength="40"><div id="hstats"></div></div>
+  </div>
+  <div id="plans" class="grp">
+    <span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>
+    <select id="plan" aria-label="plan"></select>
+    <input id="pname" aria-label="plan name" hidden>
+    <i class="sep"></i>
+    <button id="newP" class="tb" data-tip="duplicate this plan" aria-label="duplicate plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="renP" class="tb" data-tip="rename plan" aria-label="rename plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+    <button id="delP" class="tb" data-tip="delete plan" aria-label="delete plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+  </div>
+  <div id="spacer"></div>
+  <span id="status">saved on this device</span>
+  <button id="sizesB" class="tb hb" data-tip="edit room sizes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h3M4 14h3M9 4v3M14 4v3"/></svg><span>room sizes</span></button>
+  <button id="backupB" class="tb hb" data-tip="save or open a backup file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M5 15v4h14v-4"/></svg><span>backup</span></button>
+  <button id="shareB" class="tb hb pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 13v6h14v-6"/></svg><span>share</span></button>
+</header>
+
+<main id="stage">
+  <div id="load">loading 3d…</div>
+  <div id="view" class="grab"></div>
+  <div id="labels"></div>
+  <div id="tools">
+    <button id="addB" class="tb addb" data-tip="add things · a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>add</span></button>
+    <i class="sep"></i>
+    <button id="b3d" class="tb on" data-tip="3d view · tap again to reset" aria-label="3d view, resets the camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+    <button id="btop" class="tb" data-tip="top view" aria-label="top view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h8V4M12 12v8"/></svg></button>
+    <i class="sep"></i>
+    <label class="tb wl" data-tip="wall height"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 20V10h5v10M14 20V6h5v14"/></svg><input id="wh" type="range" min="0" max="9" step="0.5" value="3.5" aria-label="wall height"></label>
+    <label class="tb tg" data-tip="room labels"><input id="lbl" type="checkbox" checked aria-label="room labels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.2"/></svg></label>
+    <button id="gridB" class="tb" data-tip="1 ft grid · g" aria-label="grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg></button>
+    <button id="mapB" class="tb on" data-tip="mini map" aria-label="mini map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+    <i class="sep"></i>
+    <button id="undo" class="tb" data-tip="undo · ctrl+z" aria-label="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button id="redoB" class="tb" data-tip="redo · ctrl+shift+z" aria-label="redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button id="mMeas" class="tb" data-tip="measure · m" aria-label="measure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
+    <button id="viewB" class="tb" data-tip="view mode · v" aria-label="view mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="walkB" class="tb" data-tip="walk through · k · or drag me onto the floor" aria-label="walk through"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l2.5-6.5M13.5 21l-1-5 2-3.5-1-4.5-3.5 2-1.5 3.5M13.5 8.5l2 3 3 1"/></svg></button>
+    <button id="helpB" class="tb" data-tip="shortcuts · ?" aria-label="keyboard shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><circle cx="12" cy="17" r=".6"/></svg></button>
+  </div>
+  <div id="mode" hidden><span id="modeTxt"></span><button id="mClear" hidden>clear lines</button><button id="mDone">done</button></div>
+  <div id="mlabels" style="position:absolute;inset:0;pointer-events:none"></div>
+  <button id="warn" hidden title="show the item"></button>
+  <canvas id="mini" aria-label="mini map — click to jump there"></canvas>
+  <div id="help" hidden><div class="hp" role="dialog" aria-label="keyboard shortcuts">
+    <div class="hh"><h3>shortcuts</h3><button id="helpX" class="tb" aria-label="close">✕</button></div>
+    <div class="hg">
+      <div><h4>keys</h4>
+        <p><kbd>a</kbd> add things</p><p><kbd>m</kbd> measure</p><p><kbd>g</kbd> 1 ft grid</p><p><kbd>v</kbd> view mode</p><p><kbd>k</kbd> walk through</p><p><kbd>r</kbd> rotate selected</p><p><kbd>l</kbd> lock / unlock</p><p><kbd>d</kbd> duplicate</p><p><kbd>c</kbd> next color</p><p><kbd>tab</kbd> next item</p><p><kbd>←↑↓→</kbd> nudge 1″ (<kbd>shift</kbd> 6″)</p>
+        <p><kbd>delete</kbd> remove selected</p><p><kbd>ctrl</kbd>+<kbd>z</kbd> undo · <kbd>ctrl</kbd>+<kbd>shift</kbd>+<kbd>z</kbd> redo</p><p><kbd>esc</kbd> close / cancel</p><p><kbd>?</kbd> this sheet</p></div>
+      <div><h4>mouse</h4>
+        <p><b>drag empty space</b> spin</p><p><b>right-drag</b> slide view</p><p><b>scroll</b> zoom</p><p><b>click</b> select & edit</p>
+        <p><b>drag furniture</b> move it</p><p><b>alt-drag</b> move without snapping</p><p><b>drag art / doors</b> slide along wall</p><p><b>click mini map</b> jump there</p><p><b>walking:</b> drag to look, <kbd>w</kbd><kbd>a</kbd><kbd>s</kbd><kbd>d</kbd> to move, double-click the floor to walk there, <kbd>esc</kbd> to leave</p></div>
+    </div></div></div>
+  <div id="vbar"><button id="spinB" class="chip">spin</button><button id="vexit" class="chip">exit view</button></div>
+  <div id="msg" aria-live="polite"></div>
+
+  <div id="card" hidden></div>
+  <div id="hint" hidden><span>tip: press <kbd>?</kbd> for shortcuts · <kbd>L</kbd> lock · <kbd>R</kbd> rotate · <kbd>D</kbd> duplicate</span><button id="hintX">got it</button></div>
+
+  <aside id="add" hidden>
+    <div class="ahd"><h2>add</h2><button id="addX">close</button></div>
+    <input id="q" type="search" placeholder="search: desk, window, art…" aria-label="search items">
+    <p class="note">drag into a room, or tap to drop it in</p>
+    <div id="items"></div>
+  </aside>
+
+  <aside id="sizes" hidden>
+    <div class="hd"><h2>room sizes</h2><button id="sizesX">done</button></div>
+    <p class="note">rooms are locked so you can't bump them. untick lock to change one. feet. x = left→right, y = top→bottom, from the top-left corner. w = width, d = depth. measure your real rooms and fix the numbers here.</p>
+    <div class="scroll"><table><thead><tr><th>name</th><th>x</th><th>y</th><th>w</th><th>d</th><th>floor</th><th>tint</th><th>lock</th><th></th></tr></thead><tbody id="rb"></tbody></table></div>
+    <div class="row"><button id="addR">+ room</button><button id="reset">reset to the 1 bed template</button></div>
+    <p class="note">backup: copy this text somewhere safe, or paste one back in.</p>
+    <textarea id="js" spellcheck="false"></textarea>
+    <div class="row"><button id="copy">copy</button><button id="loadJ">load pasted</button></div>
+    <p class="note">or save every plan as a file, and open it later or on another computer.</p>
+    <div class="row"><button id="saveF">save file</button><button id="openF">open file</button><input id="fileI" type="file" accept=".json,application/json" hidden></div>
+  </aside>
+  <div id="shareBox" hidden>
+    <h3>get someone's thoughts</h3>
+    <p id="shareTxt" style="margin:0"></p>
+    <ol>
+      <li>press <b>Share</b> in claude's bar at the top of this page</li>
+      <li>invite them, or copy the link and send it</li>
+      <li>they open it and see every plan in the plan picker</li>
+    </ol>
+    <p class="note">they need to be signed in to claude. viewers can look but not move things.</p>
+    <button id="shareX">got it</button>
+  </div>
+  <div id="backupBox" hidden>
+    <h3>backup</h3>
+    <p style="margin:0">save every plan as one small file. open it later or on another computer, and the plans come back as new copies. nothing gets overwritten.</p>
+    <div class="row"><button id="saveF2" class="pri">save file</button><button id="openF2">open file</button><button id="backupX">close</button></div>
+    <p class="note" style="margin:0">if save does nothing, use room sizes → copy instead.</p>
+  </div>
+  <div id="pickbar" hidden><span id="pickTxt"></span><button id="pickX">cancel</button></div>
+  <div id="walkbar" hidden><span>click things to edit · drag to look · <kbd>w</kbd><kbd>a</kbd><kbd>s</kbd><kbd>d</kbd> or double-click the floor to walk · <kbd>shift</kbd> faster</span><button id="walkX">exit · esc</button></div>
+</main>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="shapes.js"></script>
+<script src="main.js"></script>
+<script src="walk.js"></script>
+<script src="start.js"></script>
+</body>
+</html>

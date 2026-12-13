@@ -1,0 +1,42 @@
+# apartment planner
+
+a 3d apartment planner that runs in the browser. lay out rooms, drag furniture, hang art, walk through it in first person.
+
+## run it
+
+no build step. it's plain html, css and js.
+
+```bash
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+## files
+
+| file | what it does |
+|---|---|
+| `index.html` | page layout and link-preview tags |
+| `main.js` | plans, rooms, furniture, saving, ui |
+| `shapes.js` | 3d furniture models |
+| `walk.js` | first-person walk mode |
+| `start.js` | start screen: templates, open file, set up with ai |
+| `vendor/` | three.js r128 + orbit controls, copied in so the site needs no cdn |
+| `_headers` | security headers for cloudflare pages |
+| `plans/` | **git-ignored.** personal plan backups. open one with backup → open file |
+| `styles.css` | look and feel |
+
+## saving
+
+plans save in the browser's `localStorage` (key `apt3d-v3`). the cloud-sync code only runs inside claude, so on a normal host it's skipped.
+
+## start screen
+
+first visit shows it. after that the page opens your last plan. to get back: plan menu → **+ new plan…**. starting over never deletes anything, it adds new plans.
+
+## share links
+
+the share button packs the current plan into the link after `#plan=` (json → deflate → base64url). nothing is lost and nothing goes to a server.
+
+## deploy
+
+cloudflare pages, connected to this repo. no build command, output folder `/`.
