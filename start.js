@@ -121,9 +121,11 @@ BEFORE YOU ANSWER, CHECK
 Fix anything that fails, then answer.
 
 ANSWER FORMAT
-Reply with ONLY the JSON object. No words before or after, no comments, no trailing commas.
+Put the JSON object inside ONE code block marked json (start it with \`\`\`json and end it with \`\`\`), so I can copy it with the code block's copy button.
+Nothing before or after the code block. No comments inside the JSON, no trailing commas.
 
-EXAMPLE (a small 1 bed):
+EXAMPLE answer (a small 1 bed):
+\`\`\`json
 {
   "name": "my place",
   "rooms": [
@@ -141,6 +143,7 @@ EXAMPLE (a small 1 bed):
     { "t": "door", "o": "v", "k": 12, "c": 20.5, "w": 2.5, "n": "closet door" }
   ]
 }
+\`\`\`
 
 MY APARTMENT
 [attach a screenshot of the floor plan (or a photo of a hand sketch with sizes written on it), and add any measurements you know]`;
@@ -224,9 +227,9 @@ startEl.innerHTML=`
     <ol class="sts">
       <li><i>1</i><div><b>copy the prompt</b><span>paste it into chatgpt, claude, or any ai you use.</span><button id="stCopy" class="pri">copy prompt</button></div></li>
       <li><i>2</i><div><b>add your floor plan</b><span>a screenshot of the listing works best. one real measurement keeps the scale right, like "living room is 12 ft wide".</span><span class="tip"><b>no floor plan?</b> grab a tape measure, sketch the rooms on paper with the sizes written on, and send a photo of that. ai reads a sketch with numbers much better than room photos.</span></div></li>
-      <li><i>3</i><div><b>paste the answer and build</b><span>then check the sizes. ai guesses can be off.</span></div></li>
+      <li><i>3</i><div><b>paste the answer and build</b><span>the ai answers in a code block: hit its <b>copy</b> button, paste it below, then build. check the sizes after, ai guesses can be off.</span></div></li>
     </ol>
-    <textarea id="stAns" spellcheck="false" placeholder='paste the json the ai gave you, like { "rooms": [ ... ] }'></textarea>
+    <textarea id="stAns" spellcheck="false" placeholder='paste the code block the ai gave you (it starts with \`\`\`json or {)'></textarea>
     <div class="row"><button id="stBuild" class="pri">build my walls</button></div>
     <p id="stErr" class="note err" hidden></p>
   </div>
