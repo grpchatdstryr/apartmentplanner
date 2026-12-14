@@ -281,7 +281,7 @@ function build(){
   hov=null;hovSaved=[];lifts=[];
   scene.remove(group);
   group.traverse(o=>{if(o.geometry&&!KEEPG.has(o.geometry))o.geometry.dispose();if(o.material){if(o.material.map&&!KEEP.has(o.material.map))o.material.map.dispose();o.material.dispose()}});
-  group=new THREE.Group();scene.add(group);WMESH=[];WMESH_WH=parseFloat($("wh").value);
+  group=new THREE.Group();scene.add(group);WMESH=[];
   const p=plan(),b=bounds(),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,wh=parseFloat($("wh").value);BC={cx,cy};
   const dark=document.documentElement.dataset.theme==="dark"||(document.documentElement.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.ShadowMaterial({opacity:dark?.45:.16}));
@@ -309,9 +309,9 @@ function build(){
     Object.entries(vs).forEach(([k,l])=>merge(l).forEach(([a,b])=>WALLS.push({o:"v",k:+k,a,b})));
     const glass=new THREE.MeshStandardMaterial({color:lin("#9fc4e8"),roughness:.1,metalness:.1,transparent:true,opacity:.45});
     const piece3=(o,k,a,b,y0,y1,m,ud)=>{if(b-a<.01||y1-y0<.01)return;if(m===wallM)WR.push({o,k,a,b,y0,y1});const len=b-a,mid=(a+b)/2,h=y1-y0;
-      const me=o==="h"?box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);WMESH.push({me,y0,y1,h,cap:m===capM})};
+      const me=o==="h"?box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);WMESH.push({me,y0,y1,h,cap:m===capM,tr:Math.abs(y1-wh)<.002})};
     const thin=(o,k,a,b,y0,y1,dep,m,ud)=>{if(b-a<.01||y1-y0<.01)return;const len=b-a,mid=(a+b)/2,h=y1-y0;
-      const me=o==="h"?box(group,len,h,dep,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,dep,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);if(m.transparent)me.castShadow=false;WMESH.push({me,y0,y1,h})};
+      const me=o==="h"?box(group,len,h,dep,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,dep,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);if(m.transparent)me.castShadow=false;WMESH.push({me,y0,y1,h,tr:Math.abs(y1-wh)<.002})};
     const frameLines=(o,k,a,b,y0,y1,on,mull)=>{
       const P=(al,y)=>o==="h"?new THREE.Vector3(al-cx,FLOOR+y,k-cy):new THREE.Vector3(k-cx,FLOOR+y,al-cy);
       const pts=[P(a,y0),P(b,y0),P(b,y0),P(b,y1),P(b,y1),P(a,y1),P(a,y1),P(a,y0)];
@@ -329,18 +329,21 @@ function build(){
           if(W.o==="h")box(group,c1-c0,.08,1.1,(c0+c1)/2-cx,FLOOR+.04,W.k-cy,pk,ud,true);else box(group,1.1,.08,c1-c0,W.k-cx,FLOOR+.04,(c0+c1)/2-cy,pk,ud,true)}
         if(d.t==="window"){
           const S1=Math.min(6.5,CH-.5),S0=Math.min(3,S1-1);   // windows stay real size, capped under a low ceiling
-          if(wh>0){piece3(W.o,W.k,c0,c1,0,Math.min(S0,wh),wallM);if(wh>S1)piece3(W.o,W.k,c0,c1,S1,wh,wallM);if(wh<=S0||wh>=S1)piece3(W.o,W.k,c0,c1,wh,wh+.05,capM)}
+          piece3(W.o,W.k,c0,c1,0,S0,wallM);WMESH.at(-1).tr=false;                       // wall under the window (fixed top)
+          piece3(W.o,W.k,c0,c1,S1,CH,wallM);WMESH.at(-1).tr=true;                        // wall over the window (follows the slider)
+          piece3(W.o,W.k,c0,c1,wh,wh+.05,capM);WMESH.at(-1).vis=nw=>nw<=S0||nw>=S1;
           const gl=on?0x46607e:0x9fc4e8;
-          if(wh>S0)thin(W.o,W.k,c0,c1,S0,Math.min(S1,wh),.06,new THREE.MeshStandardMaterial({color:gl,roughness:.1,transparent:true,opacity:.5}),ud);
+          thin(W.o,W.k,c0,c1,S0,S1,.06,new THREE.MeshStandardMaterial({color:gl,roughness:.1,transparent:true,opacity:.5}),ud);WMESH.at(-1).tr=false;
           /* window trim: frame, center mullion, sill. depths differ from the wall so no faces overlap */
-          if(wh>S0){const fr=mat(on?"#46607e":"#f3f1ec",.5),fw=.13,tp=Math.min(S1,wh),wseg=(a0,a1,y0,y1,m,dep)=>thin(W.o,W.k,a0,a1,y0,y1,dep,m,ud);
+          {const fr=mat(on?"#46607e":"#f3f1ec",.5),fw=.13,tp=S1,wseg=(a0,a1,y0,y1,m,dep)=>{thin(W.o,W.k,a0,a1,y0,y1,dep,m,ud);WMESH.at(-1).tr=false};
             wseg(c0,c0+fw,S0,tp,fr,T*1.2);wseg(c1-fw,c1,S0,tp,fr,T*1.2);wseg((c0+c1)/2-.035,(c0+c1)/2+.035,S0+fw,tp,fr,T*.7);
-            wseg(c0+fw,c1-fw,S0,S0+fw,fr,T*1.2);if(wh>=S1)wseg(c0+fw,c1-fw,S1-fw,S1,fr,T*1.2);
+            wseg(c0+fw,c1-fw,S0,S0+fw,fr,T*1.2);wseg(c0+fw,c1-fw,S1-fw,S1,fr,T*1.2);
             wseg(c0-.18,c1+.18,S0-.1,S0+.012,mat(on?"#46607e":"#ebe7e0",.45),T*2.6)}
           if(wh<S1)frameLines(W.o,W.k,c0,c1,S0,S1,on,true);
         }else if(d.t==="door"){
           const D1=Math.min(6.8,CH-.35),HC=.14;               // doors 6′ 8″, capped under a low ceiling
-          if(wh>D1+HC){piece3(W.o,W.k,c0,c1,D1+HC,wh,wallM);piece3(W.o,W.k,c0,c1,wh,wh+.05,capM)}
+          piece3(W.o,W.k,c0,c1,D1+HC,CH,wallM);WMESH.at(-1).tr=true;
+          piece3(W.o,W.k,c0,c1,wh,wh+.05,capM);WMESH.at(-1).vis=nw=>nw>D1+HC;
           const jw=.14,doorM=mat(on?"#46607e":"#d9d4cb",.5),trimM=mat("#8f8a82",.5);
           const sv=Math.min(D1,wh),seg=(a0,a1,y0,y1,m,depth)=>thin(W.o,W.k,a0,a1,y0,y1,depth,m,ud);
           if(sv>0){seg(c0,c0+jw,0,sv,trimM,T*1.5);seg(c1-jw,c1,0,sv,trimM,T*1.5);
@@ -390,7 +393,7 @@ function build(){
       for(let i=Math.ceil(ix(r.a));i<=Math.floor(ix(r.b));i++)(i%5?pts:pts5).push(P(i,r.y0),P(i,r.y1));
       for(let h=Math.max(1,Math.ceil(ix(r.y0)));h<=Math.floor(ix(r.y1));h++)(h%5?pts:pts5).push(P(r.a,h),P(r.b,h))}));
     ln(pts,.22);ln(pts5,.5)}
-  contacts();if(WH_DRAG)req();else reqS();statsLine();updUR();if(WALK&&wk)wk.solids=wkSolids();
+  applyWH(wh);contacts();if(WH_DRAG)req();else reqS();statsLine();updUR();if(WALK&&wk)wk.solids=wkSolids();
   if(typeof drawMeasures==="function"&&(mLines.length||mPend))drawMeasures();
   return {w:b.x1-b.x0,d:b.y1-b.y0};
 }
@@ -433,13 +436,13 @@ function editCeil(){const cb=$("ceilB");if(cb.querySelector("input"))return;
   i.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter")done(true);if(e.key==="Escape")done(false)};i.onblur=()=>done(true)}
 /* wall slider: while dragging, stretch the walls already built (no rebuild); rebuild once on release.
    a piece whose top sat at the old height follows the slider; a piece with a fixed top (window sill, door head) is just cut off. */
-let WH_DRAG=false,whPend=false,WMESH=[],WMESH_WH=0;
-function stretchWalls(nw){const ow=WMESH_WH;
-  for(const w of WMESH){const tracks=Math.abs(w.y1-ow)<.002||(w.cap&&Math.abs(w.y0-ow)<.002);
-    if(w.cap){w.me.visible=nw>.02;w.me.position.y=FLOOR+nw+(w.y1-w.y0)/2;continue}
-    const top=tracks?nw:Math.min(w.y1,nw),hh=top-w.y0;
-    if(hh<.01){w.me.visible=false;continue}w.me.visible=true;w.me.scale.y=hh/w.h;w.me.position.y=FLOOR+w.y0+hh/2}
-  syncCeil();req()}
+let WH_DRAG=false,whPend=false,WMESH=[];
+function applyWH(nw){
+  for(const w of WMESH){
+    if(w.cap){w.me.visible=nw>.02&&(!w.vis||w.vis(nw));w.me.position.y=FLOOR+nw+(w.y1-w.y0)/2;continue}
+    const top=w.tr?nw:Math.min(w.y1,nw),hh=top-w.y0;
+    if(hh<.01){w.me.visible=false;continue}w.me.visible=true;w.me.scale.y=hh/w.h;w.me.position.y=FLOOR+w.y0+hh/2}}
+function stretchWalls(nw){applyWH(nw);labels.forEach(l=>{l.p.y=Math.max(nw,1)+1.2});syncCeil();req()}   // room names ride along
 $("wh").oninput=()=>{WH_DRAG=true;if(whPend)return;whPend=true;requestAnimationFrame(()=>{whPend=false;if(WH_DRAG)stretchWalls(parseFloat($("wh").value))})};
 $("wh").onchange=()=>{WH_DRAG=false;whPend=false;build()};
 $("ceilB").onclick=editCeil;$("lbl").onchange=build;
