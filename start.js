@@ -49,6 +49,7 @@ function cleanPlan(p){
   const art=(Array.isArray(p.art)?p.art:[]).filter(a=>a&&typeof a==="object"&&/^(h|v)$/.test(a.o)).slice(0,80).map(a=>{
     const o={n:str(a.n,"art"),o:a.o,k:num(a.k,-200,200,0),c:num(a.c,-200,200,0),w:num(a.w,.2,20,2),h:num(a.h,.2,20,2),y:num(a.y,0,12,5),side:a.side<0?-1:1,frame:FR.includes(a.frame)?a.frame:FR[0]};
     if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock)o.lock=true;
+    if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
   return {name:str(p.name,"plan"),rooms,furn,open,art,ov:4};
 }
@@ -311,7 +312,7 @@ const b64u={enc:b=>{let s="";const u=new Uint8Array(b);for(let i=0;i<u.length;i+
   dec:s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");const b=atob(s+"===".slice((s.length+3)%4)),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}};
 const pipe=async(bytes,stream)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 async function packPlan(p){
-  const o=clone(p);delete o.id;delete o.t;o.home=HOME;
+  const o=clone(p);delete o.id;delete o.t;o.home=HOME;(o.art||[]).forEach(a=>delete a.img);
   const z=await pipe(new TextEncoder().encode(JSON.stringify(o)),new CompressionStream("deflate-raw"));
   return "1."+b64u.enc(z);                       // "1." = format version, so old links keep working later
 }
@@ -348,11 +349,39 @@ if(!window.claude){
     if(!$("shareBox").hidden){$("shareBox").hidden=true;return}
     $("backupBox").hidden=true;$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
     try{const code=await packPlan(plan()),url=shareURL(code);$("shLink").value=url;
-      $("shInfo").textContent=`${url.length.toLocaleString()} characters · nothing left out`+(url.length>8000?" · long link: if an app cuts it off, send the backup file":"");
+      const ph=(plan().art||[]).some(a=>a.img);
+      $("shInfo").textContent=`${url.length.toLocaleString()} characters · `+(ph?"photos stay out of links (too big) — send the backup file to share them":"nothing left out")+(url.length>8000?" · long link: if an app cuts it off, send the backup file":"");
       copy()}
     catch(e){$("shLink").value="";$("shInfo").textContent="this browser can't make share links. use backup → save file instead."}
   };
 }
+
+/* ---------- #19 a floating icon follows the cursor when you drag a tile out of the add drawer ---------- */
+addEventListener("pointermove",e=>{const s=sdrag;let g=$("ighost");
+  if(s&&!s.sticky&&s.i<0&&s.el&&Math.hypot(e.clientX-s.x,e.clientY-s.y)>=8){
+    if(!g){g=document.createElement("div");g.id="ighost";const sv=s.el.querySelector("svg");g.innerHTML=sv?sv.outerHTML:"";document.body.appendChild(g)}
+    g.style.transform=`translate(${e.clientX}px,${e.clientY}px)`}
+  else if(g)g.remove()});
+["pointerup","pointercancel"].forEach(t=>addEventListener(t,()=>{const g=$("ighost");if(g)g.remove()},true));
+
+/* ---------- #20 mouse controls: a small button with a hover card ---------- */
+const mh=document.createElement("div");mh.id="mouseHelp";mh.tabIndex=0;mh.setAttribute("aria-label","mouse controls");
+mh.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v3"/></svg>
+<div class="mhc"><b>mouse</b><div><kbd>left drag</kbd> turn the view</div><div><kbd>right drag</kbd> slide the view</div><div><kbd>scroll</kbd> zoom</div><div><kbd>click</kbd> pick something · <kbd>drag</kbd> move it</div><div><kbd>shift</kbd> + drag tape = straight line</div></div>`;
+document.getElementById("stage").appendChild(mh);
+
+/* ---------- #21 orientation: compass needle + height bar beside the mini map ---------- */
+const og=document.createElement("div");og.id="orient";og.setAttribute("aria-hidden","true");
+og.innerHTML=`<div class="cmp"><svg viewBox="-20 -20 40 40"><circle r="18" class="rim"/><g id="needle"><path d="M0-14 4 0H-4Z" class="n"/><path d="M0 14 4 0H-4Z" class="s"/></g><text id="nlab" y="-6" text-anchor="middle">N</text></svg></div>
+<div class="hb2"><svg viewBox="0 0 24 24" class="top" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/></svg><div class="rail"><i id="hdot"></i></div><svg viewBox="0 0 24 24" class="bot" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7m-4-4h8m-6 10 2-6 2 6"/></svg></div>`;
+document.getElementById("stage").appendChild(og);
+{const d=new THREE.Vector3();let last="";
+ (function tick(){requestAnimationFrame(tick);
+  cam.getWorldDirection(d);const head=Math.atan2(d.x,-d.z),tilt=Math.asin(Math.max(-1,Math.min(1,-d.y)));
+  const key=head.toFixed(3)+tilt.toFixed(3);if(key===last)return;last=key;
+  $("needle").setAttribute("transform",`rotate(${(-head*180/Math.PI).toFixed(1)})`);
+  const nx=Math.sin(-head)*-10.5,ny=Math.cos(-head)*-10.5;$("nlab").setAttribute("x",(-nx).toFixed(1));$("nlab").setAttribute("y",(ny+3.5).toFixed(1));
+  $("hdot").style.top=`${(100-Math.max(0,Math.min(1,tilt/(Math.PI/2)))*100).toFixed(1)}%`})()}
 
 planUI();
 if(!location.hash.startsWith("#plan=")){if(FRESH)openStart()}else openFromHash();

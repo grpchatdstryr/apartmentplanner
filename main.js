@@ -794,7 +794,7 @@ function renderCard(){
     c.innerHTML=top+`${unitSeg}<div class="grid">${num("w","width")}${num("h","height")}${num("y","center height")}</div>
       <h4 class="ch">frame</h4><div class="dots">${FRAMES.map(([nm,hx])=>`<button data-a="frame" data-v="${nm}" title="${nm}" aria-label="${nm} frame" class="dot${(o.frame||"black")===nm?" on":""}" style="background:${hx}"></button>`).join("")}</div>
       <p class="tip" style="color:${al.length?"var(--acc)":"var(--mute)"}">${al.length?"centered on "+esc(al.join(" and ")):"slide it along the wall — it snaps to the center of furniture or the wall"}</p>
-      <div class="acts">${B("artv","","new picture")}${lk?"":B("aflip","","other side")+B("del",I.del,"delete","bad")}</div>
+      <div class="acts">${B("artv","","new picture")}${B("artimg","",plan().art[sel.i].img?"change photo":"use my photo")}${plan().art[sel.i].img?B("artimgx","","remove photo"):""}${lk?"":B("aflip","","other side")+B("del",I.del,"delete","bad")}</div>
       <p class="tip">eye level is about 5 ft to the center</p>`;
     c.hidden=false;return;
   }
@@ -872,7 +872,9 @@ function act(k,a){
   if(k==="frame"){snap();plan().art[sel.i].frame=a.dataset.v;persist();build();renderCard();return}
   if(k==="aflip"){const a=plan().art[sel.i];if(!roomOnSide(plan(),a.o,a.k,a.c,-a.side)){msg("no room on the other side — that's outside");return}
     snap();a.side=-a.side;persist();build();renderCard();return}
-  if(k==="artv"){snap();plan().art[sel.i].v=Math.floor(Math.random()*1000);persist();build();renderCard();return}
+  if(k==="artimg"){pickPhoto(sel.i);return}
+  if(k==="artimgx"){snap();delete plan().art[sel.i].img;persist();build();renderCard();return}
+  if(k==="artv"){snap();delete plan().art[sel.i].img;plan().art[sel.i].v=Math.floor(Math.random()*1000);persist();build();renderCard();return}
   if(k==="ftint"){snap();plan().furn[sel.i].c=a.dataset.v;persist();build();renderCard();return}
   if(k==="tint"){snap();plan().rooms[sel.i].c=a.dataset.v;persist();build();renderCard();renderSizes();return}
   if(k==="allfloor"){snap();const o=plan().rooms[sel.i];plan().rooms.forEach(r=>{r.f=floorOf(o);r.c=o.c});persist();build();renderCard();renderSizes();msg("whole apartment changed — undo to go back");return}
@@ -1000,6 +1002,17 @@ $("q").addEventListener("input",()=>{const q=$("q").value.trim().toLowerCase();
 function openAdd(on){$("add").hidden=!on;$("stage").classList.toggle("dopen",on);$("addB").classList.toggle("on",on);if(on)setTimeout(()=>{if(innerWidth>760)$("q").focus()},50)}
 $("addB").onclick=()=>{if(VIEW){setView(false);openAdd(true);msg("back to editing — drag things in")}else openAdd($("add").hidden)};$("addX").onclick=()=>openAdd(false);
 $("items").addEventListener("click",e=>{const st=e.target.closest(".it.st");if(!st)return;openAdd(false);if(MODE!==st.dataset.mode)setMode(st.dataset.mode)});
+/* photo for wall art: crop to the frame's shape, shrink to 512 px, store as a small jpeg */
+function pickPhoto(i){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
+  inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(f.size>25e6){msg("that photo is too big (over 25 MB)");return}
+    const url=URL.createObjectURL(f),img=new Image();
+    img.onload=()=>{URL.revokeObjectURL(url);const a=plan().art[i];if(!a)return;
+      const r=a.w/a.h,M=512,cw=r>=1?M:Math.round(M*r),ch=r>=1?Math.round(M/r):M,c=document.createElement("canvas");c.width=cw;c.height=ch;
+      let sw=img.width,sh=img.height;if(sw/sh>r)sw=sh*r;else sh=sw/r;
+      c.getContext("2d").drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,0,0,cw,ch);
+      snap();a.img=c.toDataURL("image/jpeg",.82);persist();build();renderCard();msg(`photo added (${Math.round(a.img.length/1024)} KB)`)};
+    img.onerror=()=>{URL.revokeObjectURL(url);msg("couldn't read that image")};img.src=url};
+  inp.click()}
 let sdrag=null;
 $("items").addEventListener("pointerdown",e=>{
   const it=e.target.closest(".it");if(!it||e.button!==0||it.dataset.mode)return;

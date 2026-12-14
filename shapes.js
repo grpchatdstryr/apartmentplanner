@@ -82,6 +82,11 @@ const roomAt=(x,y)=>plan().rooms.find(q=>inRoom(q,x,y));
 
 /* ---------- wall art ---------- */
 const artCache={},KEEP=new WeakSet();
+/* a photo someone put on wall art (already shrunk to ≤512 px on upload), cached by its data */
+const photoCache=new Map();
+function photoTex(src){if(photoCache.has(src))return photoCache.get(src);
+  const img=new Image(),t=new THREE.Texture(img);t.encoding=THREE.sRGBEncoding;KEEP.add(t);
+  img.onload=()=>{t.needsUpdate=true;req()};img.src=src;photoCache.set(src,t);return t}
 function artTex(v){
   v=v|0;if(artCache[v])return artCache[v];
   let sd=v*9973+7;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -125,7 +130,7 @@ function drawArt(a,i,wh){
   bar(a.w+fw*2,fw,0,a.h/2+fw/2);bar(a.w+fw*2,fw,0,-a.h/2-fw/2);bar(fw,a.h,-a.w/2-fw/2,0);bar(fw,a.h,a.w/2+fw/2,0);
   const back=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),new THREE.MeshStandardMaterial({color:lin("#f4f1ea"),roughness:.9}));back.position.z=.03;back.userData=ud;back.renderOrder=1;pv.add(back);
   const isMir=/mirror/.test(a.n||"");
-  const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(Math.max(.2,a.w-.3),Math.max(.2,a.h-.3)),new THREE.MeshStandardMaterial({map:artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;pv.add(pic);
+  const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(Math.max(.2,a.w-.3),Math.max(.2,a.h-.3)),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;pv.add(pic);
   if(ghost)pv.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.35;o.material.depthWrite=false;o.castShadow=false}});
   artGroup.add(pv);
   if(on||(drag&&drag.art&&drag.i===i)){
