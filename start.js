@@ -215,12 +215,13 @@ startEl.innerHTML=`
 <div class="sc" role="dialog" aria-modal="true" aria-labelledby="stT">
   <button id="stX" class="stx" aria-label="close">×</button>
   <div id="stHome" class="stp">
-    <div class="sth">${ico("tpl")}<div><h2 id="stT">set up your place</h2><p class="note">pick a way to start. every size can change later, and old plans stay safe in the plan menu.</p></div></div>
+    <div class="sth">${ico("tpl")}<div><h2 id="stT">your apartment shouldn't look like a waiting room.</h2><p class="note">a couch, a TV, and one lonely chair? let's fix that. free, no account, right in your browser.</p></div></div>
     <div class="stg">
       <button class="stc" data-go="tpl">${ico("tpl")}<b>start from a template</b><span>studio, 1 bed, or a blank room</span></button>
       <button class="stc" data-go="file">${ico("file")}<b>open my file</b><span>a backup .json you saved before</span></button>
       <button class="stc" data-go="ai">${ico("ai")}<b>set up with ai</b><span>your ai turns a floor plan picture into walls and doors</span></button>
     </div>
+    <p class="stf">pick a way to start · old plans stay safe in the plan menu · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
   </div>
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
@@ -296,7 +297,7 @@ const b64u={enc:b=>{let s="";const u=new Uint8Array(b);for(let i=0;i<u.length;i+
   dec:s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");const b=atob(s+"===".slice((s.length+3)%4)),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}};
 const pipe=async(bytes,stream)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 async function packPlan(p){
-  const o=clone(p);delete o.id;delete o.t;
+  const o=clone(p);delete o.id;delete o.t;o.home=HOME;
   const z=await pipe(new TextEncoder().encode(JSON.stringify(o)),new CompressionStream("deflate-raw"));
   return "1."+b64u.enc(z);                       // "1." = format version, so old links keep working later
 }
@@ -310,8 +311,10 @@ const shareURL=code=>location.origin+location.pathname+"#plan="+code;
 async function openFromHash(){
   const h=location.hash.match(/^#plan=(.+)$/);if(!h)return false;
   history.replaceState(null,"",location.pathname+location.search);   // so a reload doesn't add it twice
-  try{const list=readPlans(await unpackPlan(decodeURIComponent(h[1])));
-    addPlans(list," (shared)");startEl.hidden=true;msg(`opened "${plan().name}" — your own copy, changes won't affect theirs`);return true}
+  try{const txt=await unpackPlan(decodeURIComponent(h[1]));let home="";try{home=String(JSON.parse(txt).home||"").trim().slice(0,40)}catch(_){}
+    const list=readPlans(txt),pn=list[0].name;
+    addPlans(list,home?` · ${home}`:" (shared)");startEl.hidden=true;
+    msg(`opened "${pn}"${home?` from "${home}"`:""} — your own copy, changes won't affect theirs`);return true}
   catch(e){msg("that share link didn't open — it may be cut off. ask for a fresh link or the backup file.");return false}
 }
 addEventListener("hashchange",openFromHash);

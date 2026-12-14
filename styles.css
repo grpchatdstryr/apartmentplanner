@@ -250,3 +250,4 @@ body.viewing #backupBox{display:none!important}
 #start .sts .tip b{font-weight:600}
 #shareBox .shl{display:flex;gap:8px;margin:10px 0 6px}#shareBox .shl input{flex:1;min-width:0;font:12px ui-monospace,Menlo,monospace}
 button.ok{background:#3f7d58!important;border-color:#3f7d58!important;color:#fff!important}
+#start .stf{margin:14px 0 0;font-size:13px;color:var(--mute);text-align:center}#start .stf a{color:var(--acc);font-weight:600}
