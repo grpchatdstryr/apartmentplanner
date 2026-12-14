@@ -416,7 +416,14 @@ function piece(f,i){
     const rest=box(g,L*.48,.55,.04,0,by+bh/2+.3,ss*W*.22,M,ud);rest.rotation.x=ss*.18;
   }else if(/\btv\b/.test(n)&&!/stand/.test(n)){
     /* just a tv, on the floor, leaning on the wall. the classic first apartment. */
-    const sc=box(g,L*.85,2.4,.15,0,1.19,ss*(W/2-.45),mat("#0d0d0f",.2),ud);sc.rotation.x=ss*.13;
+    const tw=Math.min(L*.85,4.6),th=tw*.58,y0=.28,z=0,fr=-ss,bez=mat("#111114",.35),feet=mat("#2a2b30",.3);
+    box(g,tw,th,.12,0,y0+th/2,z,bez,ud);                                                         // thin body
+    const scr=new THREE.MeshStandardMaterial({color:lin("#141b26"),roughness:.12,metalness:.3,emissive:lin("#1c2a3d"),emissiveIntensity:.35});
+    box(g,tw-.12,th-.12,.01,0,y0+th/2,fr*.065,scr,ud,true);                                      // glossy screen, faint blue glow
+    const glare=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.07,depthWrite:false});
+    const gl=new THREE.Mesh(new THREE.PlaneGeometry(tw*.35,th*.9),glare);gl.position.set(-tw*.18,y0+th/2,fr*.072);gl.rotation.set(0,fr<0?Math.PI:0,.35);gl.userData=ud;g.add(gl);  // light streak
+    box(g,.06,.03,.01,tw/2-.25,y0+.035,fr*.066,new THREE.MeshBasicMaterial({color:0xff4a3a}),ud,true);   // standby light
+    [-1,1].forEach(q=>{const x=q*(tw/2-.45);[-1,1].forEach(d=>{const leg=box(g,.06,.36,.06,x,.15,d*.17,feet,ud);leg.rotation.x=-d*.75})});  // little splayed feet
   }else if(/tv/.test(n)){
     if(f.s==="cabinet"){const fr=-ss,legH=.35,knob=mat("#c9a66b",.3);box(g,L,H-legH,W,0,legH+(H-legH)/2,0,M,ud);
       [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>box(g,.1,legH,.1,a*(L/2-.15),legH/2,c*(W/2-.15),mat(shade(f.c,.3),.5),ud));
