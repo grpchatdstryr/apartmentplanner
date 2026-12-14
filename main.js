@@ -390,7 +390,7 @@ function build(){
       for(let i=Math.ceil(ix(r.a));i<=Math.floor(ix(r.b));i++)(i%5?pts:pts5).push(P(i,r.y0),P(i,r.y1));
       for(let h=Math.max(1,Math.ceil(ix(r.y0)));h<=Math.floor(ix(r.y1));h++)(h%5?pts:pts5).push(P(r.a,h),P(r.b,h))}));
     ln(pts,.22);ln(pts5,.5)}
-  contacts();reqS();statsLine();updUR();if(WALK&&wk)wk.solids=wkSolids();
+  contacts();if(WH_DRAG)req();else reqS();statsLine();updUR();if(WALK&&wk)wk.solids=wkSolids();
   if(typeof drawMeasures==="function"&&(mLines.length||mPend))drawMeasures();
   return {w:b.x1-b.x0,d:b.y1-b.y0};
 }
@@ -431,7 +431,10 @@ function editCeil(){const cb=$("ceilB");if(cb.querySelector("input"))return;
       else if(Math.abs(v-CH)>1e-3){snap();const full=parseFloat($("wh").value)>=CH-.01;plan().ch=+v.toFixed(4);persist();syncCeil();if(full)$("wh").value=plan().ch;msg(`ceiling set to ${fmtLen(plan().ch)}`)}}
     cb.textContent=fmtLen(CH);build()};
   i.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter")done(true);if(e.key==="Escape")done(false)};i.onblur=()=>done(true)}
-$("wh").oninput=build;
+/* wall slider: rebuild at most once per frame while dragging, skip shadows until you let go */
+let WH_DRAG=false,whPend=false;
+$("wh").oninput=()=>{WH_DRAG=true;if(whPend)return;whPend=true;requestAnimationFrame(()=>{whPend=false;build()})};
+$("wh").onchange=()=>{WH_DRAG=false;whPend=false;build()};
 $("ceilB").onclick=editCeil;$("lbl").onchange=build;
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",build);
 const mo=new MutationObserver(build);mo.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
@@ -1160,7 +1163,7 @@ const v=new THREE.Vector3();
   if(tween)stepTween(performance.now());
   const camMoved=WALK?stepWalk():ctl.update(),now=performance.now();
   if(FULL_DPR>1.25){
-    if((camMoved&&!tween)||drag||sdrag){lastMove=now;if(!lowRes){lowRes=true;renderer.setPixelRatio(1.25);size()}}
+    if((camMoved&&!tween)||drag||sdrag||WH_DRAG){lastMove=now;if(!lowRes){lowRes=true;renderer.setPixelRatio(1.25);size()}}
     else if(lowRes&&now-lastMove>220){lowRes=false;renderer.setPixelRatio(FULL_DPR);size()}
   }
   if(hovPend)doHover();

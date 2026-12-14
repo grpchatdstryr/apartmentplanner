@@ -68,7 +68,7 @@ function readPlans(text){
 }
 /* adds plans as new copies. on a fresh first visit it swaps out the untouched starter plan. */
 function addPlans(list,suffix){
-  if(PREVIEW){PREVIEW=null;cam.clearViewOffset();cam.updateProjectionMatrix()}
+  if(PREVIEW){PREVIEW=null;cam.clearViewOffset();cam.updateProjectionMatrix();if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}}
   if(FRESH){P={};FRESH=false}
   let first=null;
   list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:(p.name+(suffix||"")).slice(0,40)}));first=first||id});
@@ -249,14 +249,17 @@ const WAITING={name:"waiting room",ov:4,art:[],
   rooms:[{n:"waiting room",x:0,y:0,w:16,d:13,f:"carpet",c:"#cbc6bd"}],
   open:[{t:"door",o:"h",k:0,c:4,w:3,s:1,hg:-1,n:"door"},{t:"window",o:"v",k:16,c:6.5,w:4,n:"window"}],
   furn:[{n:"couch",x:.4,y:3.5,w:3,d:7,h:2.8,c:"#8e9399"},{n:"tv stand",x:14.1,y:4.5,w:1.5,d:5,h:2,c:"#26272b"},
-        {n:"chair",x:9.2,y:8.6,w:1.6,d:1.7,h:3,c:"#7d6550",b:"S"}]};
-function showWaiting(){if(PREVIEW)return;PREVIEW=fixPlan(clone(WAITING));sel=null;document.body.classList.add("starting");
+        {n:"rug",x:6.6,y:5.8,w:2,d:1.4,h:.05,c:"#b9a58c"},                     // a rug that's way too small
+        {n:"plant",s:"succulent",x:7.3,y:9.2,w:.7,d:.7,h:.7,c:"#6d9a6a"},       // one sad succulent
+        {n:"chair",x:14.2,y:11.1,w:1.6,d:1.7,h:3,c:"#7d6550",b:"E"}]};      // the lonely chair, in time-out facing the corner
+let WH_SAVE=null;
+function showWaiting(){if(PREVIEW)return;PREVIEW=fixPlan(clone(WAITING));sel=null;document.body.classList.add("starting");WH_SAVE=$("wh").value;$("wh").value=3;   // low walls so you can see in
   build();frame(false);ctl.autoRotate=true;ctl.autoRotateSpeed=.55;offsetScene()}
 /* push the scene to the right half so the hook text sits on empty floor */
-function offsetScene(){const r=cv.getBoundingClientRect();if(PREVIEW&&r.width>760)cam.setViewOffset(r.width,r.height,-r.width*.2,0,r.width,r.height);else cam.clearViewOffset();cam.updateProjectionMatrix();req()}
+function offsetScene(){const r=cv.getBoundingClientRect();if(PREVIEW&&r.width>760)cam.setViewOffset(r.width,r.height,-r.width*.2,-r.height*.07,r.width,r.height);else cam.clearViewOffset();cam.updateProjectionMatrix();req()}
 addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
-  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
+  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
 new MutationObserver(()=>{if(startEl.hidden)hideWaiting()}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 function openStart(){showWaiting();pane("stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stc");if(b)b.focus()}
