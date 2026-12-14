@@ -301,3 +301,16 @@ body.viewing #mouseHelp,body.starting #mouseHelp,body.starting #orient{visibilit
 #start .stnote svg{position:absolute;left:-70px;bottom:-78px;width:96px;color:#3b3526;transform:rotate(8deg)}
 #start:has(.sc.bare) .stnote{display:block}
 @media (max-width:900px){#start .stnote{display:none!important}}
+#start .sc.bare{width:min(720px,100%)}
+#start .stcards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:700px}
+#start .stcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 14px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);color:var(--ink);cursor:pointer;box-shadow:0 8px 22px -16px rgba(30,45,65,.5);transition:transform .15s,border-color .15s}
+#start .stcard:hover,#start .stcard:focus-visible{transform:translateY(-2px);border-color:var(--acc)}
+#start .stcard.main{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 10px 24px -14px rgba(30,45,65,.6)}
+#start .stcard b{font-size:15.5px;margin-top:6px}
+#start .stcard span:not(.stpic){font-size:13px;line-height:1.35;color:var(--mute)}
+#start .stpic{display:grid;place-items:center;width:100%;height:84px;border-radius:10px;background:color-mix(in srgb,var(--acc) 8%,var(--bg));color:var(--acc)}
+#start .stpic svg{max-width:78%;max-height:70px}
+@media (max-width:700px){#start .stcards{grid-template-columns:1fr}#start .stpic{display:none}}
+#start .stcard{white-space:normal;min-width:0;height:auto}#start .stcard span:not(.stpic){display:block}
+#start .stnote{background:color-mix(in srgb,var(--acc) 16%,var(--panel));color:var(--ink);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}#start .stnote svg{color:var(--acc)}
+#start .stnote svg{left:-40px;bottom:-96px;width:110px;transform:none}

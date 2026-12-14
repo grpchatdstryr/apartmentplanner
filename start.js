@@ -219,15 +219,15 @@ startEl.innerHTML=`
   <div id="stHome" class="stp">
     <h1 id="stT" class="sthook">plan your place in 3d.</h1>
     <p class="stsub">free. no sign up. right in your browser.</p>
-    <div class="stbtns">
-      <button class="pri stgo" data-go="tpl" data-react="chair">start with a template →</button>
-      <button class="stsec" data-go="ai" data-react="tv">build my walls with ai</button>
-      <button class="stsec" data-go="file" data-react="both">open my saved plan</button>
+    <div class="stcards">
+      <button class="stcard main" data-go="tpl"><span class="stpic">${planSvg(TEMPLATES.listing.make())}</span><b>start from a template</b><span>1-bed, studio, or blank. reshape it after.</span></button>
+      <button class="stcard" data-go="ai"><span class="stpic"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="6" width="34" height="32" rx="2"/><path d="M23 6v14h17M6 24h10"/><path d="M50 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM54 26l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="currentColor" stroke="none"/></svg></span><b>build walls with ai</b><span>describe or sketch your place. ai draws the walls.</span></button>
+      <button class="stcard" data-go="file"><span class="stpic"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 12h16l4 5h28v21H8z"/><path d="M32 33V22M27 26l5-5 5 5"/></svg></span><b>open a saved plan</b><span>load a backup file you saved before.</span></button>
     </div>
     <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
   </div>
   <div class="stnote" aria-hidden="true">don't let your place<br>look like this.
-    <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M100 6C110 40 80 72 22 78"/><path d="M36 66 20 78l17 9"/></svg></div>
+    <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M95 4C100 40 70 60 30 82"/><path d="M44 83.5 30 82 36 69.5"/></svg></div>
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
     <div class="stg">${Object.entries(TEMPLATES).map(([k,t])=>{const p=t.make();const a=p.rooms.reduce((n,r)=>n+r.w*r.d,0);
@@ -265,13 +265,6 @@ function offsetScene(){const r=cv.getBoundingClientRect();if(PREVIEW&&r.width>76
 addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
   const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
-/* hover a choice and the sad room reacts: chair turns around, tv turns on */
-let reactT=0;function react(k){clearTimeout(reactT);reactT=setTimeout(()=>{if(!PREVIEW||PREVIEW.name!=="waiting room")return;
-  const ch=PREVIEW.furn.find(f=>f.n==="chair"),tv=PREVIEW.furn.find(f=>f.n==="tv"),nb=(k==="chair"||k==="both")?"W":"E",on=(k==="tv"||k==="both")?1:0;
-  if(ch.b===nb&&(tv.on||0)===on)return;ch.b=nb;tv.on=on;build()},60)}
-startEl.addEventListener("pointerover",e=>{const b=e.target.closest("[data-react]");if(b)react(b.dataset.react)});
-startEl.addEventListener("pointerout",e=>{const b=e.target.closest("[data-react]");if(b&&!b.contains(e.relatedTarget))react(null)});
-startEl.addEventListener("focusin",e=>{const b=e.target.closest("[data-react]");react(b?b.dataset.react:null)});
 new MutationObserver(()=>{if(startEl.hidden)hideWaiting()}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 function openStart(){showWaiting();pane("stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stc");if(b)b.focus()}
