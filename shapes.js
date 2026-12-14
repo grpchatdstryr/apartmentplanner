@@ -150,10 +150,31 @@ const STYLES={
   desk:[{k:"writing",n:"writing"},{k:"drawers",n:"with drawers"},{k:"standing",n:"standing",h:3.6},{k:"lshape",n:"L-shaped",w:5,d:5}],
   dresser:[{k:"six",n:"6 drawer"},{k:"tall",n:"tall chest",h:4.2,w:2.8},{k:"low",n:"low",h:2.3}],
   plant:[{k:"fiddle",n:"fiddle leaf",h:5},{k:"snake",n:"snake plant",h:2.8},{k:"monstera",n:"monstera",h:3},{k:"succulent",n:"succulent",h:.7,w:.7,d:.7}],
-  shelf:[{k:"tall",n:"bookshelf"},{k:"cube",n:"cube"},{k:"ladder",n:"ladder"}]};
+  shelf:[{k:"tall",n:"bookshelf"},{k:"cube",n:"cube"},{k:"ladder",n:"ladder"}],
+  couch:[{k:"sofa",n:"sofa",w:7,d:3},{k:"loveseat",n:"loveseat",w:5,d:3},{k:"sectional",n:"sectional",w:8,d:6},{k:"armchair",n:"armchair",w:3,d:3}],
+  table:[{k:"rect",n:"rectangle"},{k:"round",n:"round"},{k:"glass",n:"glass"}],
+  lamp:[{k:"column",n:"column"},{k:"arc",n:"arc"},{k:"tripod",n:"tripod"}],
+  tv:[{k:"console",n:"console"},{k:"cabinet",n:"cabinet"}]};
+/* little line drawings for the style tiles (32×20) */
+const STYLE_ICON={platform:"M3 11h26v4H3zM4 7h6v4H4z",upholstered:"M3 11h26v4H3zM3 4h5v7H3z",wood:"M3 11h26v4H3zM3 4h2v11M3 4h5M27 8v7",
+  writing:"M3 8h26v2H3zM5 10v7M27 10v7",drawers:"M3 8h26v2H3zM19 10h8v7h-8zM19 13h8M5 10v7",standing:"M5 5h22v2H5zM10 7v9M22 7v9M7 16h6M19 16h6",lshape:"M3 5h26v4H3zM21 9h8v8h-8z",
+  six:"M5 4h22v12H5zM16 4v12M5 8h22M5 12h22",tall:"M10 2h12v15H10zM10 5h12M10 8h12M10 11h12M10 14h12",low:"M3 8h26v8H3zM12 8v8M20 8v8M3 12h26",
+  fiddle:"M16 18V6M16 6c-3-3-6 0-4 2M16 9c3-3 6 0 4 2M12 18h8",snake:"M12 14h8v4h-8zM13 14l1-11M16 14V2M19 14l-1-10",monstera:"M10 14h12v4H10zM16 14c-8-2-8-9-2-9M16 14c8-2 8-9 2-9",succulent:"M12 13h8v4h-8zM16 13l-3-4M16 13l3-4M16 13V8",
+  cube:"M6 4h20v13H6zM12.6 4v13M19.3 4v13M6 10.5h20",ladder:"M9 2l3 16M23 2l-3 16M10 6h12M11 11h11M12 16h9",
+  sofa:"M3 9h26v7H3zM5 5h22v4H5z",loveseat:"M8 9h16v7H8zM10 5h12v4H10z",sectional:"M3 9h18v7H3zM21 4h8v12h-8zM5 5h16v4H5z",armchair:"M11 9h10v7H11zM12 5h8v4h-8z",
+  rect:"M4 7h24v2H4zM6 9v8M26 9v8",round:"M6 7a10 2.5 0 1 0 20 0a10 2.5 0 1 0-20 0M16 9.5V17M11 17h10",glass:"M4 8h24M6 8v9M26 8v9M6 13h20",
+  column:"M12 3h8l2 6H10zM16 9v8M12 17h8",arc:"M8 17h6M11 17V8q0-6 10-5M18 3h7l1 4h-9z",tripod:"M12 3h8l1 5h-10zM16 8l-4 9M16 8l4 9M16 8v9",
+  console:"M3 11h26v6H3zM3 14h26M9 3h14v6H9z",cabinet:"M3 11h26v6H3zM16 11v6M9 3h14v6H9z"};
+STYLE_ICON["shelf:tall"]="M9 2h14v16H9zM9 6h14M9 10h14M9 14h14M12 6v4M14 6v4M17 10v4";
 const famOf=n=>{n=String(n||"").toLowerCase();
-  return /bean|desk lamp|desk plant|chair/.test(n)?(/desk plant/.test(n)?"plant":null):/\bbed\b|bed$|^bed/.test(n)?"bed":/desk/.test(n)?"desk":/dresser|nightstand|chest/.test(n)?"dresser":/plant/.test(n)?"plant":/shelf|book/.test(n)?"shelf":null};
-const styleOf=(f,fam)=>{const L=STYLES[fam]||[];return (L.find(s=>s.k===f.s)||L[0]||{}).k};
+  if(/desk plant/.test(n))return "plant";if(/bean|desk lamp/.test(n))return null;
+  if(/couch|sofa|loveseat|sectional|armchair/.test(n))return "couch";if(/chair/.test(n))return null;
+  if(/\bbed\b|bed$|^bed/.test(n))return "bed";if(/desk/.test(n))return "desk";if(/dresser|nightstand|chest/.test(n))return "dresser";
+  if(/floor lamp|^lamp/.test(n))return "lamp";if(/\btv\b/.test(n))return "tv";if(/table/.test(n))return "table";
+  if(/plant/.test(n))return "plant";if(/shelf|book/.test(n))return "shelf";return null};
+const styleOf=(f,fam)=>{const L=STYLES[fam]||[],n=String(f.n||"").toLowerCase();
+  if(!f.s&&fam==="couch"){if(/loveseat/.test(n))return "loveseat";if(/armchair/.test(n))return "armchair";if(/sectional/.test(n))return "sectional";return "sofa"}
+  return (L.find(s=>s.k===f.s)||L[0]||{}).k};
 function autoB(f){
   const n=String(f.n).toLowerCase(),rot0=f.d>f.w,fx=f.x+f.w/2,fy=f.y+f.d/2,rm=roomAt(fx,fy);
   const xs=rm?(fx-rm.x<rm.x+rm.w-fx?-1:1):-1,zs=rm?(fy-rm.y<rm.y+rm.d-fy?-1:1):-1;
@@ -241,6 +262,16 @@ function piece(f,i){
     const arm=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,H*.8,8),M);arm.position.set(0,H*.4,ss*.12);arm.rotation.x=ss*.3;arm.userData=ud;arm.castShadow=true;g.add(arm);
     const head=new THREE.Mesh(new THREE.CylinderGeometry(.05,.18,.24,16,1,true),M);head.material.side=THREE.DoubleSide;head.position.set(0,H*.78,-ss*.05);head.userData=ud;g.add(head);
     const bulb=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),glow);bulb.position.set(0,H*.72,-ss*.05);g.add(bulb);
+  }else if(/floor lamp|lamp/.test(n)&&(f.s==="arc"||f.s==="tripod")){
+    const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide}),metal=mat(f.c,.3);
+    if(f.s==="arc"){const R=Math.min(2.4,H*.45);cyl(g,.45,.5,.12,-sl*.0,.06,0,mat("#2a2b30",.4),ud);cyl(g,.035,.035,H-R,0,(H-R)/2,0,metal,ud);
+      const cv=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,H-R,0),new THREE.Vector3(0,H+.15,0),new THREE.Vector3(sl*R,H,0)),arc=new THREE.Mesh(new THREE.TubeGeometry(cv,24,.035,8,false),metal);arc.userData=ud;arc.castShadow=true;g.add(arc);
+      const sh=new THREE.Mesh(new THREE.SphereGeometry(.45,20,10,0,Math.PI*2,0,Math.PI/2),glow);sh.position.set(sl*R,H-.3,0);sh.userData=ud;g.add(sh);
+      const li=new THREE.PointLight(0xffd39a,.55,16,2);li.position.set(sl*R,H-.6,0);g.add(li)}
+    else{const lg=H-1.1;[0,2.1,4.2].forEach(a=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,lg/Math.cos(.2),8),mat("#8a6a4a",.5));
+        l.position.set(Math.sin(a)*.32,lg/2,Math.cos(a)*.32);l.rotation.set(Math.cos(a)*-.2,0,Math.sin(a)*.2);l.userData=ud;l.castShadow=true;g.add(l)});
+      const sh=new THREE.Mesh(new THREE.CylinderGeometry(W*.4,W*.4,.9,24,1,true),glow);sh.position.y=H-.5;sh.userData=ud;g.add(sh);
+      const li=new THREE.PointLight(0xffd39a,.55,16,2);li.position.y=H-.6;g.add(li)}
   }else if(/floor lamp|lamp/.test(n)){
     const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide});
     cyl(g,W*.35,W*.38,.08,0,.04,0,M,ud);cyl(g,.04,.04,H-1,0,(H-1)/2+.08,0,M,ud);
@@ -271,6 +302,13 @@ function piece(f,i){
     [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,b])=>box(g,.11,sy-.12,.11,a*(L/2-.09),(sy-.12)/2,b*(W/2-.09),lm,ud));
     [-1,1].forEach(q=>box(g,.11,H-sy,.11,q*(L/2-.09),sy+(H-sy)/2,bz,lm,ud));
     box(g,L-.06,.32,.09,0,H-.2,bz,M,ud);box(g,L-.2,.09,.07,0,sy+(H-sy)*.42,bz,M,ud);
+  }else if(famOf(n)==="couch"&&styleOf(f,"couch")==="sectional"&&W>4){
+    const D=3,z0=ss*(W/2-D/2),cm=mat(tint(f.c,.06),.97),bs=mat(shade(f.c,.12),.95);
+    box(g,L-.5,.75,D-.08,-sl*.25,.425,z0,bs,ud);box(g,L-.04,H-.05,.32,0,(H-.05)/2+.05,ss*(W/2-.16),M,ud);
+    box(g,D-.5,.75,W-D,sl*(L/2-D/2-.25),.425,-ss*D/2,bs,ud);
+    box(g,.5,1.9,D,-sl*(L/2-.25),.97,z0,M,ud);box(g,.5,1.9,W,sl*(L/2-.25),.97,0,M,ud);
+    const iL=L-1,cn=3,cw=(iL-D+.5)/cn;for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));box(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud);box(g,cw-.05,Math.max(.4,H-1.45),.34,x,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud)}
+    box(g,D-.6,.42,W-.5,sl*(L/2-D/2-.25),1.0,-ss*.1,cm,ud);
   }else if(/couch|sofa|loveseat|chair/.test(n)){
     const arm=/arm|couch|sofa|loveseat/.test(n)?.5:0,iL=arm?L-arm*2+.02:L,cn=iL>4.2?3:iL>2.8?2:1,cw=(iL-.06)/cn,cm=mat(tint(f.c,.06),.97);
     box(g,iL,.75,W-.08,0,.425,0,mat(shade(f.c,.12),.95),ud);
@@ -290,6 +328,12 @@ function piece(f,i){
       legs.forEach(([a,b])=>{const lg=new THREE.Mesh(new THREE.CylinderGeometry(.06,.035,H-tt,10),lm);lg.position.set(a*sl*(L/2-.15),(H-tt)/2,b*(W/2-.15));lg.castShadow=true;lg.userData=ud;g.add(lg)});
       if(st==="drawers"){const pw=Math.min(1.5,L*.35),px=sl*(L/2-pw/2);box(g,pw,H-tt,W-.05,px,(H-tt)/2,0,M,ud);
         for(let r=0;r<3;r++){const dh=(H-tt-.15)/3,y=.08+dh*(r+.5);box(g,pw-.12,dh-.06,.03,px,y,fr*(W/2-.01),mat(tint(f.c,.08),.5),ud,true);box(g,.35,.04,.05,px,y,fr*(W/2+.03),metal,ud,true)}}}
+  }else if(famOf(n)==="table"&&f.s==="round"){
+    const r=Math.min(L,W)/2,lm=mat(shade(f.c,.18),.45);cyl(g,r,r,.1,0,H-.05,0,M,ud);cyl(g,.12,.16,H-.1,0,(H-.1)/2,0,lm,ud);cyl(g,r*.45,r*.5,.08,0,.04,0,lm,ud);
+  }else if(famOf(n)==="table"&&f.s==="glass"){
+    const glassM=new THREE.MeshStandardMaterial({color:lin("#cfe3ea"),roughness:.05,metalness:.1,transparent:true,opacity:.35}),metal=mat("#2b2d31",.35);
+    box(g,L,.05,W,0,H-.025,0,glassM,ud,true);[[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,b])=>box(g,.06,H-.05,.06,a*(L/2-.1),(H-.05)/2,b*(W/2-.1),metal,ud));
+    [-1,1].forEach(q=>box(g,L-.2,.05,.05,0,H*.35,q*(W/2-.1),metal,ud));box(g,L-.25,.04,W-.25,0,H*.35,0,glassM,ud,true);
   }else if(/table|desk(?! (lamp|plant))/.test(n)){
     box(g,L,.1,W,0,H-.05,0,M,ud);const lm=mat(shade(f.c,.15),.45);
     [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,b])=>box(g,.09,H-.1,.09,a*(L/2-.17),(H-.1)/2,b*(W/2-.17),lm,ud));
@@ -368,7 +412,11 @@ function piece(f,i){
     box(g,L-.42,.06,.08,0,by+bh/2+.03,-ss*(W*.41+.04),M,ud);
     const rest=box(g,L*.48,.55,.04,0,by+bh/2+.3,ss*W*.22,M,ud);rest.rotation.x=ss*.18;
   }else if(/tv/.test(n)){
-    box(g,L,H,W,0,H/2,0,M,ud);box(g,L*.85,2.4,.15,0,H+1.25,ss*(W/2-.3),mat("#0d0d0f",.2),ud);
+    if(f.s==="cabinet"){const fr=-ss,legH=.35,knob=mat("#c9a66b",.3);box(g,L,H-legH,W,0,legH+(H-legH)/2,0,M,ud);
+      [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>box(g,.1,legH,.1,a*(L/2-.15),legH/2,c*(W/2-.15),mat(shade(f.c,.3),.5),ud));
+      const nd=L>4?4:2,dw=(L-.1)/nd;for(let k=0;k<nd;k++){const x=-L/2+.05+dw*(k+.5);box(g,dw-.05,H-legH-.12,.04,x,legH+(H-legH)/2,fr*(W/2+.01),mat(tint(f.c,.06),.5),ud,true);
+        const kb=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),knob);kb.position.set(x+(k%2?-1:1)*(dw/2-.15),legH+(H-legH)/2,fr*(W/2+.06));kb.userData=ud;g.add(kb)}}
+    else{box(g,L,H,W,0,H/2,0,M,ud);box(g,L-.3,.06,W-.1,0,H*.45,-ss*.05,mat(shade(f.c,.35),.6),ud,true)}box(g,L*.85,2.4,.15,0,H+1.25,ss*(W/2-.3),mat("#0d0d0f",.2),ud);
   }else if(/shelf|book/.test(n)&&f.s==="cube"){
     const t=.07,cols=Math.max(1,Math.round(L/1.15)),rows=Math.max(1,Math.round(H/1.15)),cw=(L-t)/cols,rh=(H-t)/rows;
     box(g,L,H,t,0,H/2,ss*(W/2-t/2),M,ud);

@@ -836,8 +836,8 @@ function renderCard(){
   if(sel.k==="furn"){
     c.innerHTML=top+`${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}${num("h","height")}</div>
       ${BAD_SET.has(sel.i)?'<p class="bad">overlaps something or pokes through a wall</p>':""}
-      <h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>
-      ${styleRow(o)}${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"duplicate")}${B("del",I.del,"delete","bad")}</div>
+      ${styleRow(o)}<h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>
+      ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"duplicate")}${B("del",I.del,"delete","bad")}</div>
       <p class="tip">drag to move · arrows nudge 1″ · alt-drag skips snapping</p>`}`;
   }else{
     const fk=SWATCH[floorOf(o)]?floorOf(o):"carpet",cur_c=(o.c||"").toLowerCase();
@@ -896,9 +896,12 @@ $("card").addEventListener("click",e=>{const a=e.target.closest("[data-a]");if(a
 function act(k,a){
   if(k==="close"){sel=null;build();renderCard()}
   if(k==="lock"){snap();const o=plan()[sel.k][sel.i];o.lock=!locked(sel.k,o);persist();build();renderCard();renderSizes();msg(o.lock?"locked":"unlocked");return}
+  if(k==="bsize"){const f=plan().furn[sel.i],z=BED_SIZES.find(x=>x[0]===a.dataset.v);if(!z)return;snap();const cx=f.x+f.w/2,cy=f.y+f.d/2,long=f.d>=f.w;
+    f.n=`${z[0]} bed`;f.w=long?z[1]:z[2];f.d=long?z[2]:z[1];snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard();return}
   if(k==="style"){const f=plan().furn[sel.i],fam=famOf(f.n),s=(STYLES[fam]||[]).find(x=>x.k===a.dataset.v);if(!s)return;
     snap();const cx=f.x+f.w/2,cy=f.y+f.d/2;f.s=s.k;if(s.h)f.h=s.h;
     if(s.w&&s.d){const long=f.w>=f.d;f.w=long?Math.max(s.w,s.d):Math.min(s.w,s.d);f.d=long?Math.min(s.w,s.d):Math.max(s.w,s.d)}
+    if(fam==="table"&&s.k==="round"){const r=Math.min(4.5,Math.max(f.w,f.d));f.w=f.d=r}
     snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard();return}
   if(k==="floor"){snap();setFloor(plan().rooms[sel.i],a.dataset.v);persist();build();renderCard();renderSizes();return}
   if(k==="frame"){snap();plan().art[sel.i].frame=a.dataset.v;persist();build();renderCard();return}
@@ -1014,13 +1017,12 @@ const stIcon=m=>m==="window"?'<svg viewBox="0 0 60 44" fill="none" stroke="curre
   :'<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h14M42 22h14" stroke-width="4"/><path d="M22 22h16" stroke-dasharray="2 3"/></svg>';
 const GROUPS=[
   ["structure","doors & windows",[["door","door"],["window","window"],["opening","opening"]]],
-  ["living room","",["couch","loveseat","armchair","bean bag","coffee table","tv stand","bookshelf","small bookshelf"]],
-  ["bedroom","",["queen bed","full bed","twin bed","king bed","dresser","nightstand"]],
-  ["dining & office","",["dining table","chair","bar stool","desk","office chair","desk chair"]],
+  ["living room","styles and sizes are in the card after you add it",["couch","coffee table","tv stand","bookshelf","floor lamp","bean bag"]],
+  ["bedroom","",["queen bed","dresser","nightstand"]],
+  ["dining & office","",["dining table","chair","bar stool","desk","office chair"]],
   ["kitchen, bath & laundry","",["fridge","bathtub","toilet","vanity","washer/dryer","stacked washer/dryer"]],
   ["decor","art and mirrors hang on walls",["small art","medium art","large art","wide art","mirror","floor mirror","rug","plant"]],
   ["desk setup","sits on desks & tables",["monitor","laptop","keyboard","desk lamp","desk plant","3d printer"]],
-  ["lighting","",["floor lamp","desk lamp"]],
   ["tech & hobby","",["piano"]]
 ];
 const tile=n=>{const ci=CATALOG.findIndex(t=>t.n===n);if(ci>=0){const t=CATALOG[ci];return `<button class="it" data-c="${ci}" data-q="${esc(n)}" title="${esc(n)}">${icon(t)}<b>${esc(n)}</b><span>${t.w}×${t.d} ft</span></button>`}
@@ -1047,7 +1049,12 @@ function pickPhoto(i){const inp=document.createElement("input");inp.type="file";
   inp.click()}
 /* style chips on the furniture card (desk, bed, dresser, plant, shelf) */
 function styleRow(o){const fam=famOf(o.n),L=STYLES[fam];if(!L)return "";const cur=styleOf(o,fam),auto=fam==="plant"&&!o.s;
-  return `<h4 class="ch">style</h4><div class="sty">${L.map(s=>`<button data-a="style" data-v="${s.k}" class="${!auto&&cur===s.k?"on":""}">${esc(s.n)}</button>`).join("")}</div>`}
+  const ic=k=>(k=STYLE_ICON[fam+":"+k]?fam+":"+k:k,STYLE_ICON[k])?`<svg viewBox="0 0 32 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${STYLE_ICON[k]}"/></svg>`:"";
+  let h=`<h4 class="ch">style</h4><div class="sty">${L.map(s=>`<button data-a="style" data-v="${s.k}" class="${!auto&&cur===s.k?"on":""}" title="${esc(s.n)}">${ic(s.k)}<span>${esc(s.n)}</span></button>`).join("")}</div>`;
+  if(fam==="bed"){const cs=(String(o.n).match(/^(twin|full|queen|king)/i)||[])[1];
+    h+=`<h4 class="ch">size</h4><div class="sty sz">${BED_SIZES.map(([k,w,d])=>`<button data-a="bsize" data-v="${k}" class="${(cs||"").toLowerCase()===k?"on":""}"><span>${k}</span><small>${fmtLen(w)} × ${fmtLen(d)}</small></button>`).join("")}</div>`}
+  return h}
+const BED_SIZES=[["twin",3.25,6.25],["full",4.5,6.25],["queen",5,6.67],["king",6.33,6.67]];
 let sdrag=null;
 $("items").addEventListener("pointerdown",e=>{
   const it=e.target.closest(".it");if(!it||e.button!==0||it.dataset.mode)return;

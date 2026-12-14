@@ -291,3 +291,5 @@ body.viewing #mouseHelp,body.starting #mouseHelp,body.starting #orient{visibilit
 @media(max-width:700px){#mouseHelp,#orient{display:none}}
 #ceilB{min-width:44px;padding:0 8px;font:600 13px Inter,sans-serif;color:var(--mute)}#ceilB:hover{color:var(--ink)}#ceilB input{width:64px;height:28px;border:1px solid var(--acc);border-radius:8px;background:var(--field);color:var(--ink);font:600 13px Inter,sans-serif;text-align:center;padding:0 4px}
 #card .sty{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}#card .sty button{min-height:32px;padding:0 12px;border-radius:999px;font-size:13px}#card .sty button.on{background:var(--accf);color:var(--onaccf);border-color:transparent}
+#card .sty button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:0;height:auto;padding:6px 8px 5px;border-radius:10px;font-size:11px;line-height:1.1}#card .sty button svg{width:34px;height:21px}#card .sty button small{font-size:10px;opacity:.7}#card .sty{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#stage:has(#card:not([hidden])) #orient{display:none}
