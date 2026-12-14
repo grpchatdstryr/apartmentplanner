@@ -281,7 +281,7 @@ function build(){
   hov=null;hovSaved=[];lifts=[];
   scene.remove(group);
   group.traverse(o=>{if(o.geometry&&!KEEPG.has(o.geometry))o.geometry.dispose();if(o.material){if(o.material.map&&!KEEP.has(o.material.map))o.material.map.dispose();o.material.dispose()}});
-  group=new THREE.Group();scene.add(group);
+  group=new THREE.Group();scene.add(group);WMESH=[];WMESH_WH=parseFloat($("wh").value);
   const p=plan(),b=bounds(),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,wh=parseFloat($("wh").value);BC={cx,cy};
   const dark=document.documentElement.dataset.theme==="dark"||(document.documentElement.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.ShadowMaterial({opacity:dark?.45:.16}));
@@ -309,9 +309,9 @@ function build(){
     Object.entries(vs).forEach(([k,l])=>merge(l).forEach(([a,b])=>WALLS.push({o:"v",k:+k,a,b})));
     const glass=new THREE.MeshStandardMaterial({color:lin("#9fc4e8"),roughness:.1,metalness:.1,transparent:true,opacity:.45});
     const piece3=(o,k,a,b,y0,y1,m,ud)=>{if(b-a<.01||y1-y0<.01)return;if(m===wallM)WR.push({o,k,a,b,y0,y1});const len=b-a,mid=(a+b)/2,h=y1-y0;
-      if(o==="h")box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud);else box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud)};
+      const me=o==="h"?box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);WMESH.push({me,y0,y1,h,cap:m===capM})};
     const thin=(o,k,a,b,y0,y1,dep,m,ud)=>{if(b-a<.01||y1-y0<.01)return;const len=b-a,mid=(a+b)/2,h=y1-y0;
-      const me=o==="h"?box(group,len,h,dep,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,dep,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);if(m.transparent)me.castShadow=false};
+      const me=o==="h"?box(group,len,h,dep,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,dep,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);if(m.transparent)me.castShadow=false;WMESH.push({me,y0,y1,h})};
     const frameLines=(o,k,a,b,y0,y1,on,mull)=>{
       const P=(al,y)=>o==="h"?new THREE.Vector3(al-cx,FLOOR+y,k-cy):new THREE.Vector3(k-cx,FLOOR+y,al-cy);
       const pts=[P(a,y0),P(b,y0),P(b,y0),P(b,y1),P(b,y1),P(a,y1),P(a,y1),P(a,y0)];
@@ -375,7 +375,7 @@ function build(){
   });
   ST={on:false,bad:false};
   artGroup=new THREE.Group();group.add(artGroup);drawAllArt();
-  $("labels").innerHTML=showLabels()?labels.map(l=>`<div class="lb">${l.html}</div>`).join(""):"";
+  $("labels").innerHTML=showLabels()?labels.map(l=>`<div class="lb" style="display:none">${l.html}</div>`).join(""):"";
   labels.forEach((l,k)=>l.el=$("labels").children[k]);
   const w=$("warn");w.hidden=!BAD_SET.size;
   w.textContent=BAD_SET.size?"▸ "+`${BAD_SET.size} item${BAD_SET.size>1?"s":""} overlap, poke through a wall${DOOR_HIT.size?", or block a door":""}`:"";
@@ -431,9 +431,16 @@ function editCeil(){const cb=$("ceilB");if(cb.querySelector("input"))return;
       else if(Math.abs(v-CH)>1e-3){snap();const full=parseFloat($("wh").value)>=CH-.01;plan().ch=+v.toFixed(4);persist();syncCeil();if(full)$("wh").value=plan().ch;msg(`ceiling set to ${fmtLen(plan().ch)}`)}}
     cb.textContent=fmtLen(CH);build()};
   i.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter")done(true);if(e.key==="Escape")done(false)};i.onblur=()=>done(true)}
-/* wall slider: rebuild at most once per frame while dragging, skip shadows until you let go */
-let WH_DRAG=false,whPend=false;
-$("wh").oninput=()=>{WH_DRAG=true;if(whPend)return;whPend=true;requestAnimationFrame(()=>{whPend=false;build()})};
+/* wall slider: while dragging, stretch the walls already built (no rebuild); rebuild once on release.
+   a piece whose top sat at the old height follows the slider; a piece with a fixed top (window sill, door head) is just cut off. */
+let WH_DRAG=false,whPend=false,WMESH=[],WMESH_WH=0;
+function stretchWalls(nw){const ow=WMESH_WH;
+  for(const w of WMESH){const tracks=Math.abs(w.y1-ow)<.002||(w.cap&&Math.abs(w.y0-ow)<.002);
+    if(w.cap){w.me.visible=nw>.02;w.me.position.y=FLOOR+nw+(w.y1-w.y0)/2;continue}
+    const top=tracks?nw:Math.min(w.y1,nw),hh=top-w.y0;
+    if(hh<.01){w.me.visible=false;continue}w.me.visible=true;w.me.scale.y=hh/w.h;w.me.position.y=FLOOR+w.y0+hh/2}
+  syncCeil();req()}
+$("wh").oninput=()=>{WH_DRAG=true;if(whPend)return;whPend=true;requestAnimationFrame(()=>{whPend=false;if(WH_DRAG)stretchWalls(parseFloat($("wh").value))})};
 $("wh").onchange=()=>{WH_DRAG=false;whPend=false;build()};
 $("ceilB").onclick=editCeil;$("lbl").onchange=build;
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",build);
