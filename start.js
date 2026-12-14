@@ -217,12 +217,17 @@ startEl.innerHTML=`
 <div class="sc" role="dialog" aria-modal="true" aria-labelledby="stT">
   <button id="stX" class="stx" aria-label="close">×</button>
   <div id="stHome" class="stp">
-    <h1 id="stT" class="sthook">your apartment shouldn't look like a waiting room.</h1>
-    <p class="stsub">a couch, a TV, and one lonely chair? let's fix that.</p>
-    <button class="pri stgo" data-go="tpl">start planning →</button>
-    <p class="stalt">or <a href="#" data-go="file">open a file</a> · <a href="#" data-go="ai">set up with ai</a></p>
-    <p class="stf">free · no account · stays in your browser · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
+    <h1 id="stT" class="sthook">plan your place in 3d.</h1>
+    <p class="stsub">free. no sign up. right in your browser.</p>
+    <div class="stbtns">
+      <button class="pri stgo" data-go="tpl" data-react="chair">start with a template →</button>
+      <button class="stsec" data-go="ai" data-react="tv">build my walls with ai</button>
+      <button class="stsec" data-go="file" data-react="both">open my saved plan</button>
+    </div>
+    <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
   </div>
+  <div class="stnote" aria-hidden="true">don't let your place<br>look like this.
+    <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M100 6C110 40 80 72 22 78"/><path d="M36 66 20 78l17 9"/></svg></div>
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
     <div class="stg">${Object.entries(TEMPLATES).map(([k,t])=>{const p=t.make();const a=p.rooms.reduce((n,r)=>n+r.w*r.d,0);
@@ -260,6 +265,13 @@ function offsetScene(){const r=cv.getBoundingClientRect();if(PREVIEW&&r.width>76
 addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
   const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
+/* hover a choice and the sad room reacts: chair turns around, tv turns on */
+let reactT=0;function react(k){clearTimeout(reactT);reactT=setTimeout(()=>{if(!PREVIEW||PREVIEW.name!=="waiting room")return;
+  const ch=PREVIEW.furn.find(f=>f.n==="chair"),tv=PREVIEW.furn.find(f=>f.n==="tv"),nb=(k==="chair"||k==="both")?"W":"E",on=(k==="tv"||k==="both")?1:0;
+  if(ch.b===nb&&(tv.on||0)===on)return;ch.b=nb;tv.on=on;build()},60)}
+startEl.addEventListener("pointerover",e=>{const b=e.target.closest("[data-react]");if(b)react(b.dataset.react)});
+startEl.addEventListener("pointerout",e=>{const b=e.target.closest("[data-react]");if(b&&!b.contains(e.relatedTarget))react(null)});
+startEl.addEventListener("focusin",e=>{const b=e.target.closest("[data-react]");react(b?b.dataset.react:null)});
 new MutationObserver(()=>{if(startEl.hidden)hideWaiting()}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 function openStart(){showWaiting();pane("stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stc");if(b)b.focus()}

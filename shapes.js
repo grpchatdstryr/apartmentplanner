@@ -418,7 +418,7 @@ function piece(f,i){
     /* just a tv, on the floor, leaning on the wall. the classic first apartment. */
     const tw=Math.min(L*.85,4.6),th=tw*.58,y0=.28,z=0,fr=-ss,bez=mat("#111114",.35),feet=mat("#2a2b30",.3);
     box(g,tw,th,.12,0,y0+th/2,z,bez,ud);                                                         // thin body
-    const scr=new THREE.MeshStandardMaterial({color:lin("#141b26"),roughness:.12,metalness:.3,emissive:lin("#1c2a3d"),emissiveIntensity:.35});
+    const scr=new THREE.MeshStandardMaterial({color:lin(f.on?"#6fa8e8":"#141b26"),roughness:.12,metalness:.3,emissive:lin(f.on?"#7fb6f2":"#1c2a3d"),emissiveIntensity:f.on?1.1:.35});
     box(g,tw-.12,th-.12,.01,0,y0+th/2,fr*.065,scr,ud,true);                                      // glossy screen, faint blue glow
     const glare=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.07,depthWrite:false});
     const gl=new THREE.Mesh(new THREE.PlaneGeometry(tw*.35,th*.9),glare);gl.position.set(-tw*.18,y0+th/2,fr*.072);gl.rotation.set(0,fr<0?Math.PI:0,.35);gl.userData=ud;g.add(gl);  // light streak

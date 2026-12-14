@@ -293,3 +293,11 @@ body.viewing #mouseHelp,body.starting #mouseHelp,body.starting #orient{visibilit
 #card .sty{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}#card .sty button{min-height:32px;padding:0 12px;border-radius:999px;font-size:13px}#card .sty button.on{background:var(--accf);color:var(--onaccf);border-color:transparent}
 #card .sty button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:0;height:auto;padding:6px 8px 5px;border-radius:10px;font-size:11px;line-height:1.1}#card .sty button svg{width:34px;height:21px}#card .sty button small{font-size:10px;opacity:.7}#card .sty{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #stage:has(#card:not([hidden])) #orient{display:none}
+#start .stbtns{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+#start .stsec{height:44px;padding:0 20px;font-size:15.5px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-weight:600}
+#start .stsec:hover{border-color:var(--acc);transform:translateY(-1px)}
+#start .stnote{display:none;position:fixed;right:clamp(24px,9vw,140px);top:clamp(110px,18vh,190px);transform:rotate(3deg);background:#fff3a8;color:#3b3526;
+  padding:14px 18px 16px;border-radius:3px;box-shadow:0 10px 22px -12px rgba(0,0,0,.45);font:600 22px/1.15 "Bradley Hand","Segoe Print","Marker Felt","Comic Sans MS",cursive;pointer-events:none}
+#start .stnote svg{position:absolute;left:-70px;bottom:-78px;width:96px;color:#3b3526;transform:rotate(8deg)}
+#start:has(.sc.bare) .stnote{display:block}
+@media (max-width:900px){#start .stnote{display:none!important}}
