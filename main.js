@@ -58,7 +58,7 @@ const FRAMES=[["black","#1f1f22"],["white","#f2f0ec"],["oak","#b88a5a"],["walnut
 const FLOORS=["wood","chevron","vinyl","carpet","tile","marble","concrete"],T=0.2,HT=T/2,FLOOR=.12;
 const clone=o=>JSON.parse(JSON.stringify(o));
 /* fill in missing parts of older saved plans (doors, art) and upgrade old door formats */
-const fixPlan=p=>{p.rooms=p.rooms||[];p.furn=p.furn||[];
+const fixPlan=p=>{p.rooms=p.rooms||[];p.furn=p.furn||[];if(!(p.ch>=6&&p.ch<=20))p.ch=8;
   if(!Array.isArray(p.open)){p.open=clone(OPEN_DEF);p.ov=4}
   if(!Array.isArray(p.art))p.art=[];
   p.art.forEach(a=>{if(!roomOnSide(p,a.o,a.k,a.c,a.side)&&roomOnSide(p,a.o,a.k,a.c,-a.side))a.side=-a.side});
@@ -277,6 +277,7 @@ function bounds(){
   return isFinite(x0)?{x0,y0,x1,y1}:{x0:0,y0:0,x1:10,y1:10};
 }
 function build(){
+  syncCeil();
   hov=null;hovSaved=[];lifts=[];
   scene.remove(group);
   group.traverse(o=>{if(o.geometry&&!KEEPG.has(o.geometry))o.geometry.dispose();if(o.material){if(o.material.map&&!KEEP.has(o.material.map))o.material.map.dispose();o.material.dispose()}});
@@ -327,7 +328,7 @@ function build(){
         {const pk=new THREE.MeshBasicMaterial({visible:false});
           if(W.o==="h")box(group,c1-c0,.08,1.1,(c0+c1)/2-cx,FLOOR+.04,W.k-cy,pk,ud,true);else box(group,1.1,.08,c1-c0,W.k-cx,FLOOR+.04,(c0+c1)/2-cy,pk,ud,true)}
         if(d.t==="window"){
-          const S0=3,S1=6.5;
+          const S1=Math.min(6.5,CH-.5),S0=Math.min(3,S1-1);   // windows stay real size, capped under a low ceiling
           if(wh>0){piece3(W.o,W.k,c0,c1,0,Math.min(S0,wh),wallM);if(wh>S1)piece3(W.o,W.k,c0,c1,S1,wh,wallM);if(wh<=S0||wh>=S1)piece3(W.o,W.k,c0,c1,wh,wh+.05,capM)}
           const gl=on?0x46607e:0x9fc4e8;
           if(wh>S0)thin(W.o,W.k,c0,c1,S0,Math.min(S1,wh),.06,new THREE.MeshStandardMaterial({color:gl,roughness:.1,transparent:true,opacity:.5}),ud);
@@ -339,7 +340,7 @@ function build(){
             wseg(c0-.18,c1+.18,S0-.1,S0+.012,mat(on?"#46607e":"#ebe7e0",.45),T*2.6)}
           if(wh<S1)frameLines(W.o,W.k,c0,c1,S0,S1,on,true);
         }else if(d.t==="door"){
-          const D1=6.8,HC=.14;
+          const D1=Math.min(6.8,CH-.35),HC=.14;               // doors 6′ 8″, capped under a low ceiling
           if(wh>D1+HC){piece3(W.o,W.k,c0,c1,D1+HC,wh,wallM);piece3(W.o,W.k,c0,c1,wh,wh+.05,capM)}
           const jw=.14,doorM=mat(on?"#46607e":"#d9d4cb",.5),trimM=mat("#8f8a82",.5);
           const sv=Math.min(D1,wh),seg=(a0,a1,y0,y1,m,depth)=>thin(W.o,W.k,a0,a1,y0,y1,depth,m,ud);
@@ -419,7 +420,20 @@ function stepTween(now){
 function size(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();req()}
 const ro=new ResizeObserver(size);ro.observe(view);
 $("b3d").onclick=()=>{if(WALK)exitWalk();frame(false)};$("btop").onclick=()=>{if(WALK)exitWalk();frame(true)};
-$("wh").oninput=build;$("lbl").onchange=build;
+/* ---------- ceiling height: the real wall height. the slider shows 0 → ceiling ---------- */
+let CH=8;
+function syncCeil(){CH=plan().ch||8;const s=$("wh");if(+s.max!==CH){s.max=CH;s.step="any"}
+  const v=parseFloat(s.value),tip=`walls · showing ${fmtLen(v)} of ${fmtLen(CH)} ceiling`,lb=s.closest("label");if(lb)lb.dataset.tip=tip;
+  const cb=$("ceilB");if(cb&&!cb.querySelector("input"))cb.textContent=fmtLen(CH)}
+function editCeil(){const cb=$("ceilB");if(cb.querySelector("input"))return;
+  cb.innerHTML=`<input value="${fmtLen(CH)}" aria-label="ceiling height" spellcheck="false">`;const i=cb.querySelector("input");i.focus();i.select();
+  const done=ok=>{if(!cb.contains(i))return;const v=parseLen(i.value);
+    if(ok&&v!=null&&!isNaN(v)){if(v<6||v>20)msg("ceiling height should be between 6′ and 20′");
+      else if(Math.abs(v-CH)>1e-3){snap();const full=parseFloat($("wh").value)>=CH-.01;plan().ch=+v.toFixed(4);persist();syncCeil();if(full)$("wh").value=plan().ch;msg(`ceiling set to ${fmtLen(plan().ch)}`)}}
+    cb.textContent=fmtLen(CH);build()};
+  i.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter")done(true);if(e.key==="Escape")done(false)};i.onblur=()=>done(true)}
+$("wh").oninput=build;
+$("ceilB").onclick=editCeil;$("lbl").onchange=build;
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",build);
 const mo=new MutationObserver(build);mo.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 
@@ -506,7 +520,9 @@ cv.addEventListener("pointermove",e=>{
     drag.moved=true;build();return}
   if(!drag)return;const fp=floorAt(e);if(!fp)return;
   const f=plan().furn[drag.i];
-  if(e.altKey){const [ax,ay]=wallClamp(f,Math.round((fp.x-drag.ox)*24)/24,Math.round((fp.y-drag.oy)*24)/24);f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}else snapItem(f,fp.x-drag.ox,fp.y-drag.oy);
+  if(e.altKey){const [ax,ay]=wallClamp(f,Math.round((fp.x-drag.ox)*24)/24,Math.round((fp.y-drag.oy)*24)/24);f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}
+  else if(e.shiftKey){const [ax,ay]=wallClamp(f,Math.round(fp.x-drag.ox),Math.round(fp.y-drag.oy));f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}   // shift = whole feet
+  else snapItem(f,fp.x-drag.ox,fp.y-drag.oy);
   drag.moved=true;moveObj(drag.i);
 });
 cv.addEventListener("pointerup",e=>{

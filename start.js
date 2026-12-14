@@ -51,7 +51,7 @@ function cleanPlan(p){
     if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock)o.lock=true;
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
-  return {name:str(p.name,"plan"),rooms,furn,open,art,ov:4};
+  return {name:str(p.name,"plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};
 }
 /* accepts: a backup file {plans:{...}}, a plan list [..], or one plan {rooms:[..]}. returns clean plans. */
 function readPlans(text){
@@ -367,7 +367,7 @@ addEventListener("pointermove",e=>{const s=sdrag;let g=$("ighost");
 /* ---------- #20 mouse controls: a small button with a hover card ---------- */
 const mh=document.createElement("div");mh.id="mouseHelp";mh.tabIndex=0;mh.setAttribute("aria-label","mouse controls");
 mh.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v3"/></svg>
-<div class="mhc"><b>mouse</b><div><kbd>left drag</kbd> turn the view</div><div><kbd>right drag</kbd> slide the view</div><div><kbd>scroll</kbd> zoom</div><div><kbd>click</kbd> pick something · <kbd>drag</kbd> move it</div><div><kbd>shift</kbd> + drag tape = straight line</div></div>`;
+<div class="mhc"><b>mouse</b><div><kbd>left drag</kbd> turn the view</div><div><kbd>right drag</kbd> slide the view</div><div><kbd>scroll</kbd> zoom</div><div><kbd>click</kbd> pick something · <kbd>drag</kbd> move it</div><div><kbd>shift</kbd> + drag furniture = whole feet</div><div><kbd>shift</kbd> + tape = straight line</div></div>`;
 document.getElementById("stage").appendChild(mh);
 
 /* ---------- #21 orientation: compass needle + height bar beside the mini map ---------- */

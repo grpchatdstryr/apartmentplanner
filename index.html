@@ -12,6 +12,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="canonical" href="https://apartmentplanner.org/">
+<meta name="robots" content="index,follow">
+<!-- tells search engines what this is: a free web app -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"apartment planner","url":"https://apartmentplanner.org/","description":"free 3d room planner. lay out your apartment, drag in furniture, measure to the inch, and walk through it. no account, everything stays in your browser.","applicationCategory":"DesignApplication","operatingSystem":"Any (web browser)","browserRequirements":"needs WebGL","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <!-- link previews (imessage, discord, slack, facebook, x). images need the full url. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="apartment planner">
@@ -31,6 +34,11 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<noscript><main style="max-width:640px;margin:40px auto;font:16px/1.5 system-ui,sans-serif;padding:0 20px">
+  <h1>apartment planner: free 3d room planner</h1>
+  <p>plan your apartment in 3d before you move a single couch. lay out rooms, drag in furniture, measure to the inch, and walk through it at eye level. start from a template, or let your own ai turn a floor plan picture into walls.</p>
+  <p>free, no account, and everything stays in your browser. share a plan with a link. this tool needs javascript and webgl turned on.</p>
+</main></noscript>
 <header>
   <div class="brand">
     <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 11h7v9.5M10.5 3.5V8M14 11h6.5M14 11v3"/></svg></span>
@@ -63,7 +71,7 @@
     <button id="b3d" class="tb on" data-tip="3d view · tap again to reset" aria-label="3d view, resets the camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
     <button id="btop" class="tb" data-tip="top view" aria-label="top view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h8V4M12 12v8"/></svg></button>
     <i class="sep"></i>
-    <label class="tb wl" data-tip="wall height"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 20V10h5v10M14 20V6h5v14"/></svg><input id="wh" type="range" min="0" max="9" step="0.5" value="3.5" aria-label="wall height"></label>
+    <label class="tb wl" data-tip="wall height"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 20V10h5v10M14 20V6h5v14"/></svg><input id="wh" type="range" min="0" max="8" step="any" value="3.5" aria-label="wall height"></label><button id="ceilB" class="tb ceil" data-tip="ceiling height · click to set" aria-label="ceiling height">8′</button>
     <label class="tb tg" data-tip="room labels"><input id="lbl" type="checkbox" checked aria-label="room labels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.2"/></svg></label>
     <button id="gridB" class="tb" data-tip="1 ft grid · g" aria-label="grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg></button>
     <button id="mapB" class="tb on" data-tip="mini map" aria-label="mini map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>

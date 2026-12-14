@@ -282,7 +282,7 @@ function piece(f,i){
     const fx=sl*(L/2-t-.05);                                                     // faucet end
     const sp=box(g,.35,.09,.12,fx-sl*.12,rh+.35,0,chrome,ud,true);
     [-.35,.35].forEach(z=>{const h=cyl(g,.06,.06,.1,sl*(L/2-.02),rh+.55,z,chrome,ud);h.rotation.z=Math.PI/2});
-    const wh=parseFloat(($("wh")||{}).value)||8,rodY=6.4,cut=wh<rodY-.3,sg=new THREE.Group();g.add(sg);   // above the wall cut = faded, like wall art
+    const wh=parseFloat(($("wh")||{}).value)||8,rodY=Math.min(6.4,(plan().ch||8)-.3),cut=wh<rodY-.3,sg=new THREE.Group();g.add(sg);   // above the wall cut = faded, like wall art
     {const g=sg;
       cyl(g,.035,.035,rodY-rh-.4,sl*(L/2-.06),rh+.4+(rodY-rh-.4)/2-.3,ss*.2,chrome,ud);                 // shower pipe
       const hd=cyl(g,.2,.12,.12,sl*(L/2-.28),rodY-.4,ss*.2,chrome,ud);hd.rotation.z=sl*1.1;                // shower head

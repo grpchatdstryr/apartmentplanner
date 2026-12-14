@@ -103,7 +103,7 @@ function enterWalk(pt) {
   openAdd(false); openSizes(false); openHelp(false);
   const back = { wh: $("wh").value, fov: cam.fov, near: cam.near };
   WALK = true; sel = null; renderCard(); tween = null;
-  $("wh").value = Math.max(WALK_WH, +back.wh); build();
+  $("wh").value = Math.max(plan().ch || WALK_WH, +back.wh); build();
   wk = { back, solids: wkSolids(), keys: new Set(), yaw: 0, pitch: -.08, glide: null, t: performance.now(), fly: null, look: null, vx: 0, vy: 0 };
   const s = (pt && wkNear(pt)) || wkStart(); if (!s) { WALK = false; wk = null; build(); return }
   wk.p = s;
