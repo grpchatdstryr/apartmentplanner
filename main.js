@@ -824,7 +824,7 @@ function renderCard(){
     c.innerHTML=top+`${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}${num("h","height")}</div>
       ${BAD_SET.has(sel.i)?'<p class="bad">overlaps something or pokes through a wall</p>':""}
       <h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>
-      ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"duplicate")}${B("del",I.del,"delete","bad")}</div>
+      ${styleRow(o)}${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"duplicate")}${B("del",I.del,"delete","bad")}</div>
       <p class="tip">drag to move · arrows nudge 1″ · alt-drag skips snapping</p>`}`;
   }else{
     const fk=SWATCH[floorOf(o)]?floorOf(o):"carpet",cur_c=(o.c||"").toLowerCase();
@@ -883,6 +883,10 @@ $("card").addEventListener("click",e=>{const a=e.target.closest("[data-a]");if(a
 function act(k,a){
   if(k==="close"){sel=null;build();renderCard()}
   if(k==="lock"){snap();const o=plan()[sel.k][sel.i];o.lock=!locked(sel.k,o);persist();build();renderCard();renderSizes();msg(o.lock?"locked":"unlocked");return}
+  if(k==="style"){const f=plan().furn[sel.i],fam=famOf(f.n),s=(STYLES[fam]||[]).find(x=>x.k===a.dataset.v);if(!s)return;
+    snap();const cx=f.x+f.w/2,cy=f.y+f.d/2;f.s=s.k;if(s.h)f.h=s.h;
+    if(s.w&&s.d){const long=f.w>=f.d;f.w=long?Math.max(s.w,s.d):Math.min(s.w,s.d);f.d=long?Math.min(s.w,s.d):Math.max(s.w,s.d)}
+    snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard();return}
   if(k==="floor"){snap();setFloor(plan().rooms[sel.i],a.dataset.v);persist();build();renderCard();renderSizes();return}
   if(k==="frame"){snap();plan().art[sel.i].frame=a.dataset.v;persist();build();renderCard();return}
   if(k==="aflip"){const a=plan().art[sel.i];if(!roomOnSide(plan(),a.o,a.k,a.c,-a.side)){msg("no room on the other side — that's outside");return}
@@ -1028,6 +1032,9 @@ function pickPhoto(i){const inp=document.createElement("input");inp.type="file";
       snap();a.img=c.toDataURL("image/jpeg",.82);persist();build();renderCard();msg(`photo added (${Math.round(a.img.length/1024)} KB)`)};
     img.onerror=()=>{URL.revokeObjectURL(url);msg("couldn't read that image")};img.src=url};
   inp.click()}
+/* style chips on the furniture card (desk, bed, dresser, plant, shelf) */
+function styleRow(o){const fam=famOf(o.n),L=STYLES[fam];if(!L)return "";const cur=styleOf(o,fam),auto=fam==="plant"&&!o.s;
+  return `<h4 class="ch">style</h4><div class="sty">${L.map(s=>`<button data-a="style" data-v="${s.k}" class="${!auto&&cur===s.k?"on":""}">${esc(s.n)}</button>`).join("")}</div>`}
 let sdrag=null;
 $("items").addEventListener("pointerdown",e=>{
   const it=e.target.closest(".it");if(!it||e.button!==0||it.dataset.mode)return;

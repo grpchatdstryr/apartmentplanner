@@ -290,3 +290,4 @@ body.starting #tools,body.starting #mini,body.starting #hint,body.starting #card
 body.viewing #mouseHelp,body.starting #mouseHelp,body.starting #orient{visibility:hidden}
 @media(max-width:700px){#mouseHelp,#orient{display:none}}
 #ceilB{min-width:44px;padding:0 8px;font:600 13px Inter,sans-serif;color:var(--mute)}#ceilB:hover{color:var(--ink)}#ceilB input{width:64px;height:28px;border:1px solid var(--acc);border-radius:8px;background:var(--field);color:var(--ink);font:600 13px Inter,sans-serif;text-align:center;padding:0 4px}
+#card .sty{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}#card .sty button{min-height:32px;padding:0 12px;border-radius:999px;font-size:13px}#card .sty button.on{background:var(--accf);color:var(--onaccf);border-color:transparent}
