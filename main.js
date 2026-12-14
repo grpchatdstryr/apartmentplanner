@@ -181,6 +181,8 @@ view.appendChild(renderer.domElement);$("load").remove();
 const ANISO=renderer.capabilities.getMaxAnisotropy();
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,1,400);
 const ctl=new THREE.OrbitControls(cam,renderer.domElement);
+/* no browser right-click menu over the 3d view (right-drag slides the camera); text boxes keep theirs */
+view.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea,[contenteditable]"))e.preventDefault()});
 ctl.addEventListener("change",()=>{needs=true});ctl.autoRotateSpeed=.7;ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.zoomSpeed=.3;ctl.rotateSpeed=.7;ctl.panSpeed=.7;ctl.maxPolarAngle=Math.PI/2.1;ctl.minDistance=3;ctl.maxDistance=160;
 scene.add(new THREE.HemisphereLight(0xffffff,0xb8b2a8,0.55));
 const sun=new THREE.DirectionalLight(0xfff4e6,1.25);
@@ -1049,8 +1051,9 @@ function armPlace(d){
     if(s&&s.i>=0){plan()[s.art!==null?"art":"furn"].splice(s.i,1);hist.pop();sel=null;build();renderCard()}};
 }
 cv.addEventListener("pointerdown",e=>{
-  if(!sdrag||!sdrag.sticky)return;e.stopImmediatePropagation();e.preventDefault();
-  if(e.button!==0){pickCancel();return}
+  if(!sdrag||!sdrag.sticky)return;
+  if(e.button!==0)return;   // right/middle drag moves the camera; the piece keeps following the cursor until a left click drops it
+  e.stopImmediatePropagation();e.preventDefault();
   sdMove(e);const s=sdrag;
   if(s.i<0){msg(s.art!==null?"point at a wall to hang it":"point at a floor inside the apartment");return}
   sdrag=null;pickCancel=null;pickBar(null);view.className="grab";glowFadeOut();persist();build();renderCard();
