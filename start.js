@@ -31,7 +31,7 @@ function cleanPlan(p){
   const rooms=p.rooms.filter(r=>r&&typeof r==="object").slice(0,60).map(r=>{
     const o={n:str(r.n||r.name,"room"),x:num(r.x,-200,200,0),y:num(r.y,-200,200,0),w:num(r.w||r.width,1,200,10),d:num(r.d||r.depth,1,200,10)};
     const f=String(r.f||r.floor||"");if(FLOORS.includes(f))o.f=f;
-    const c=hex(r.c);if(c)o.c=c;if(r.lock)o.lock=true;
+    const c=hex(r.c);if(c)o.c=c;const wc=hex(r.wc);if(wc)o.wc=wc;if(r.lock)o.lock=true;if(r.u==="ft"||r.u==="in")o.u=r.u;
     return o});
   if(!rooms.length)return null;
   const furn=(Array.isArray(p.furn)?p.furn:[]).filter(f=>f&&typeof f==="object").slice(0,300).map(f=>{
@@ -247,7 +247,10 @@ startEl.innerHTML=`
 </div>`;
 document.getElementById("stage").appendChild(startEl);
 
-const pane=id=>{["stHome","stTpl","stAi"].forEach(p=>$(p).hidden=p!==id);startEl.querySelector(".sc").classList.toggle("bare",id==="stHome")};
+const pane=id=>{["stHome","stTpl","stAi"].forEach(p=>$(p).hidden=p!==id);startEl.querySelector(".sc").classList.toggle("bare",id==="stHome");
+  try{sessionStorage.setItem("apt3d-pane",id)}catch(_){}};   // phones often reload the tab while you're off in the ai app: come back to the same step
+/* how to copy by hand, in words that fit the device */
+const COPYK=TOUCH?"press and hold the text, then copy":/mac|iphone|ipad/i.test(navigator.platform||navigator.userAgent)?"press cmd+c":"press ctrl+c";
 
 /* ---------- the joke, live: a sad waiting room slowly turning behind the start screen ---------- */
 const WAITING={name:"waiting room",ov:4,art:[],
@@ -261,13 +264,16 @@ let WH_SAVE=null;
 function showWaiting(){if(PREVIEW)return;PREVIEW=fixPlan(clone(WAITING));sel=null;document.body.classList.add("starting");WH_SAVE=$("wh").value;$("wh").value=3;   // low walls so you can see in
   build();frame(false);ctl.autoRotate=true;ctl.autoRotateSpeed=.55;offsetScene()}
 /* push the scene to the right half so the hook text sits on empty floor */
-function offsetScene(){const r=cv.getBoundingClientRect();if(PREVIEW&&r.width>760)cam.setViewOffset(r.width,r.height,-r.width*.2,-r.height*.07,r.width,r.height);else cam.clearViewOffset();cam.updateProjectionMatrix();req()}
+function offsetScene(){const r=cv.getBoundingClientRect(),W=r.width,H=r.height;
+  if(PREVIEW&&W>760)cam.setViewOffset(W,H,-W*.2,-H*.07,W,H);
+  else if(PREVIEW&&H>W){const k=.78;cam.setViewOffset(W,H,W*(1-k)/2,H*.5-H*k*.27,W*k,H*k)}   // tall phone: zoom in a little and lift the room into the top third, above the choices
+  else cam.clearViewOffset();cam.updateProjectionMatrix();req()}
 addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
-  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
-new MutationObserver(()=>{if(startEl.hidden)hideWaiting()}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
-function openStart(){showWaiting();pane("stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
-  const b=startEl.querySelector(".stc");if(b)b.focus()}
+  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
+new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
+function openStart(){showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
+  const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
 function closeStart(){if(FRESH)return;startEl.hidden=true}
 function done(n,how){startEl.hidden=true;msg(`${how} — ${n} plan${n>1?"s":""} added to the plan menu`)}
 
@@ -285,12 +291,12 @@ $("stX").onclick=closeStart;
 startEl.addEventListener("keydown",e=>{if(e.key==="Escape")closeStart()});
 $("stCopy").onclick=async e=>{const b=e.currentTarget,ok=await copyText(AI_PROMPT);flash(b,ok);
   if(ok)msg("prompt copied — paste it into your ai");
-  else{$("stAns").value=AI_PROMPT;$("stAns").select();msg("press cmd+c to copy, then clear the box")}};
+  else{$("stAns").value=AI_PROMPT;$("stAns").select();msg(COPYK+" to copy, then clear the box")}};
 $("stBuild").onclick=()=>{
   try{let note={fixed:0,dropped:0};
     const list=readPlans($("stAns").value).map(p=>{Object.assign(p,{furn:[],art:[],open:p.open.filter(d=>d.t!=="window")});
       const r=fixLayout(p);note.fixed+=r.fixed;note.dropped+=r.dropped;return p});
-    const n=addPlans(list," (ai)");$("stAns").value="";startEl.hidden=true;openSizes(true);
+    const n=addPlans(list," (ai)");$("stAns").value="";startEl.hidden=true;if(innerWidth>700)openSizes(true);   // phones: the size table would cover the new walls
     msg(`walls built${note.fixed?` · lined up ${note.fixed} room${note.fixed>1?"s":""}`:""}${note.dropped?` · removed ${note.dropped} door${note.dropped>1?"s":""} not on a wall`:""} · check the sizes`)}
   catch(err){$("stErr").textContent="that didn't load: "+(err.message||"not valid json")+". ask the ai for json only, then paste again.";$("stErr").hidden=false}
 };
@@ -308,7 +314,7 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
   try{if(f.size>1e6)throw 0;done(addPlans(readPlans(await f.text())," (file)"),"file opened")}catch(_){msg("that file did not load")}};
 
 /* room sizes → copy: same helper */
-$("copy").onclick=async e=>{const b=e.currentTarget,ok=await copyText($("js").value);flash(b,ok);if(ok)msg("copied");else{$("js").select();msg("press cmd+c to copy")}};
+$("copy").onclick=async e=>{const b=e.currentTarget,ok=await copyText($("js").value);flash(b,ok);if(ok)msg("copied");else{$("js").select();msg(COPYK+" to copy")}};
 
 /* room sizes → load pasted: also takes a whole backup file now (uses its first plan) */
 $("loadJ").onclick=()=>{try{const p=readPlans($("js").value)[0];snap();P[cur]=fixPlan(Object.assign(p,{name:plan().name}));sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
@@ -346,20 +352,24 @@ if(!window.claude){
   /* on the real website the share box becomes "copy a link" (inside claude it keeps claude's own sharing) */
   $("shareBox").innerHTML=`<h3>share this plan</h3>
     <p style="margin:0">the link holds a full copy of <b id="shName"></b>. whoever opens it gets their own copy to change. yours stays the same.</p>
-    <div class="row shl"><input id="shLink" readonly aria-label="share link"><button id="shCopy" class="pri">copy link</button></div>
+    <div class="row shl"><input id="shLink" readonly aria-label="share link"><button id="shCopy" class="pri">copy link</button><button id="shSend" hidden>send…</button></div>
     <p class="note" id="shInfo" style="margin:0"></p>
     <p class="note" style="margin:0">it's a snapshot: move something later and send a fresh link.</p>
     <button id="shareX">done</button>`;
   $("shareX").onclick=()=>$("shareBox").hidden=true;
-  const copy=async()=>{const ok=await copyText($("shLink").value);flash($("shCopy"),ok);if(ok)msg("link copied — paste it anywhere");else{$("shLink").select();msg("press cmd+c to copy")}};
-  $("shCopy").onclick=copy;
+  const copy=async auto=>{const ok=await copyText($("shLink").value);if(auto===true&&!ok)return;   // the copy-on-open can be blocked (iphone): stay quiet, the button still works
+    flash($("shCopy"),ok);if(ok)msg("link copied — paste it anywhere");else{$("shLink").select();msg(COPYK+" to copy")}};
+  $("shCopy").onclick=()=>copy();
+  /* phones: the system share sheet (messages, whatsapp, mail…) */
+  $("shSend").onclick=()=>{const url=$("shLink").value;if(!/^https?:/.test(url))return;navigator.share({title:plan().name,url}).catch(()=>{})};
   $("shareB").onclick=async()=>{
     if(!$("shareBox").hidden){$("shareBox").hidden=true;return}
     $("backupBox").hidden=true;$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
     try{const code=await packPlan(plan()),url=shareURL(code);$("shLink").value=url;
+      $("shSend").hidden=!(navigator.share&&TOUCH);
       const ph=(plan().art||[]).some(a=>a.img);
       $("shInfo").textContent=`${url.length.toLocaleString()} characters · `+(ph?"photos stay out of links (too big) — send the backup file to share them":"nothing left out")+(url.length>8000?" · long link: if an app cuts it off, send the backup file":"");
-      copy()}
+      copy(true)}
     catch(e){$("shLink").value="";$("shInfo").textContent="this browser can't make share links. use backup → save file instead."}
   };
 }
@@ -383,8 +393,9 @@ const og=document.createElement("div");og.id="orient";og.setAttribute("aria-hidd
 og.innerHTML=`<div class="cmp"><svg viewBox="-20 -20 40 40"><circle r="18" class="rim"/><g id="needle"><path d="M0-14 4 0H-4Z" class="n"/><path d="M0 14 4 0H-4Z" class="s"/></g><text id="nlab" y="-6" text-anchor="middle">N</text></svg></div>
 <div class="hb2"><svg viewBox="0 0 24 24" class="top" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/></svg><div class="rail"><i id="hdot"></i></div><svg viewBox="0 0 24 24" class="bot" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7m-4-4h8m-6 10 2-6 2 6"/></svg></div>`;
 document.getElementById("stage").appendChild(og);
-{const d=new THREE.Vector3();let last="";
+{const d=new THREE.Vector3(),ogOff=matchMedia("(max-width:700px)");let last="";
  (function tick(){requestAnimationFrame(tick);
+  if(ogOff.matches)return;   // hidden on phones: skip the per-frame work
   cam.getWorldDirection(d);const head=Math.atan2(d.x,-d.z),tilt=Math.asin(Math.max(-1,Math.min(1,-d.y)));
   const key=head.toFixed(3)+tilt.toFixed(3);if(key===last)return;last=key;
   $("needle").setAttribute("transform",`rotate(${(-head*180/Math.PI).toFixed(1)})`);
@@ -393,3 +404,4 @@ document.getElementById("stage").appendChild(og);
 
 planUI();
 if(!location.hash.startsWith("#plan=")){if(FRESH)openStart()}else openFromHash();
+if(startEl.hidden){touchTip(2600);try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}   // no start screen (returning visit, share link): still show the finger tip once

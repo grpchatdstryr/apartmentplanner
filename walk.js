@@ -74,7 +74,7 @@ function armWalk() {
   const ring = new THREE.Mesh(new THREE.RingGeometry(.32, .5, 40), new THREE.MeshBasicMaterial({ color: 0x46607e, transparent: true, opacity: .85, depthTest: false, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 30; ring.visible = false; scene.add(ring);
   wpick = { ring, solids: wkSolids() }; view.className = "place"; $("walkB").classList.add("on");
-  pickBar("click the floor where you want to stand · esc to cancel"); pickCancel = endPick;
+  pickBar(TOUCH ? "tap the floor where you want to stand" : "click the floor where you want to stand · esc to cancel"); pickCancel = endPick;
 }
 function endPick() {
   if (!wpick) return;
@@ -167,29 +167,31 @@ function stepWalk() {
 
 // look by dragging, click the floor to glide there
 cv.addEventListener("pointerdown", e => {
-  if (!WALK || e.button !== 0 || drag) return;
+  if (!WALK || e.button !== 0 || drag || !e.isPrimary) return;
   wk.look = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
   try { cv.setPointerCapture(e.pointerId) } catch (_) { }
 });
 cv.addEventListener("pointermove", e => {
-  if (!WALK || !wk.look) return;
+  if (!WALK || !wk.look || !e.isPrimary) return;
   const L = wk.look;
-  if (!L.moved && Math.hypot(e.clientX - L.sx, e.clientY - L.sy) < 5) return;
+  if (!L.moved && Math.hypot(e.clientX - L.sx, e.clientY - L.sy) < slop(e)) return;
   if (!L.moved) { L.moved = true; view.className = "drag" }
   wk.tyaw += (e.clientX - L.x) * LOOK; wk.tpitch = Math.max(-1.2, Math.min(1.2, wk.tpitch + (e.clientY - L.y) * LOOK));
   L.x = e.clientX; L.y = e.clientY; req();
 });
 cv.addEventListener("pointerup", e => {
-  if (!WALK || !wk.look) return;
+  if (!WALK || !wk.look || !e.isPrimary) return;
   const L = wk.look; wk.look = null; view.className = "grab";
   if (L.moved || wk.fly) return;
   aim(e); const hit = pickHit();
   if (hit && hit.object.userData.k !== "rooms") { sel = { k: hit.object.userData.k, i: hit.object.userData.i }; build(); renderCard(); return }
-  if (sel) { sel = null; build(); renderCard() }
-  // walking to a spot takes a double-click, so a stray click never moves you
-  const now = performance.now(), lc = wk.lastClick; wk.lastClick = { t: now, x: e.clientX, y: e.clientY };
-  if (!lc || now - lc.t > 450 || Math.hypot(e.clientX - lc.x, e.clientY - lc.y) > 14) return;
-  wk.lastClick = null;
+  if (sel) { sel = null; build(); renderCard(); if (e.pointerType === "touch") return }
+  // mouse: walking to a spot takes a double-click, so a stray click never moves you. touch: one tap (no keys to walk with)
+  if (e.pointerType !== "touch") {
+    const now = performance.now(), lc = wk.lastClick; wk.lastClick = { t: now, x: e.clientX, y: e.clientY };
+    if (!lc || now - lc.t > 450 || Math.hypot(e.clientX - lc.x, e.clientY - lc.y) > 14) return;
+    wk.lastClick = null;
+  }
   if (!hit) return; // a wall, a lamp, glass… only real floor walks you
   const fp = { x: hit.point.x + BC.cx, y: hit.point.z + BC.cy };
   if (!roomAt(fp.x, fp.y)) return;
@@ -198,7 +200,7 @@ cv.addEventListener("pointerup", e => {
 cv.addEventListener("wheel", e => { if (WALK) { e.preventDefault(); e.stopImmediatePropagation() } }, { capture: true, passive: false });
 
 document.addEventListener("keydown", e => {
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || PREVIEW) return;
   const k = e.key.toLowerCase();
   if (!WALK) {
     if (k === "k" && !e.ctrlKey && !e.metaKey && !e.altKey && $("help").hidden) { e.preventDefault(); if (wpick) { endPick(); enterWalk() } else armWalk() }

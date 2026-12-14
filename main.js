@@ -45,8 +45,12 @@ const CATALOG=[
   ["dresser",5,1.6,3,"#3a2e26"],["nightstand",1.6,1.4,2,"#3a2e26"],["bookshelf",3,1,6,"#8a6a4a"],["small bookshelf",2.5,1,3,"#8a6a4a"],["piano",4.5,1.3,2.6,"#1d1d1d"],
   ["3d printer",1.3,1.35,1.55,"#2f3034"],["rug",8,5,.05,"#b9a58c"],["plant",1.5,1.5,4,"#4d7a52"],
   ["monitor",2,.7,1.6,"#1f2023"],["laptop",1.1,.8,.75,"#b9bcc0"],["keyboard",1.5,.5,.06,"#2f3034"],["desk lamp",.6,.6,1.6,"#1f1f22"],
-  ["desk plant",.5,.5,.9,"#4d7a52"],["floor lamp",1.2,1.2,5.5,"#1f1f22"]
-].map(([n,w,d,h,c])=>({n,w,d,h,c}));
+  ["desk plant",.5,.5,.9,"#4d7a52"],["floor lamp",1.2,1.2,5.5,"#1f1f22"],
+  ["side table",1.6,1.6,2,"#b88a5a","round"],["ottoman",2,2,1.4,"#8fa58a"],["sideboard",5,1.5,2.8,"#6b4a33"],
+  ["wardrobe",4,2,6.5,"#d9c3a0"],["bench",4,1.4,1.5,"#b88a5a"],["crib",4.5,2.5,3.3,"#f1efea"],
+  ["kitchen island",6,3,3,"#36455c"],["trash can",1.1,1.1,2.1,"#b9bcc0"],["coat rack",1.6,1.6,5.8,"#3a2e26"],
+  ["cat tree",2,2,4.5,"#d8cfc0"],["dog bed",3,2.4,.8,"#8a7a6a"],["treadmill",6,2.8,4.4,"#2f3034"]
+].map(([n,w,d,h,c,s])=>s?{n,w,d,h,c,s}:{n,w,d,h,c});
 const SEAT=/chair|stool/i,SURF=/table|desk|counter|peninsula|island|bar(?! stool)/i;
 const tuck=(a,b)=>(SEAT.test(a.n)&&SURF.test(b.n)&&!SEAT.test(b.n))||(SEAT.test(b.n)&&SURF.test(a.n)&&!SEAT.test(a.n));
 const isTop=f=>/monitor|laptop|keyboard|desk lamp|desk plant|printer/i.test(f.n||"");
@@ -81,7 +85,10 @@ const plan=()=>PREVIEW||P[cur];
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
-const msg=t=>{const m=$("msg");m.textContent=t;m.classList.add("on");clearTimeout(msg.t);msg.t=setTimeout(()=>m.classList.remove("on"),2200)};
+const msg=(t,ms)=>{const m=$("msg");m.textContent=t;m.classList.add("on");clearTimeout(msg.t);msg.t=setTimeout(()=>m.classList.remove("on"),ms||2200)};
+/* phones get no keyboard tip, so once: how to move around with fingers */
+function touchTip(delay){if(!TOUCH)return;try{if(localStorage.getItem("apt3d-ttip"))return;localStorage.setItem("apt3d-ttip","1")}catch(e){return}
+  setTimeout(()=>msg("drag to turn · pinch to zoom · two fingers to slide · tap things to edit",6000),delay||0)}
 const floorOf=r=>r.f||(/bath|laundry/i.test(r.n)?"tile":/kitchen|entry/i.test(r.n)?"wood":"carpet");
 const isRug=f=>/rug/i.test(f.n);
 function snap(){hist.push(JSON.stringify(plan()));if(hist.length>80)hist.shift();redoBak=redo;redo=[]}
@@ -176,7 +183,9 @@ try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,logarithmicDepth
 catch(e){$("load").textContent="this browser can't show 3d (webgl is off or unsupported). try chrome, edge, firefox or safari, and turn on hardware acceleration.";throw e}
 renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();msg("graphics reset — redrawing…")});
 renderer.domElement.addEventListener("webglcontextrestored",()=>{build()});
-const FULL_DPR=Math.min(devicePixelRatio,2);let lowRes=false,lastMove=0,MOVE_DPR=Math.min(1.25,FULL_DPR),emaDt=16,lastT=0;renderer.setPixelRatio(FULL_DPR);
+const TOUCH=matchMedia("(hover:none) and (pointer:coarse)").matches,PHONE=TOUCH&&Math.min(screen.width,screen.height)<600;
+const FULL_DPR=Math.min(devicePixelRatio,PHONE?1.5:2);   // phones: 1.5x looks the same at arm's length and draws ~45% fewer pixels (cooler, longer battery)
+let lowRes=false,lastMove=0,MOVE_DPR=Math.min(1.25,FULL_DPR),emaDt=16,lastT=0;renderer.setPixelRatio(FULL_DPR);
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 let GRID=false;try{GRID=localStorage.getItem("apt3d-grid")==="1"}catch(e){}
@@ -188,7 +197,8 @@ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,1,400);
 const ctl=new THREE.OrbitControls(cam,renderer.domElement);
 /* no browser right-click menu over the 3d view (right-drag slides the camera); text boxes keep theirs */
 view.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea,[contenteditable]"))e.preventDefault()});
-ctl.addEventListener("change",()=>{needs=true});ctl.autoRotateSpeed=.7;ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.zoomSpeed=.3;ctl.rotateSpeed=.7;ctl.panSpeed=.7;ctl.maxPolarAngle=Math.PI/2.1;ctl.minDistance=3;ctl.maxDistance=160;
+ctl.addEventListener("change",()=>{needs=true});ctl.autoRotateSpeed=.7;ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.zoomSpeed=.3;   /* wheel. pinch gets 1 below, so the room follows your fingers */
+ctl.rotateSpeed=.7;ctl.panSpeed=.7;ctl.maxPolarAngle=Math.PI/2.1;ctl.minDistance=3;ctl.maxDistance=160;
 scene.add(new THREE.HemisphereLight(0xffffff,0xb8b2a8,0.55));
 const sun=new THREE.DirectionalLight(0xfff4e6,1.25);
 sun.position.set(-28,55,32);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0015;sun.shadow.normalBias=0.08;sun.shadow.radius=4;
@@ -264,11 +274,13 @@ function contacts(){
   const wh=parseFloat($("wh").value),act=drag&&!drag.open&&!drag.art?drag.i:(sdrag&&sdrag.i>=0?sdrag.i:-1);
   if(act>=0||!fadeT){clearG(gGroup);fadeT=0}
   const dark=document.documentElement.dataset.theme==="dark"||(document.documentElement.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
+  const fm=new THREE.MeshBasicMaterial({color:0x000000,map:edgeTex,transparent:true,opacity:dark?.55:.36,depthWrite:false}),
+    wm=new THREE.MeshBasicMaterial({color:0x000000,map:edgeTex,transparent:true,opacity:dark?.45:.28,depthWrite:false});   // shared by every strip: fewer gpu state changes
   plan().furn.forEach((f,i)=>{
     if(isRug(f)||(isTop(f)&&f.e>0))return;
     edges(f).forEach(e=>{
-      floorStrip(cGroup,e,.55,new THREE.MeshBasicMaterial({color:0x000000,map:edgeTex,transparent:true,opacity:dark?.55:.36,depthWrite:false}));
-      if(wh>0)wallShade(cGroup,e,Math.min(wh,(f.h||1)+.5),new THREE.MeshBasicMaterial({color:0x000000,map:edgeTex,transparent:true,opacity:dark?.45:.28,depthWrite:false}));
+      floorStrip(cGroup,e,.55,fm);
+      if(wh>0)wallShade(cGroup,e,Math.min(wh,(f.h||1)+.5),wm);
       if(i===act){const gm=new THREE.MeshBasicMaterial({color:0x8aa2c0,map:edgeTex,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending});gm.userData.base=.9;floorStrip(gGroup,e,.7,gm)}
     });
   });
@@ -285,7 +297,7 @@ function lightLamps(){group.updateMatrixWorld(true);const pts=[];group.traverse(
   while(LAMPS.length<pts.length){const l=new THREE.PointLight(0xffd39a,0,16,2);LAMPS.push(l);scene.add(l)}  // pool only grows: no recompiles after
   LAMPS.forEach((l,i)=>{if(pts[i]){l.position.copy(pts[i]);l.intensity=.55}else l.intensity=0})}
 function build(){
-  syncCeil();
+  syncCeil();miniCol=null;
   hov=null;hovSaved=[];lifts=[];
   scene.remove(group);
   group.traverse(o=>{if(o.geometry&&!KEEPG.has(o.geometry))o.geometry.dispose();if(o.material){if(o.material.map&&!KEEP.has(o.material.map))o.material.map.dispose();o.material.dispose()}});
@@ -317,7 +329,7 @@ function build(){
     Object.entries(vs).forEach(([k,l])=>merge(l).forEach(([a,b])=>WALLS.push({o:"v",k:+k,a,b})));
     const glass=new THREE.MeshStandardMaterial({color:lin("#9fc4e8"),roughness:.1,metalness:.1,transparent:true,opacity:.45});
     const piece3=(o,k,a,b,y0,y1,m,ud)=>{if(b-a<.01||y1-y0<.01)return;if(m===wallM)WR.push({o,k,a,b,y0,y1});const len=b-a,mid=(a+b)/2,h=y1-y0;
-      const me=o==="h"?box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);WMESH.push({me,y0,y1,h,cap:m===capM,tr:Math.abs(y1-wh)<.002})};
+      const me=o==="h"?box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);WMESH.push({me,y0,y1,h,cap:m===capM,tr:Math.abs(y1-wh)<.002});if(m===wallM)WR.at(-1).w=WMESH.at(-1)};
     const thin=(o,k,a,b,y0,y1,dep,m,ud)=>{if(b-a<.01||y1-y0<.01)return;const len=b-a,mid=(a+b)/2,h=y1-y0;
       const me=o==="h"?box(group,len,h,dep,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,dep,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);if(m.transparent)me.castShadow=false;WMESH.push({me,y0,y1,h,tr:Math.abs(y1-wh)<.002})};
     const frameLines=(o,k,a,b,y0,y1,on,mull)=>{
@@ -377,11 +389,23 @@ function build(){
       solid(at,b);
     });
   }
+  /* wall paint: a thin coat on a painted room's own side of each wall piece. rooms without paint add nothing.
+     it copies how its wall piece rides the wall slider (and the cuts around doors and windows come for free) */
+  if(p.rooms.some(r=>r.wc)){const pm={};
+    WR.forEach(r=>[1,-1].forEach(s=>p.rooms.forEach(q=>{
+      if(!q.wc)return;
+      const edge=r.o==="h"?(s>0?q.y:q.y+q.d):(s>0?q.x:q.x+q.w);if(Math.abs(edge-r.k)>.01)return;   // q sits on side s of this wall
+      const a=Math.max(r.a,r.o==="h"?q.x:q.y),b=Math.min(r.b,r.o==="h"?q.x+q.w:q.y+q.d);if(b-a<.02)return;   // ends tuck into the side walls
+      const h=r.y1-r.y0,m=pm[q.wc]||(pm[q.wc]=mat(q.wc,.92)),me=new THREE.Mesh(new THREE.PlaneGeometry(b-a,h),m),off=s*(HT+.004),mid=(a+b)/2;
+      if(r.o==="h"){me.position.set(mid-cx,FLOOR+r.y0+h/2,r.k+off-cy);if(s<0)me.rotation.y=Math.PI}
+      else{me.position.set(r.k+off-cx,FLOOR+r.y0+h/2,mid-cy);me.rotation.y=s>0?Math.PI/2:-Math.PI/2}
+      me.receiveShadow=true;group.add(me);
+      const w=r.w||{};WMESH.push({me,y0:r.y0,y1:r.y1,h,tr:w.tr,max:w.max,vis:w.vis})})))}
   furnObjs=[];
   p.furn.forEach((f,i)=>{
     ST={on:!VIEW&&!!(sel&&sel.k==="furn"&&sel.i===i),bad:!VIEW&&BAD_SET.has(i)};
     if(isTop(f))f.e=surfaceUnder(f);
-    const nn=String(f.n).toLowerCase();BOXR=/bed|couch|sofa|loveseat|chair|bean|pillow/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
+    const nn=String(f.n).toLowerCase();BOXR=/crib|coat rack|cat tree|treadmill/.test(nn)?0:/bed|couch|sofa|loveseat|chair|bean|pillow|ottoman/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
     const g=piece(f,i);BOXR=0;g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);group.add(g);furnObjs[i]=g;
   });
   ST={on:false,bad:false};
@@ -499,13 +523,27 @@ let down=null;
 const cv=renderer.domElement;
 cv.tabIndex=-1;cv.style.outline="none";
 cv.addEventListener("pointerdown",()=>{try{window.focus();cv.focus({preventScroll:true})}catch(_){}},true);
+cv.addEventListener("pointerdown",e=>{ctl.zoomSpeed=e.pointerType==="touch"?1:.3},true);
+cv.addEventListener("wheel",()=>{ctl.zoomSpeed=.3},{capture:true,passive:true});
+/* touch: a finger needs more slack than a mouse before a tap counts as a drag */
+const slop=e=>e.pointerType==="touch"?10:5;
+/* a second finger means pinch / two-finger pan: drop any drag the first finger started and hand the gesture to the camera */
+let touchN=0;
+cv.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;touchN=e.isPrimary?1:touchN+1;
+  if(touchN>1){down=null;if(drag)cancelDrag()}},true);
+["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,e=>{if(e.pointerType==="touch")touchN=Math.max(0,touchN-1)}));
+function cancelDrag(){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
+  const s=hist.pop();if(d.moved&&s&&!PREVIEW)P[cur]=Object.assign(JSON.parse(s),{name:plan().name});
+  if(redoBak)redo=redoBak;updUR();build();renderCard()}
 cv.addEventListener("pointerdown",e=>{
-  if(e.button!==0||VIEW)return;
+  if(e.button!==0||VIEW||!e.isPrimary)return;
   down={x:e.clientX,y:e.clientY};aim(e);
   if(MODE==="walls"&&wallDown(e))return;
   if(MODE)return;
   const hit=pickHit();
-  if(hit&&hit.object.userData.k==="art"&&!locked("art",plan().art[hit.object.userData.i])){
+  /* touch: on a phone furniture fills the screen, so a drag only moves the piece you already tapped. any other drag turns the camera */
+  const grab=(k,i)=>e.pointerType!=="touch"||(sel&&sel.k===k&&sel.i===i);
+  if(hit&&hit.object.userData.k==="art"&&grab("art",hit.object.userData.i)&&!locked("art",plan().art[hit.object.userData.i])){
     const i=hit.object.userData.i,a=plan().art[i],perp=a.k+a.side*(HT+.05);
     const pl=a.o==="h"?new THREE.Plane(new THREE.Vector3(0,0,1),-(perp-BC.cy)):new THREE.Plane(new THREE.Vector3(1,0,0),-(perp-BC.cx));
     if(!ray.ray.intersectPlane(pl,hitV))return;
@@ -514,13 +552,13 @@ cv.addEventListener("pointerdown",e=>{
     if(!(sel&&sel.k==="art"&&sel.i===i)){sel={k:"art",i};build();renderCard()}
     return;
   }
-  if(hit&&hit.object.userData.k==="open"&&!locked("open",plan().open[hit.object.userData.i])){
+  if(hit&&hit.object.userData.k==="open"&&grab("open",hit.object.userData.i)&&!locked("open",plan().open[hit.object.userData.i])){
     const i=hit.object.userData.i,fp=floorAt(e);if(!fp)return;
     snap();drag={open:true,i,moved:false};ctl.enabled=false;cv.setPointerCapture(e.pointerId);view.className="drag";
     if(!(sel&&sel.k==="open"&&sel.i===i)){sel={k:"open",i};build();renderCard()}
     return;
   }
-  if(hit&&hit.object.userData.k==="furn"&&!locked("furn",plan().furn[hit.object.userData.i])){
+  if(hit&&hit.object.userData.k==="furn"&&grab("furn",hit.object.userData.i)&&!locked("furn",plan().furn[hit.object.userData.i])){
     const i=hit.object.userData.i,f=plan().furn[i],fp=floorAt(e);
     if(!fp)return;
     snap();drag={i,ox:fp.x-f.x,oy:fp.y-f.y,moved:false};
@@ -529,25 +567,28 @@ cv.addEventListener("pointerdown",e=>{
   }
 });
 cv.addEventListener("pointermove",e=>{
-  if(WALK&&!drag)return;
+  if((WALK&&!drag)||!e.isPrimary)return;
   if(MODE){modeMove(e);return}
-  if(drag&&!drag.moved&&down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6)return;
-  if(drag&&drag.art){aim(e);if(!ray.ray.intersectPlane(drag.pl,hitV))return;const a=plan().art[drag.i];
+  if(drag&&!drag.moved&&down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<slop(e)+1)return;
+  if(drag&&drag.art){aim(e);if(!ray.ray.intersectPlane(drag.pl,hitV))return;const a=plan().art[drag.i],c0=a.c,y0=a.y;
     placeArt(a,(a.o==="h"?hitV.x+BC.cx:hitV.z+BC.cy)-drag.oa);
-    a.y=Math.min(9,Math.max(a.h/2+.25,Math.round((hitV.y-FLOOR-drag.oy)*4)/4));drag.moved=true;drawAllArt();return}
+    a.y=Math.min(9,Math.max(a.h/2+.25,Math.round((hitV.y-FLOOR-drag.oy)*4)/4));
+    if(a.c!==c0||a.y!==y0){drag.moved=true;drawAllArt()}return}   // it snaps in 3 in steps: most moves change nothing, so skip the redraw
   if(drag&&drag.open){const fp=floorAt(e);if(!fp)return;const d=plan().open[drag.i],W=wallNear(fp,3,d.o,d.k);
-    const along=d.o==="h"?fp.x:fp.y;d.c=W?Math.min(W.b-d.w/2,Math.max(W.a+d.w/2,Math.round(along*4)/4)):Math.round(along*4)/4;
-    drag.moved=true;build();return}
+    const along=d.o==="h"?fp.x:fp.y,c0=d.c;d.c=W?Math.min(W.b-d.w/2,Math.max(W.a+d.w/2,Math.round(along*4)/4)):Math.round(along*4)/4;
+    if(d.c!==c0){drag.moved=true;build()}return}   // full rebuild only when the door really moved a step
   if(!drag)return;const fp=floorAt(e);if(!fp)return;
-  const f=plan().furn[drag.i];
+  const f=plan().furn[drag.i],x0=f.x,y0=f.y;
   if(e.altKey){const [ax,ay]=wallClamp(f,Math.round((fp.x-drag.ox)*24)/24,Math.round((fp.y-drag.oy)*24)/24);f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}
   else if(e.shiftKey){const [ax,ay]=wallClamp(f,Math.round(fp.x-drag.ox),Math.round(fp.y-drag.oy));f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}   // shift = whole feet
   else snapItem(f,fp.x-drag.ox,fp.y-drag.oy);
+  if(f.x===x0&&f.y===y0)return;   // same snapped spot: no new contact shadows, no shadow map redraw
   drag.moved=true;moveObj(drag.i);
 });
 cv.addEventListener("pointerup",e=>{
+  if(!e.isPrimary)return;
   if(VIEW||(WALK&&!drag)){down=null;return}
-  const moved=down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>5;
+  const moved=down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>slop(e);
   if(wallDrag){wallUp();down=null;return}
   if(MODE){if(down&&!moved)modeClick(e);down=null;return}
   if(drag){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
@@ -582,7 +623,7 @@ function setMode(m){
   $("mMeas").classList.toggle("on",MODE==="measure");
   $("mode").hidden=!MODE;view.className=MODE?"place":"grab";
   $("mWalls").classList.toggle("on",MODE==="walls");if(MODE!=="walls"){wallHL(null);wHover=null;cv.style.cursor=""}
-  $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?"click two spots · orange = snapped to an edge · shift = straight":MODE?`click a wall to add a ${MODE}`:"";
+  $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?(TOUCH?"tap two spots · orange = snapped to an edge":"click two spots · orange = snapped to an edge · shift = straight"):MODE?`${TOUCH?"tap":"click"} a wall to add a ${MODE}`:"";
   $("mClear").hidden=MODE!=="measure"||!mLines.length;
   if(!MODE&&ghost){scene.remove(ghost);ghost=null;req()}
   drawMeasures();
@@ -685,7 +726,7 @@ function modeClick(e){const fp=hitAt(e);if(!fp)return;
     if(!mPend){const p=measPt(fp);mPend={a:p,b:p};mHover=null}
     else{const p=measPt(fp,mPend.a,e.shiftKey);if(Math.hypot(p.x-mPend.a.x,p.y-mPend.a.y)>.05){mLines.push({a:mPend.a,b:p});$("mClear").hidden=false}mPend=null}
     drawMeasures();return}
-  const d=placeAt(fp);if(!d){msg("click closer to a wall");return}
+  const d=placeAt(fp);if(!d){msg(TOUCH?"tap closer to a wall":"click closer to a wall");return}
   snap();plan().open.push(d);sel={k:"open",i:plan().open.length-1};persist();if(ghost){scene.remove(ghost);ghost=null}
   const m=MODE;setMode(MODE);build();renderCard();msg(`${m} added — drag it along the wall, flip it on its card`);
 }
@@ -743,26 +784,25 @@ function doHover(){
 }
 
 /* ---------- mini map ---------- */
-const mini=$("mini"),mctx=mini.getContext("2d");let mGeo=null;
+const mini=$("mini"),mctx=mini.getContext("2d");let mGeo=null,miniCol=null;   // miniCol: theme colors, cleared on every build (theme changes rebuild)
 function drawMini(){
   if(mini.classList.contains("off")||VIEW||mini.offsetParent===null)return;
   const r=Math.min(devicePixelRatio,2),W=mini.clientWidth,H=mini.clientHeight;
   if(mini.width!==W*r){mini.width=W*r;mini.height=H*r}
   const g=mctx,b=bounds(),pw=b.x1-b.x0,pd=b.y1-b.y0,pad=12,sc=Math.min((W-pad*2)/pw,(H-pad*2)/pd),ox=(W-pw*sc)/2-b.x0*sc,oy=(H-pd*sc)/2-b.y0*sc;
-  mGeo={sc,ox,oy};const X=x=>ox+x*sc,Y=y=>oy+y*sc,cs=getComputedStyle(document.body);
+  mGeo={sc,ox,oy};const X=x=>ox+x*sc,Y=y=>oy+y*sc;if(!miniCol)miniCol={ink:getComputedStyle(document.body).color,bg:getComputedStyle(mini).backgroundColor};
   g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
   plan().rooms.forEach(q=>{g.fillStyle=q.c||"#ddd";g.globalAlpha=.55;g.fillRect(X(q.x),Y(q.y),q.w*sc,q.d*sc)});
   g.globalAlpha=1;
   plan().furn.forEach((f,i)=>{if(isTop(f))return;g.fillStyle=f.c||"#888";g.globalAlpha=isRug(f)?.35:.95;g.fillRect(X(f.x),Y(f.y),f.w*sc,f.d*sc);
     if(sel&&sel.k==="furn"&&sel.i===i){g.globalAlpha=1;g.strokeStyle="#46607e";g.lineWidth=2;g.strokeRect(X(f.x)-1,Y(f.y)-1,f.w*sc+2,f.d*sc+2)}});
-  g.globalAlpha=1;g.strokeStyle=cs.color;g.lineWidth=1.6;
+  g.globalAlpha=1;g.strokeStyle=miniCol.ink;g.lineWidth=1.6;
   WALLS.forEach(w=>{g.beginPath();if(w.o==="h"){g.moveTo(X(w.a),Y(w.k));g.lineTo(X(w.b),Y(w.k))}else{g.moveTo(X(w.k),Y(w.a));g.lineTo(X(w.k),Y(w.b))}g.stroke()});
-  g.strokeStyle=getComputedStyle(mini).backgroundColor;g.lineWidth=2.4;
+  g.strokeStyle=miniCol.bg;g.lineWidth=2.4;
   (plan().open||[]).forEach(d=>{if(d.t==="window")return;g.beginPath();if(d.o==="h"){g.moveTo(X(d.c-d.w/2),Y(d.k));g.lineTo(X(d.c+d.w/2),Y(d.k))}else{g.moveTo(X(d.k),Y(d.c-d.w/2));g.lineTo(X(d.k),Y(d.c+d.w/2))}g.stroke()});
   g.strokeStyle="#6fa8dc";g.lineWidth=2.4;
   (plan().open||[]).forEach(d=>{if(d.t!=="window")return;g.beginPath();if(d.o==="h"){g.moveTo(X(d.c-d.w/2),Y(d.k));g.lineTo(X(d.c+d.w/2),Y(d.k))}else{g.moveTo(X(d.k),Y(d.c-d.w/2));g.lineTo(X(d.k),Y(d.c+d.w/2))}g.stroke()});
   const tx=X(ctl.target.x+BC.cx),ty=Y(ctl.target.z+BC.cy),dx=ctl.target.x-cam.position.x,dz=ctl.target.z-cam.position.z,hl=Math.hypot(dx,dz);
-  const acc=getComputedStyle(document.documentElement).getPropertyValue("--acc").trim()||"#46607e";
   if(hl>.5){const a=Math.atan2(dz,dx),R=44,sp=.52,gr=g.createRadialGradient(tx,ty,2,tx,ty,R);
     const dk=document.documentElement.dataset.theme==="dark"||(document.documentElement.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),rgb=dk?"163,182,205":"70,96,126";
     gr.addColorStop(0,`rgba(${rgb},.6)`);gr.addColorStop(1,`rgba(${rgb},0)`);
@@ -805,11 +845,13 @@ const FPAL={
   other:[["charcoal","#3a3c42"],["gray","#8a8f96"],["white","#f1efea"],["oak","#b88a5a"],["walnut","#6b4a33"],["navy","#2f3e5c"]]
 };
 FPAL.lamp=[["black","#1f1f22"],["white","#f1efea"],["brass","#b89a5a"],["matte gray","#8a8f96"]];
+/* wall paint. the first one = plain white walls (no paint stored) */
+const PAINT=[["white","#fbfaf8"],["warm white","#f3ece0"],["greige","#d8d1c4"],["sage","#b8c4ab"],["dusty blue","#a8b8c8"],["blush","#e6cfc7"],["terracotta","#c8896a"],["navy","#36455c"],["charcoal","#4b4e54"]];
 const FPAL_NAME={fabric:"fabric",lamp:"finish",wood:"wood & finish",appliance:"finish",plant:"leaves",piano:"finish",other:"color"};
 const palOf=o=>{const n=String(o.n||"").toLowerCase();
   if(/^chair$|^chair \d|dining chair|kitchen chair|side chair/.test(n))return "wood";
-  return /bed|couch|sofa|loveseat|armchair|chair|rug|bean/.test(n)?"fabric":/plant/.test(n)?"plant":/lamp/.test(n)?"lamp":/piano/.test(n)?"piano":
-    /fridge|washer|dryer|counter|peninsula|vanity|tub|toilet|stove|printer|monitor|laptop|keyboard/.test(n)?"appliance":/table|desk|dresser|nightstand|shelf|book|tv|stand|stool/.test(n)?"wood":"other"};
+  return /bed|couch|sofa|loveseat|armchair|chair|rug|bean|ottoman|cat tree/.test(n)?"fabric":/plant/.test(n)?"plant":/lamp/.test(n)?"lamp":/piano/.test(n)?"piano":
+    /fridge|washer|dryer|counter|peninsula|vanity|tub|toilet|stove|printer|monitor|laptop|keyboard|island|trash|treadmill/.test(n)?"appliance":/table|desk|dresser|nightstand|shelf|book|tv|stand|stool|wardrobe|sideboard|bench|crib|rack/.test(n)?"wood":"other"};
 const thumbs={};
 function thumb(k){if(thumbs[k])return thumbs[k];const c=document.createElement("canvas");c.width=c.height=96;c.getContext("2d").drawImage(baseTex(k).image,0,0,96,96);return thumbs[k]=c.toDataURL("image/jpeg",.8)}
 function setFloor(o,k){o.f=k;const ok=SWATCH[k].some(([,h])=>h===(o.c||"").toLowerCase());if(!ok)o.c=SWATCH[k][0][1]}
@@ -852,8 +894,10 @@ function renderCard(){
     c.innerHTML=top+`<h4 class="ch">floor</h4><div class="sw">${FLOORS.map(k=>`<button data-a="floor" data-v="${k}" class="${k===fk?"on":""}" style="background-image:url(${thumb(k)});background-color:${esc(k===fk?o.c:SWATCH[k][0][1])}"><span>${k}</span></button>`).join("")}</div>
       <h4 class="ch">color</h4><div class="dots">${SWATCH[fk].map(([nm,hx])=>`<button data-a="tint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===cur_c?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#d8d2c8")}" aria-label="custom color"></label></div>
       <div class="acts one">${B("allfloor","","use this floor everywhere")}</div>
+      <h4 class="ch">walls</h4><div class="dots">${PAINT.map(([nm,hx])=>`<button data-a="paint" data-v="${hx}" title="${nm}" aria-label="${nm} walls" class="dot${hx===(o.wc||PAINT[0][1])?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom wall color"><input type="color" data-f="wc" value="${esc(o.wc||PAINT[0][1])}" aria-label="custom wall color"></label></div>
+      <div class="acts one">${B("allpaint","","paint every room this color")}</div>
       <h4 class="ch">room</h4>${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}<label>area<input value="${esc(o.w*o.d)} sq ft" disabled></label></div>
-      ${lk?'<p class="tip">floor and color still change while locked</p>':`<div class="acts one">${B("sizes","","move room…")}</div>`}`;
+      ${lk?'<p class="tip">floor, color and paint still change while locked</p>':`<div class="acts one">${B("sizes","","move room…")}</div>`}`;
   }
   c.hidden=false;
 }
@@ -862,6 +906,7 @@ function rotateSel(){if(!sel||sel.k!=="furn"||selLocked()){if(selLocked())msg("i
 function deleteSel(){if(!sel)return;if(selLocked()){msg("it's locked — unlock it first");return}snap();plan()[sel.k].splice(sel.i,1);sel=null;persist();build();renderCard();renderSizes()}
 let cardTyping=false;
 $("card").addEventListener("focusin",e=>{if(e.target.dataset.f&&!cardTyping){snap();cardTyping=true}});
+$("card").addEventListener("focusin",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(inp&&TOUCH)setTimeout(()=>{try{inp.select()}catch(_){}},0)});   // phones: tap a size, type the new one (no fighting the old 6′ 8″)
 $("card").addEventListener("focusout",()=>{cardTyping=false});
 /* ---------- tape-measure sizes ---------- */
 function unitOf(o){if(o.u==="in"||o.u==="ft")return o.u;const m=Math.max(o.w||0,o.d||0,o.h||0);return m&&m<3?"in":"ft"}
@@ -896,7 +941,8 @@ $("card").addEventListener("pointerdown",e=>{const inp=e.target.closest&&e.targe
   scrub={inp,x:e.clientX,v:plan()[sel.k][sel.i][inp.dataset.d],first:true};inp.setPointerCapture(e.pointerId);document.body.style.cursor="ew-resize"});
 $("card").addEventListener("pointermove",e=>{if(!scrub)return;const steps=Math.round((e.clientX-scrub.x)/4);setDim(scrub.inp,scrub.v+steps/24,scrub.first);scrub.first=false});
 $("card").addEventListener("pointerup",()=>{if(scrub){scrub=null;document.body.style.cursor="";renderCard()}});
-function cardEdit(e){const f=e.target.dataset.f;if(!f||!sel||(selLocked()&&f!=="c"&&f!=="f"))return;const o=plan()[sel.k][sel.i];
+function cardEdit(e){const f=e.target.dataset.f;if(!f||!sel||(selLocked()&&f!=="c"&&f!=="f"&&f!=="wc"))return;const o=plan()[sel.k][sel.i];
+  if(f==="wc"){if(e.target.value.toLowerCase()===PAINT[0][1])delete o.wc;else o.wc=e.target.value;persist();build();return}
   o[f]=(f==="n"||f==="c"||f==="f"||f==="t")?e.target.value:Math.max(0,parseFloat(e.target.value)||0);persist();build();renderSizes();if(f==="t")renderCard()}
 $("card").addEventListener("input",cardEdit);
 $("card").addEventListener("change",e=>{if(e.target.tagName==="SELECT")cardEdit(e);else if(e.target.type==="number"||e.target.type==="color")renderCard()});
@@ -920,6 +966,8 @@ function act(k,a){
   if(k==="artv"){snap();delete plan().art[sel.i].img;plan().art[sel.i].v=Math.floor(Math.random()*1000);persist();build();renderCard();return}
   if(k==="ftint"){snap();plan().furn[sel.i].c=a.dataset.v;persist();build();renderCard();return}
   if(k==="tint"){snap();plan().rooms[sel.i].c=a.dataset.v;persist();build();renderCard();renderSizes();return}
+  if(k==="paint"||k==="allpaint"){snap();const o=plan().rooms[sel.i],v=k==="paint"?a.dataset.v:o.wc;
+    (k==="paint"?[o]:plan().rooms).forEach(r=>{if(!v||v===PAINT[0][1])delete r.wc;else r.wc=v});persist();build();renderCard();if(k==="allpaint")msg("every room painted — undo to go back");return}
   if(k==="allfloor"){snap();const o=plan().rooms[sel.i];plan().rooms.forEach(r=>{r.f=floorOf(o);r.c=o.c});persist();build();renderCard();renderSizes();msg("whole apartment changed — undo to go back");return}
   if(k==="pair"){snap();const d=plan().open[sel.i];d.pair=!d.pair;persist();build();renderCard();return}
   if(k==="swing"||k==="hinge"){snap();const d=plan().open[sel.i];if(k==="swing")d.s=-(d.s||1);else d.hg=-(d.hg||1);persist();build();renderCard();return}
@@ -942,7 +990,7 @@ $("viewB").onclick=()=>setView(!VIEW);$("vexit").onclick=()=>setView(false);
 $("spinB").onclick=()=>{ctl.autoRotate=!ctl.autoRotate;$("spinB").classList.toggle("on",ctl.autoRotate);req()};
 window.addEventListener("hashchange",()=>{const want=location.hash==="#view";if(want!==VIEW)setView(want)});
 document.addEventListener("keydown",e=>{
-  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||PREVIEW)return;   // PREVIEW = start screen is up
   if(WALK&&(/^(w|a|s|d|k|v|m|\?|shift|escape)$/i.test(e.key)||(!sel&&/^arrow/i.test(e.key))))return;
   if(!$("help").hidden){if(e.key==="Escape"||e.key==="?")openHelp(false);return}
   if(e.key==="?"&&!VIEW){openHelp(true);return}
@@ -1000,7 +1048,12 @@ $("gridB").onclick=toggleGrid;$("gridB").classList.toggle("on",GRID);$("redoB").
 function icon(t){
   const s=Math.min(50/t.w,34/t.d),w=t.w*s,d=t.d*s,x=(60-w)/2,y=(44-d)/2,n=t.n;
   let in_="";
-  if(/bed/.test(n))in_=`<rect x="${x+3}" y="${y+3}" width="${w/2-4.5}" height="${d*.18}" rx="2"/><rect x="${x+w/2+1.5}" y="${y+3}" width="${w/2-4.5}" height="${d*.18}" rx="2"/><path d="M${x} ${y+d*.45}H${x+w}"/>`;
+  if(/dog bed/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="${x}" y="${y}" width="${w}" height="${d}" rx="${Math.min(w,d)*.4}" fill="${esc(t.c)}" fill-opacity=".22"/><rect x="${x+w*.18}" y="${y+d*.2}" width="${w*.64}" height="${d*.62}" rx="${Math.min(w,d)*.25}"/></svg>`;
+  if(/trash|cat tree|coat rack/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="30" cy="22" r="${d*.48}" fill="${esc(t.c)}" fill-opacity=".22"/>${/coat/.test(n)?'<path d="M30 22l-8-6M30 22l8-6M30 22l-8 6M30 22l8 6"/>':/cat/.test(n)?'<circle cx="25" cy="18" r="4"/><circle cx="35" cy="26" r="5"/>':'<circle cx="30" cy="22" r="'+(d*.34)+'"/>'}</svg>`;
+  if(/wardrobe|sideboard/.test(n))in_=`<path d="M${x+w/2} ${y}V${y+d}"/><circle cx="${x+w/2-3}" cy="${y+d-3}" r="1"/><circle cx="${x+w/2+3}" cy="${y+d-3}" r="1"/>`;
+  else if(/crib/.test(n))in_=Array.from({length:9},(_,k)=>`<path d="M${x+w*(k+1)/10} ${y}v3M${x+w*(k+1)/10} ${y+d}v-3"/>`).join("");
+  else if(/treadmill/.test(n))in_=`<rect x="${x+4}" y="${y+d*.22}" width="${w*.72}" height="${d*.56}"/><path d="M${x+w-4} ${y}V${y+d}"/>`;
+  else if(/bed/.test(n))in_=`<rect x="${x+3}" y="${y+3}" width="${w/2-4.5}" height="${d*.18}" rx="2"/><rect x="${x+w/2+1.5}" y="${y+3}" width="${w/2-4.5}" height="${d*.18}" rx="2"/><path d="M${x} ${y+d*.45}H${x+w}"/>`;
   else if(/couch|loveseat|chair/.test(n))in_=`<path d="M${x} ${y+d*.32}H${x+w}M${x+w*.12} ${y+d*.32}V${y+d}M${x+w*.88} ${y+d*.32}V${y+d}"/>`;
   else if(/plant/.test(n))in_=`<circle cx="30" cy="22" r="${d*.28}"/>`;
   else if(/bean/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.4"><ellipse cx="30" cy="23" rx="16" ry="15" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M18 16q12-9 24 0"/></svg>`;
@@ -1025,23 +1078,24 @@ const stIcon=m=>m==="window"?'<svg viewBox="0 0 60 44" fill="none" stroke="curre
   :'<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h14M42 22h14" stroke-width="4"/><path d="M22 22h16" stroke-dasharray="2 3"/></svg>';
 const GROUPS=[
   ["structure","doors & windows",[["door","door"],["window","window"],["opening","opening"]]],
-  ["living room","styles and sizes are in the card after you add it",["couch","coffee table","tv stand","bookshelf","floor lamp","bean bag"]],
-  ["bedroom","",["queen bed","dresser","nightstand"]],
+  ["living room","styles and sizes are in the card after you add it",["couch","coffee table","side table","ottoman","tv stand","sideboard","bookshelf","floor lamp","bean bag"]],
+  ["bedroom","",["queen bed","dresser","nightstand","wardrobe","bench","crib"]],
   ["dining & office","",["dining table","chair","bar stool","desk","office chair"]],
-  ["kitchen, bath & laundry","",["fridge","bathtub","toilet","vanity","washer/dryer","stacked washer/dryer"]],
-  ["decor","art and mirrors hang on walls",["small art","medium art","large art","wide art","mirror","floor mirror","rug","plant"]],
+  ["kitchen, bath & laundry","",["fridge","kitchen island","trash can","bathtub","toilet","vanity","washer/dryer","stacked washer/dryer"]],
+  ["decor","art and mirrors hang on walls",["small art","medium art","large art","wide art","mirror","floor mirror","rug","plant","coat rack"]],
   ["desk setup","sits on desks & tables",["monitor","laptop","keyboard","desk lamp","desk plant","3d printer"]],
-  ["tech & hobby","",["piano"]]
+  ["tech & hobby","",["piano","treadmill"]],
+  ["pets","",["cat tree","dog bed"]]
 ];
 const tile=n=>{const ci=CATALOG.findIndex(t=>t.n===n);if(ci>=0){const t=CATALOG[ci];return `<button class="it" data-c="${ci}" data-q="${esc(n)}" title="${esc(n)}">${icon(t)}<b>${esc(n)}</b><span>${t.w}×${t.d} ft</span></button>`}
   const ai=ART_CAT.findIndex(t=>t.n===n);if(ai>=0){const t=ART_CAT[ai];return `<button class="it" data-art="${ai}" data-q="${esc(n)} ${/mirror/.test(n)?"wall mirror bathroom":"painting picture wall"}" title="${esc(n)}">${/mirror/.test(n)?mirIcon(t):artIcon(t)}<b>${esc(n)}</b><span>${t.w}×${t.h} ft</span></button>`}return ""};
 $("items").innerHTML=GROUPS.map(([g,sub,list],gi)=>`<details${gi<2?" open":""}><summary>${esc(g)}<small>${esc(sub)}</small></summary><div class="tiles">${
-  list.map(x=>Array.isArray(x)?`<button class="it st" data-mode="${x[0]}" data-q="${x[1]} structure">${stIcon(x[0])}<b>${x[1]}</b><span>click a wall</span></button>`:tile(x)).join("")}</div></details>`).join("");
+  list.map(x=>Array.isArray(x)?`<button class="it st" data-mode="${x[0]}" data-q="${x[1]} structure">${stIcon(x[0])}<b>${x[1]}</b><span>${TOUCH?"tap":"click"} a wall</span></button>`:tile(x)).join("")}</div></details>`).join("");
 $("q").addEventListener("input",()=>{const q=$("q").value.trim().toLowerCase();
   document.querySelectorAll("#items details").forEach(d=>{let any=false;
     d.querySelectorAll(".it").forEach(t=>{const hit=!q||t.dataset.q.includes(q);t.hidden=!hit;any=any||hit});
     d.hidden=!any;if(q)d.open=true})});
-function openAdd(on){$("add").hidden=!on;$("stage").classList.toggle("dopen",on);$("addB").classList.toggle("on",on);if(on)setTimeout(()=>{if(innerWidth>760)$("q").focus()},50)}
+function openAdd(on){$("add").hidden=!on;$("stage").classList.toggle("dopen",on);$("addB").classList.toggle("on",on);if(on)setTimeout(()=>{if(innerWidth>760&&!TOUCH)$("q").focus()},50)}
 $("addB").onclick=()=>{if(VIEW){setView(false);openAdd(true);msg("back to editing — drag things in")}else openAdd($("add").hidden)};$("addX").onclick=()=>openAdd(false);
 $("items").addEventListener("click",e=>{const st=e.target.closest(".it.st");if(!st)return;openAdd(false);if(MODE!==st.dataset.mode)setMode(st.dataset.mode)});
 /* photo for wall art: crop to the frame's shape, shrink to 512 px, store as a small jpeg */
@@ -1087,7 +1141,7 @@ function sdMove(e){
     try{sdrag.el.releasePointerCapture(e.pointerId)}catch(_){}
     snap();const f=clone(CATALOG[sdrag.k]);plan().furn.push(f);sdrag.i=plan().furn.length-1;
     snapItem(f,fp.x-f.w/2,fp.y-f.d/2);sel={k:"furn",i:sdrag.i};build();view.className="drag";
-  }else{const f=plan().furn[sdrag.i];snapItem(f,fp.x-f.w/2,fp.y-f.d/2);moveObj(sdrag.i)}
+  }else{const f=plan().furn[sdrag.i],x0=f.x,y0=f.y;snapItem(f,fp.x-f.w/2,fp.y-f.d/2);if(f.x!==x0||f.y!==y0)moveObj(sdrag.i)}
 }
 window.addEventListener("pointermove",e=>{if(!sdrag||(!sdrag.sticky&&e.pointerId!==sdrag.id))return;sdMove(e)},{passive:true});
 window.addEventListener("pointerup",e=>{
@@ -1100,7 +1154,7 @@ window.addEventListener("pointerup",e=>{
   if(d.i>=0){persist();build();renderCard();msg(`${CATALOG[d.k].n} placed`);return}
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)armPlace(d);
 });
-window.addEventListener("pointercancel",()=>{sdrag=null;if(drag){drag=null;ctl.enabled=!WALK}});
+window.addEventListener("pointercancel",()=>{if(sdrag&&!sdrag.sticky)sdrag=null;if(drag)cancelDrag()});   // put a half-dragged piece back, keep the undo list tidy
 
 /* tap a tile = it follows your cursor, click to put it down, esc or right-click to cancel */
 let pickCancel=null;
@@ -1110,7 +1164,7 @@ function armPlace(d){
   openAdd(false);if(MODE)setMode(MODE);if(pickCancel)pickCancel();
   const art=d.art!==null,name=art?ART_CAT[d.art].n:CATALOG[d.k].n;
   sdrag={k:d.k,art:d.art,x:-1e4,y:-1e4,i:-1,el:d.el,id:-1,sticky:true};view.className="place";
-  pickBar(`click where the ${name} goes${art?" — point at a wall":""} · esc to cancel`);
+  pickBar(TOUCH?`tap where the ${name} goes${art?" — tap a wall":""}`:`click where the ${name} goes${art?" — point at a wall":""} · esc to cancel`);
   pickCancel=()=>{const s=sdrag;sdrag=null;pickCancel=null;pickBar(null);view.className="grab";
     if(s&&s.i>=0){plan()[s.art!==null?"art":"furn"].splice(s.i,1);hist.pop();sel=null;build();renderCard()}};
 }
@@ -1203,8 +1257,10 @@ const v=new THREE.Vector3();
   renderer.render(scene,cam);drawMini();
   if(labels.length&&showLabels()){const w=view.clientWidth,h=view.clientHeight;
     for(const l of labels){if(!l.el)continue;v.copy(l.p).project(cam);
-      if(v.z>1){l.el.style.display="none";continue}
-      l.el.style.display="";l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}}
+      const tf=v.z>1?"":`translate(${((v.x+1)/2*w).toFixed(1)}px,${((1-v.y)/2*h).toFixed(1)}px) translate(-50%,-50%)`;
+      if(tf===l.tf)continue;l.tf=tf;   // camera still (dragging furniture etc.): no style writes
+      if(!tf){l.el.style.display="none";continue}
+      l.el.style.display="";l.el.style.transform=tf}}
   if(MLAB.length){const w=view.clientWidth,h=view.clientHeight;
     for(const l of MLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";
       l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-140%)`}}

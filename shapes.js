@@ -171,8 +171,9 @@ const STYLE_ICON={platform:"M3 11h26v4H3zM4 7h6v4H4z",upholstered:"M3 11h26v4H3z
 STYLE_ICON["shelf:tall"]="M9 2h14v16H9zM9 6h14M9 10h14M9 14h14M12 6v4M14 6v4M17 10v4";
 const famOf=n=>{n=String(n||"").toLowerCase();
   if(/desk plant/.test(n))return "plant";if(/bean|desk lamp/.test(n))return null;
+  if(/dog bed|pet bed/.test(n))return null;
   if(/couch|sofa|loveseat|sectional|armchair/.test(n))return "couch";if(/chair/.test(n))return null;
-  if(/\bbed\b|bed$|^bed/.test(n))return "bed";if(/desk/.test(n))return "desk";if(/dresser|nightstand|chest/.test(n))return "dresser";
+  if(/\bbed\b|bed$|^bed/.test(n))return "bed";if(/desk/.test(n))return "desk";if(/dresser|nightstand|chest|sideboard/.test(n))return "dresser";
   if(/floor lamp|^lamp/.test(n))return "lamp";if(/\btv\b/.test(n))return "tv";if(/table/.test(n))return "table";
   if(/plant/.test(n))return "plant";if(/shelf|book/.test(n))return "shelf";return null};
 const styleOf=(f,fam)=>{const L=STYLES[fam]||[],n=String(f.n||"").toLowerCase();
@@ -194,7 +195,83 @@ function piece(f,i){
   if(pk==="fabric"&&!/rug/.test(n)){const ft=baseTex("fabric");KEEP.add(ft);M.map=ft;soft.map=ft;M.bumpMap=soft.bumpMap=ft;M.bumpScale=soft.bumpScale=.012}
   if(pk==="wood"){const wt=baseTex("grain");KEEP.add(wt);M.map=wt;M.bumpMap=wt;M.bumpScale=.006}
   if(pk==="appliance"){M.roughness=.28;M.metalness=.08}
-  if(/rug/.test(n)){box(g,L,.03,W,0,.015,0,mat(f.c,.98),ud,true)}
+  if(/rug/.test(n)){box(g,L,.03,W,0,.015,0,mat(shade(f.c,.22),.98),ud,true);
+    if(L>1.5&&W>1.5){box(g,L-.5,.032,W-.5,0,.016,0,mat(f.c,.98),ud,true);if(L>3&&W>3)box(g,L-.8,.034,W-.8,0,.017,0,mat(tint(f.c,.14),.98),ud,true)}}
+  else if(/dog bed|pet bed/.test(n)){
+    /* round-cornered bolster, high at the back and sides, low lip in front, soft cushion inside */
+    const fr=-ss,cush=mat(tint(f.c,.55),.97);{const ft=baseTex("fabric");KEEP.add(ft);cush.map=ft}
+    box(g,L,H,.45,0,H/2,ss*(W/2-.225),M,ud);
+    [-1,1].forEach(q=>box(g,.45,H*.85,W-.3,q*(L/2-.225),H*.425,-ss*.15,M,ud));
+    box(g,L-.9,H*.45,.4,0,H*.225,fr*(W/2-.2),M,ud);
+    box(g,L-.85,.28,W-.8,0,.16,fr*.04,cush,ud);
+  }
+  else if(/wardrobe/.test(n)){
+    const fr=-ss,legH=.25,dk=mat(shade(f.c,.35),.6),door=mat(tint(f.c,.05),.5),metal=mat("#a9adb3",.25);
+    box(g,L,H-legH,W,0,legH+(H-legH)/2,0,M,ud);
+    box(g,L+.08,.1,W+.06,0,H-.05,0,mat(shade(f.c,.12),.45),ud);                      // top trim
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>box(g,.12,legH,.12,a*(L/2-.12),legH/2,c*(W/2-.12),dk,ud));
+    const zf=fr*(W/2+.01),dr=Math.min(.7,(H-legH)*.15),dy0=legH+.06,top=H-.14,d0=dy0+dr+.06,dh=Math.max(.2,top-d0);
+    box(g,L-.15,dr,.04,0,dy0+dr/2,zf,door,ud,true);box(g,Math.min(.9,L*.3),.05,.06,0,dy0+dr/2,fr*(W/2+.05),metal,ud,true);   // bottom drawer
+    const nd=Math.max(1,Math.min(3,Math.round(L/1.7))),dw=(L-.1)/nd;
+    for(let k=0;k<nd;k++){const x=-L/2+.05+dw*(k+.5);box(g,dw-.05,dh,.04,x,d0+dh/2,zf,door,ud,true);
+      const hx=nd===1?x+dw/2-.2:x+(k<nd/2?1:-1)*(dw/2-.18);box(g,.05,Math.min(.9,dh*.25),.06,hx,d0+dh*.5,fr*(W/2+.05),metal,ud,true)}
+  }
+  else if(/bench/.test(n)){
+    const lm=mat(shade(f.c,.2),.5),cu=mat("#d8cfc0",.95),tt=.14,lh=Math.max(.2,H-.2-tt);{const ft=baseTex("fabric");KEEP.add(ft);cu.map=ft}
+    box(g,L,tt,W,0,lh+tt/2,0,M,ud);box(g,L-.1,.2,W-.1,0,H-.1,0,cu,ud);
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>cyl(g,.06,.045,lh,a*(L/2-.2),lh/2,c*(W/2-.2),lm,ud));
+    [-1,1].forEach(c=>box(g,L-.5,.06,.06,0,lh*.3,c*(W/2-.2),lm,ud,true));
+  }
+  else if(/ottoman/.test(n)){
+    const ftH=.14,dk=mat("#5a4636",.55),btn=mat(shade(f.c,.35),.9);
+    box(g,L,H-ftH,W,0,ftH+(H-ftH)/2,0,M,ud);
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>cyl(g,.06,.045,ftH+.04,a*(L/2-.22),(ftH+.04)/2,c*(W/2-.22),dk,ud));
+    [[-1,-1],[-1,1],[1,-1],[1,1],[0,0]].forEach(([a,c])=>{const b=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),btn);b.scale.y=.5;b.position.set(a*L/4,H+.005,c*W/4);b.userData=ud;g.add(b)});
+  }
+  else if(/crib/.test(n)){
+    /* corner posts, slatted long sides, solid ends, mattress with a pale sheet */
+    const by=Math.min(1.1,H*.33),rt=.12,sh=mat("#dfe8ee",.95);
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>box(g,.14,H,.14,a*(L/2-.07),H/2,c*(W/2-.07),M,ud));
+    box(g,L-.1,.12,W-.1,0,by,0,M,ud);box(g,L-.3,.42,W-.3,0,by+.27,0,sh,ud);
+    [-1,1].forEach(c=>{box(g,L,rt,.1,0,H-rt/2,c*(W/2-.05),M,ud);box(g,L,.1,.1,0,by,c*(W/2-.05),M,ud)});
+    [-1,1].forEach(q=>{box(g,.1,rt,W,q*(L/2-.05),H-rt/2,0,M,ud);box(g,.08,H-by-rt,W-.2,q*(L/2-.05),by+(H-by-rt)/2,0,M,ud)});
+    const sy=by+.05,sH=H-rt-sy,nS=Math.max(3,Math.floor((L-.3)/.26));
+    for(let k=1;k<nS;k++)[-1,1].forEach(c=>box(g,.06,sH,.06,-L/2+.15+(L-.3)*k/nS,sy+sH/2,c*(W/2-.05),M,ud,true));
+  }
+  else if(/trash/.test(n)){
+    const r=Math.min(L,W)*.45,lid=mat(shade(f.c,.18),.25);lid.metalness=.3;
+    cyl(g,r,r*.88,H-.12,0,(H-.12)/2,0,M,ud);cyl(g,r*1.02,r*1.02,.12,0,H-.06,0,lid,ud);
+    box(g,.4,.06,.22,0,.06,-ss*(r*.88+.1),mat("#2a2b30",.5),ud,true);                    // foot pedal
+  }
+  else if(/coat rack/.test(n)){
+    const r=Math.min(L,W)/2;cyl(g,.06,.07,H-.1,0,(H-.1)/2+.05,0,M,ud);
+    const knob=new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),M);knob.position.y=H;knob.userData=ud;g.add(knob);
+    for(let k=0;k<4;k++){const a=k/4*Math.PI*2+.4;
+      const leg=new THREE.Mesh(new THREE.BoxGeometry(r*.95,.07,.1),M);leg.position.set(Math.cos(a)*r*.45,.04,Math.sin(a)*r*.45);leg.rotation.y=-a;leg.castShadow=true;leg.userData=ud;g.add(leg);
+      const hk=new THREE.Mesh(new THREE.BoxGeometry(.4,.04,.04),M);hk.position.set(Math.cos(a)*.2,H-.45,Math.sin(a)*.2);hk.rotation.set(0,-a,.5);hk.userData=ud;g.add(hk)}
+    if(H>4){const coat=box(g,.3,1.9,.6,.32,H-1.45,0,mat("#6c7a8c",.95),ud);coat.rotation.z=-.06}       // one jacket hanging on a hook
+  }
+  else if(/cat tree/.test(n)){
+    const sis=mat("#c9b28c",.95),fr=-ss;{const ft=baseTex("fabric");KEEP.add(ft);sis.map=ft}
+    box(g,L,.22,W,0,.11,0,M,ud);
+    const p1=[-L*.22,-W*.2],p2=[L*.22,W*.2],h1=H*.55,h2=H-.15;
+    cyl(g,.16,.16,h1-.22,p1[0],.22+(h1-.22)/2,p1[1],sis,ud);cyl(g,.16,.16,h2-.22,p2[0],.22+(h2-.22)/2,p2[1],sis,ud);
+    box(g,L*.62,.14,W*.62,-L*.12,h1,-W*.12,M,ud);
+    cyl(g,Math.min(L,W)*.3,Math.min(L,W)*.3,.14,p2[0],H-.07,p2[1],M,ud);
+    const hz=Math.min(.95,L*.45),hx=L*.22,hzz=-W*.22;box(g,hz,hz,hz,hx,.22+hz/2,hzz,M,ud);                 // little house
+    const hole=new THREE.Mesh(new THREE.CircleGeometry(hz*.3,24),new THREE.MeshBasicMaterial({color:0x2a2522}));
+    hole.position.set(hx,.22+hz*.45,hzz+fr*(hz/2+.006));if(fr<0)hole.rotation.y=Math.PI;hole.userData=ud;g.add(hole);
+  }
+  else if(/treadmill/.test(n)){
+    const metal=mat("#9aa0a6",.3),belt=mat("#1b1c1f",.85),ce=sl*(L/2-.35);
+    box(g,L,.32,W*.78,0,.28,0,M,ud);box(g,L-.6,.03,W*.56,-sl*.15,.455,0,belt,ud,true);
+    [-1,1].forEach(c=>{box(g,.12,H-.6,.12,ce,.44+(H-.6)/2,c*W*.33,M,ud);
+      box(g,1.5,.07,.07,ce-sl*.75,H-1,c*W*.33,metal,ud,true)});
+    const pv=new THREE.Group();pv.position.set(ce+sl*.05,H-.18,0);pv.rotation.z=-sl*.55;g.add(pv);   // console tilts its face up toward the runner
+    box(pv,.45,.32,W*.74,0,0,0,M,ud);
+    const scr=new THREE.MeshStandardMaterial({color:lin("#0d1117"),emissive:lin("#1c3a4f"),emissiveIntensity:.5,roughness:.2});
+    box(pv,.02,.22,W*.4,-sl*.236,0,0,scr,ud,true);
+  }
   else if(/mirror/.test(n)){
     /* floor mirror: frame + glass, leaning back a little */
     const fr=-ss,pv=new THREE.Group();pv.position.set(0,0,ss*(W/2-.12));pv.rotation.x=ss*-.09;g.add(pv);
@@ -314,12 +391,16 @@ function piece(f,i){
     box(g,D-.6,.42,W-.5,sl*(L/2-D/2-.25),1.0,-ss*.1,cm,ud);
   }else if(/couch|sofa|loveseat|chair/.test(n)){
     const arm=/arm|couch|sofa|loveseat/.test(n)?.5:0,iL=arm?L-arm*2+.02:L,cn=iL>4.2?3:iL>2.8?2:1,cw=(iL-.06)/cn,cm=mat(tint(f.c,.06),.97);
-    box(g,iL,.75,W-.08,0,.425,0,mat(shade(f.c,.12),.95),ud);
-    box(g,arm?iL:L-.04,H-.05,.32,0,(H-.05)/2+.05,ss*(W/2-.16),M,ud);
+    const ft=H>2.2&&W>1.8?.18:0;                                                           // short wooden feet lift the body
+    box(g,iL,.75-ft,W-.08,0,(ft+.05+.8)/2,0,mat(shade(f.c,.12),.95),ud);
+    box(g,arm?iL:L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud);
+    if(ft){const fm=mat("#5a4636",.55);[[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>cyl(g,.06,.045,ft+.06,a*(L/2-.25),(ft+.06)/2,c*(W/2-.25),fm,ud))}
+    if(arm&&H>1.9){const PC=["#d9b38c","#b8735a","#e9e4da","#7a8b99","#8fa58a"],pm=mat(PC[i%PC.length],.95);{const t=baseTex("fabric");KEEP.add(t);pm.map=t}
+      (iL>2.6?[-1,1]:[0]).forEach(q=>{const p=box(g,.9,.85,.25,q*(iL/2-.6),1.58,ss*(W/2-.8),pm,ud);p.rotation.x=ss*.3;p.rotation.z=-q*.1})}   // throw pillows leaning on the back
     for(let k=0;k<cn;k++){const cx0=-iL/2+.03+cw*(k+.5);
       box(g,cw-.05,.42,W-.72,cx0,1.0,-ss*.26,cm,ud);
       if(H>1.9)box(g,cw-.05,Math.max(.4,H-1.45),.34,cx0,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud)}
-    if(arm)[-1,1].forEach(s=>box(g,arm,1.9,W,s*(L/2-arm/2),.97,0,M,ud));
+    if(arm)[-1,1].forEach(s=>box(g,arm,1.9-ft,W,s*(L/2-arm/2),(1.94+ft)/2,0,M,ud));
   }else if(famOf(n)==="desk"){
     const st=styleOf(f,"desk"),metal=mat("#2b2d31",.35),lm=mat(shade(f.c,.18),.45),tt=.12,fr=-ss;
     if(st==="standing"){box(g,L,tt,W,0,H-tt/2,0,M,ud);[-1,1].forEach(q=>{box(g,.16,H-tt-.1,.16,q*(L/2-.45),(H-tt)/2,0,metal,ud);box(g,.2,.08,W-.1,q*(L/2-.45),.04,0,metal,ud)});
@@ -338,8 +419,12 @@ function piece(f,i){
     box(g,L,.05,W,0,H-.025,0,glassM,ud,true);[[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,b])=>box(g,.06,H-.05,.06,a*(L/2-.1),(H-.05)/2,b*(W/2-.1),metal,ud));
     [-1,1].forEach(q=>box(g,L-.2,.05,.05,0,H*.35,q*(W/2-.1),metal,ud));box(g,L-.25,.04,W-.25,0,H*.35,0,glassM,ud,true);
   }else if(/table|desk(?! (lamp|plant))/.test(n)){
-    box(g,L,.1,W,0,H-.05,0,M,ud);const lm=mat(shade(f.c,.15),.45);
-    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,b])=>box(g,.09,H-.1,.09,a*(L/2-.17),(H-.1)/2,b*(W/2-.17),lm,ud));
+    box(g,L,.1,W,0,H-.05,0,M,ud);const lm=mat(shade(f.c,.15),.45),lh=H-.1;
+    if(lh>.6&&L>1.2&&W>1.2)box(g,L-.5,.16,W-.5,0,lh-.08,0,lm,ud);                                    // apron under the top
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,b])=>cyl(g,.055,.035,lh,a*(L/2-.2),lh/2,b*(W/2-.2),lm,ud));   // tapered legs
+    if(/coffee/.test(n)&&L>2.4&&W>1.2){box(g,.85,.1,.6,L*.18,H+.05,0,mat("#46607e",.8),ud,true);
+      const bk=box(g,.72,.09,.52,L*.18+.03,H+.145,.02,mat("#d8cfc0",.85),ud,true);bk.rotation.y=.18;
+      cyl(g,.26,.16,.14,-L*.22,H+.07,W*.1,mat("#c9b79c",.45),ud)}
   }else if(/fridge/.test(n)){
     const fr=-ss,metal=mat("#b9bec4",.18),zf=fr*(W/2),seam=mat(shade(f.c,.55),.6),split=H*.36;
     M.metalness=.35;M.roughness=.25;
@@ -378,7 +463,7 @@ function piece(f,i){
     const fr=-ss,bh=H-.12,kick=.33,cab=mat(f.c,.6),seamM=mat(shade(f.c,.35),.7),metal=mat("#a9adb3",.25);
     box(g,L,bh-kick,W-.08,0,kick+(bh-kick)/2,ss*.04,cab,ud);
     box(g,L-.06,kick,W-.36,0,kick/2,ss*.18,mat(shade(f.c,.6),.8),ud,true);
-    box(g,L+.04,.12,W+.04,0,H-.06,fr*.02,mat(shade(f.c,.25),.3),ud);
+    box(g,L+.04,.12,W+.04,0,H-.06,fr*.02,/island/.test(n)?mat("#ece9e3",.22):mat(shade(f.c,.25),.3),ud);   // islands: light stone top over painted cabinets
     const zf=fr*(W/2-.08),nd=Math.max(1,Math.round(L/1.6)),dw=L/nd;
     for(let k=1;k<nd;k++)box(g,.035,bh-kick-.08,.03,-L/2+dw*k,kick+(bh-kick)/2,zf+fr*.006,seamM,ud,true);
     box(g,L-.08,.035,.03,0,bh-.62,zf+fr*.006,seamM,ud,true);
@@ -451,8 +536,8 @@ function piece(f,i){
       while(x<xe){const bw=[.1,.12,.14][Math.floor(rnd()*3)],bh=Math.min(cell-.12,[.7,.8,.9][Math.floor(rnd()*3)]*Math.min(1.05,cell));
         if(x+bw>xe)break;box(g,bw,bh,W*.62,x+bw/2,y0+t*.4+bh/2,ss*(W/2-t-W*.31),mat(BK[Math.floor(rnd()*BK.length)],.9),ud);x+=bw+.012}}
   }else{
-    if(/dresser|nightstand|chest/.test(n)){
-      const st=/nightstand/.test(n)?"night":styleOf(f,"dresser"),fr=-ss,legH=.3,knob=mat("#c9a66b",.3);
+    if(/dresser|nightstand|chest|sideboard/.test(n)){
+      const st=/nightstand/.test(n)?"night":/sideboard/.test(n)&&!f.s?"low":styleOf(f,"dresser"),fr=-ss,legH=.3,knob=mat("#c9a66b",.3);
       box(g,L,H-legH,W,0,legH+(H-legH)/2,0,M,ud);box(g,L+.06,.08,W+.06,0,H-.04,0,mat(shade(f.c,.12),.45),ud);
       [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>box(g,.12,legH,.12,a*(L/2-.12),legH/2,c*(W/2-.12),mat(shade(f.c,.3),.5),ud));
       const rows=st==="tall"?5:st==="low"?2:st==="night"?2:3,cols=st==="tall"||st==="night"?1:st==="low"?3:2,gap=.06,fh=(H-legH-.16-gap)/rows,fw=(L-.12-gap)/cols;
