@@ -1,3 +1,6 @@
+/* lamps only mark where light goes; main.js lights the first few from a reused pool
+   (new lights = every material recompiles = stutter, and each light costs every pixel) */
+function lampMark(g,x,y,z){const m=new THREE.Object3D();m.position.set(x,y,z);m.userData.lamp=1;g.add(m)}
 // furniture shapes, textures, materials, wall art. loads before main.js
 const texCache={};
 function baseTex(kind){
@@ -267,16 +270,16 @@ function piece(f,i){
     if(f.s==="arc"){const R=Math.min(2.4,H*.45);cyl(g,.45,.5,.12,-sl*.0,.06,0,mat("#2a2b30",.4),ud);cyl(g,.035,.035,H-R,0,(H-R)/2,0,metal,ud);
       const cv=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,H-R,0),new THREE.Vector3(0,H+.15,0),new THREE.Vector3(sl*R,H,0)),arc=new THREE.Mesh(new THREE.TubeGeometry(cv,24,.035,8,false),metal);arc.userData=ud;arc.castShadow=true;g.add(arc);
       const sh=new THREE.Mesh(new THREE.SphereGeometry(.45,20,10,0,Math.PI*2,0,Math.PI/2),glow);sh.position.set(sl*R,H-.3,0);sh.userData=ud;g.add(sh);
-      const li=new THREE.PointLight(0xffd39a,.55,16,2);li.position.set(sl*R,H-.6,0);g.add(li)}
+      lampMark(g,sl*R,H-.6,0)}
     else{const lg=H-1.1;[0,2.1,4.2].forEach(a=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,lg/Math.cos(.2),8),mat("#8a6a4a",.5));
         l.position.set(Math.sin(a)*.32,lg/2,Math.cos(a)*.32);l.rotation.set(Math.cos(a)*-.2,0,Math.sin(a)*.2);l.userData=ud;l.castShadow=true;g.add(l)});
       const sh=new THREE.Mesh(new THREE.CylinderGeometry(W*.4,W*.4,.9,24,1,true),glow);sh.position.y=H-.5;sh.userData=ud;g.add(sh);
-      const li=new THREE.PointLight(0xffd39a,.55,16,2);li.position.y=H-.6;g.add(li)}
+      lampMark(g,0,H-.6,0)}
   }else if(/floor lamp|lamp/.test(n)){
     const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide});
     cyl(g,W*.35,W*.38,.08,0,.04,0,M,ud);cyl(g,.04,.04,H-1,0,(H-1)/2+.08,0,M,ud);
     const sh=new THREE.Mesh(new THREE.CylinderGeometry(W*.3,W*.42,1,24,1,true),glow);sh.position.y=H-.55;sh.userData=ud;g.add(sh);
-    const li=new THREE.PointLight(0xffd39a,.55,16,2);li.position.y=H-.6;g.add(li);
+    lampMark(g,0,H-.6,0);
   }else if(/printer/.test(n)){
     box(g,L,H*.9,W,0,H*.45,0,M,ud);box(g,L+.02,H*.1,W+.02,0,H*.95,0,mat(shade(f.c,.35),.5),ud);
     const gl=new THREE.MeshStandardMaterial({color:lin("#9fb3c8"),roughness:.05,transparent:true,opacity:.55});
@@ -411,6 +414,9 @@ function piece(f,i){
     keys.position.set(0,by+bh/2+.02,-ss*W*.2);if(ss>0)keys.rotation.y=Math.PI;keys.castShadow=keys.receiveShadow=true;keys.userData=ud;g.add(keys);
     box(g,L-.42,.06,.08,0,by+bh/2+.03,-ss*(W*.41+.04),M,ud);
     const rest=box(g,L*.48,.55,.04,0,by+bh/2+.3,ss*W*.22,M,ud);rest.rotation.x=ss*.18;
+  }else if(/\btv\b/.test(n)&&!/stand/.test(n)){
+    /* just a tv, on the floor, leaning on the wall. the classic first apartment. */
+    const sc=box(g,L*.85,2.4,.15,0,1.19,ss*(W/2-.45),mat("#0d0d0f",.2),ud);sc.rotation.x=ss*.13;
   }else if(/tv/.test(n)){
     if(f.s==="cabinet"){const fr=-ss,legH=.35,knob=mat("#c9a66b",.3);box(g,L,H-legH,W,0,legH+(H-legH)/2,0,M,ud);
       [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>box(g,.1,legH,.1,a*(L/2-.15),legH/2,c*(W/2-.15),mat(shade(f.c,.3),.5),ud));

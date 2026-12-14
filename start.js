@@ -248,7 +248,7 @@ const pane=id=>{["stHome","stTpl","stAi"].forEach(p=>$(p).hidden=p!==id);startEl
 const WAITING={name:"waiting room",ov:4,art:[],
   rooms:[{n:"waiting room",x:0,y:0,w:16,d:13,f:"carpet",c:"#cbc6bd"}],
   open:[{t:"door",o:"h",k:0,c:4,w:3,s:1,hg:-1,n:"door"},{t:"window",o:"v",k:16,c:6.5,w:4,n:"window"}],
-  furn:[{n:"couch",x:.4,y:3.5,w:3,d:7,h:2.8,c:"#8e9399"},{n:"tv stand",x:14.1,y:4.5,w:1.5,d:5,h:2,c:"#26272b"},
+  furn:[{n:"couch",x:.4,y:3.5,w:3,d:7,h:2.8,c:"#8e9399"},{n:"tv",x:14.1,y:4.5,w:1.5,d:5,h:2.6,c:"#26272b"},   // tv on the floor. no stand. classic.
         {n:"rug",x:6.6,y:5.8,w:2,d:1.4,h:.05,c:"#b9a58c"},                     // a rug that's way too small
         {n:"plant",s:"succulent",x:7.3,y:9.2,w:.7,d:.7,h:.7,c:"#6d9a6a"},       // one sad succulent
         {n:"chair",x:14.2,y:11.1,w:1.6,d:1.7,h:3,c:"#7d6550",b:"E"}]};      // the lonely chair, in time-out facing the corner

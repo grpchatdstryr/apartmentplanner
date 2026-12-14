@@ -171,8 +171,12 @@ $("delP").onclick=async()=>{
 /* ---------- 3d ---------- */
 const view=$("view");
 if(!window.THREE){$("load").textContent="3d engine did not load — check connection and reload";throw new Error("no three")}
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,logarithmicDepthBuffer:true});
-const FULL_DPR=Math.min(devicePixelRatio,2);let lowRes=false,lastMove=0;renderer.setPixelRatio(FULL_DPR);
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,logarithmicDepthBuffer:true,powerPreference:"high-performance"})}
+catch(e){$("load").textContent="this browser can't show 3d (webgl is off or unsupported). try chrome, edge, firefox or safari, and turn on hardware acceleration.";throw e}
+renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();msg("graphics reset — redrawing…")});
+renderer.domElement.addEventListener("webglcontextrestored",()=>{build()});
+const FULL_DPR=Math.min(devicePixelRatio,2);let lowRes=false,lastMove=0,MOVE_DPR=Math.min(1.25,FULL_DPR),emaDt=16,lastT=0;renderer.setPixelRatio(FULL_DPR);
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 let GRID=false;try{GRID=localStorage.getItem("apt3d-grid")==="1"}catch(e){}
@@ -276,6 +280,10 @@ function bounds(){
   plan().rooms.forEach(r=>{x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.w);y1=Math.max(y1,r.y+r.d)});
   return isFinite(x0)?{x0,y0,x1,y1}:{x0:0,y0:0,x1:10,y1:10};
 }
+const LAMPS=[];
+function lightLamps(){group.updateMatrixWorld(true);const pts=[];group.traverse(o=>{if(o.userData.lamp&&pts.length<4)pts.push(o.getWorldPosition(new THREE.Vector3()))});
+  while(LAMPS.length<pts.length){const l=new THREE.PointLight(0xffd39a,0,16,2);LAMPS.push(l);scene.add(l)}  // pool only grows: no recompiles after
+  LAMPS.forEach((l,i)=>{if(pts[i]){l.position.copy(pts[i]);l.intensity=.55}else l.intensity=0})}
 function build(){
   syncCeil();
   hov=null;hovSaved=[];lifts=[];
@@ -393,7 +401,7 @@ function build(){
       for(let i=Math.ceil(ix(r.a));i<=Math.floor(ix(r.b));i++)(i%5?pts:pts5).push(P(i,r.y0),P(i,r.y1));
       for(let h=Math.max(1,Math.ceil(ix(r.y0)));h<=Math.floor(ix(r.y1));h++)(h%5?pts:pts5).push(P(r.a,h),P(r.b,h))}));
     ln(pts,.22);ln(pts5,.5)}
-  applyWH(wh);contacts();if(WH_DRAG)req();else reqS();statsLine();updUR();if(WALK&&wk)wk.solids=wkSolids();
+  applyWH(wh);lightLamps();contacts();if(WH_DRAG)req();else reqS();statsLine();updUR();if(WALK&&wk)wk.solids=wkSolids();
   if(typeof drawMeasures==="function"&&(mLines.length||mPend))drawMeasures();
   return {w:b.x1-b.x0,d:b.y1-b.y0};
 }
@@ -1179,8 +1187,11 @@ const v=new THREE.Vector3();
   requestAnimationFrame(loop);
   if(tween)stepTween(performance.now());
   const camMoved=WALK?stepWalk():ctl.update(),now=performance.now();
-  if(FULL_DPR>1.25){
-    if((camMoved&&!tween)||drag||sdrag||WH_DRAG){lastMove=now;if(!lowRes){lowRes=true;renderer.setPixelRatio(1.25);size()}}
+  const moving=(camMoved&&!tween)||drag||sdrag||WH_DRAG,dt=now-lastT;lastT=now;
+  /* slow machine? while moving, step resolution down until it keeps up (~25fps+) */
+  if(moving&&dt<250){emaDt=emaDt*.9+dt*.1;if(emaDt>40&&MOVE_DPR>.75){MOVE_DPR=Math.max(.75,MOVE_DPR-.25);emaDt=24;if(lowRes){renderer.setPixelRatio(MOVE_DPR);size()}}}
+  if(FULL_DPR>MOVE_DPR){
+    if(moving){lastMove=now;if(!lowRes){lowRes=true;renderer.setPixelRatio(MOVE_DPR);size()}}
     else if(lowRes&&now-lastMove>220){lowRes=false;renderer.setPixelRatio(FULL_DPR);size()}
   }
   if(hovPend)doHover();
