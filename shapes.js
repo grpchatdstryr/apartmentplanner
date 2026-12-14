@@ -79,7 +79,11 @@ function box(parent,w,h,d,x,y,z,m,ud,noShadow){
   let geo=null;if(BOXR>0){const r=Math.min(BOXR,w/2-.005,h/2-.005,d/2-.005);if(r>=.015)geo=rgeo(w,h,d,r)}
   const me=new THREE.Mesh(geo||new THREE.BoxGeometry(w,h,d),m);me.position.set(x,y,z);me.castShadow=!noShadow;me.receiveShadow=true;if(ud)me.userData=ud;parent.add(me);return me;
 }
-function cyl(parent,rt,rb,h,x,y,z,m,ud){const me=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,28),m);me.position.set(x,y,z);me.castShadow=me.receiveShadow=true;me.userData=ud;parent.add(me);return me}
+// cylinders repeat a lot (legs, knobs, lamp parts) and rebuild on every change: share one geometry per size
+const CGEO=new Map();
+function cylGeo(rt,rb,h){const key=rt.toFixed(3)+"|"+rb.toFixed(3)+"|"+h.toFixed(3);let g=CGEO.get(key);
+  if(!g){if(CGEO.size>600){CGEO.forEach(x=>x.dispose());CGEO.clear()}g=new THREE.CylinderGeometry(rt,rb,h,28);KEEPG.add(g);CGEO.set(key,g)}return g}
+function cyl(parent,rt,rb,h,x,y,z,m,ud){const me=new THREE.Mesh(cylGeo(+rt,+rb,+h),m);me.position.set(x,y,z);me.castShadow=me.receiveShadow=true;me.userData=ud;parent.add(me);return me}
 const inRoom=(q,x,y)=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.d;
 const roomAt=(x,y)=>plan().rooms.find(q=>inRoom(q,x,y));
 
@@ -149,12 +153,12 @@ const shade=(h,k)=>mix(h,"#000000",k),tint=(h,k)=>mix(h,"#ffffff",k);
 const longKind=n=>/bed|toilet/.test(n);
 /* furniture styles: one tile in the add menu, swap the style in the card. h/w/d = the size a style switches to */
 const STYLES={
-  bed:[{k:"platform",n:"platform"},{k:"upholstered",n:"upholstered"},{k:"wood",n:"wood frame"}],
-  desk:[{k:"writing",n:"writing"},{k:"drawers",n:"with drawers"},{k:"standing",n:"standing",h:3.6},{k:"lshape",n:"L-shaped",w:5,d:5}],
+  bed:[{k:"platform",n:"platform"},{k:"upholstered",n:"upholstered"},{k:"wood",n:"wood frame"},{k:"bunk",n:"bunk",h:5.6}],
+  desk:[{k:"writing",n:"writing"},{k:"drawers",n:"with drawers"},{k:"hutch",n:"with hutch"},{k:"standing",n:"standing",h:3.6},{k:"lshape",n:"L-shaped",w:5,d:5}],
   dresser:[{k:"six",n:"6 drawer"},{k:"tall",n:"tall chest",h:4.2,w:2.8},{k:"low",n:"low",h:2.3}],
   plant:[{k:"fiddle",n:"fiddle leaf",h:5},{k:"snake",n:"snake plant",h:2.8},{k:"monstera",n:"monstera",h:3},{k:"succulent",n:"succulent",h:.7,w:.7,d:.7}],
   shelf:[{k:"tall",n:"bookshelf"},{k:"cube",n:"cube"},{k:"ladder",n:"ladder"}],
-  couch:[{k:"sofa",n:"sofa",w:7,d:3},{k:"loveseat",n:"loveseat",w:5,d:3},{k:"sectional",n:"sectional",w:8,d:6},{k:"armchair",n:"armchair",w:3,d:3}],
+  couch:[{k:"sofa",n:"sofa",w:7,d:3},{k:"loveseat",n:"loveseat",w:5,d:3},{k:"sectional",n:"sectional",w:8,d:6},{k:"chaise",n:"with chaise",w:8.5,d:5.5},{k:"armchair",n:"armchair",w:3,d:3}],
   table:[{k:"rect",n:"rectangle"},{k:"round",n:"round"},{k:"glass",n:"glass"}],
   lamp:[{k:"column",n:"column"},{k:"arc",n:"arc"},{k:"tripod",n:"tripod"}],
   tv:[{k:"console",n:"console"},{k:"cabinet",n:"cabinet"}]};
@@ -167,17 +171,18 @@ const STYLE_ICON={platform:"M3 11h26v4H3zM4 7h6v4H4z",upholstered:"M3 11h26v4H3z
   sofa:"M3 9h26v7H3zM5 5h22v4H5z",loveseat:"M8 9h16v7H8zM10 5h12v4H10z",sectional:"M3 9h18v7H3zM21 4h8v12h-8zM5 5h16v4H5z",armchair:"M11 9h10v7H11zM12 5h8v4h-8z",
   rect:"M4 7h24v2H4zM6 9v8M26 9v8",round:"M6 7a10 2.5 0 1 0 20 0a10 2.5 0 1 0-20 0M16 9.5V17M11 17h10",glass:"M4 8h24M6 8v9M26 8v9M6 13h20",
   column:"M12 3h8l2 6H10zM16 9v8M12 17h8",arc:"M8 17h6M11 17V8q0-6 10-5M18 3h7l1 4h-9z",tripod:"M12 3h8l1 5h-10zM16 8l-4 9M16 8l4 9M16 8v9",
-  console:"M3 11h26v6H3zM3 14h26M9 3h14v6H9z",cabinet:"M3 11h26v6H3zM16 11v6M9 3h14v6H9z"};
+  console:"M3 11h26v6H3zM3 14h26M9 3h14v6H9z",bunk:"M4 2v16M28 2v16M4 8h24M4 15h24M6 6h8M6 13h8M22 8v10M25 8v10",
+  hutch:"M3 11h26v2H3zM5 13v5M27 13v5M5 2h22v9M5 6h22M16 6v5",chaise:"M3 6h26v5H3zM21 11h8v7h-8zM5 3h22v3H5z",cabinet:"M3 11h26v6H3zM16 11v6M9 3h14v6H9z"};
 STYLE_ICON["shelf:tall"]="M9 2h14v16H9zM9 6h14M9 10h14M9 14h14M12 6v4M14 6v4M17 10v4";
 const famOf=n=>{n=String(n||"").toLowerCase();
   if(/desk plant/.test(n))return "plant";if(/bean|desk lamp/.test(n))return null;
-  if(/dog bed|pet bed/.test(n))return null;
+  if(/dog bed|pet bed|wall tv/.test(n))return null;
   if(/couch|sofa|loveseat|sectional|armchair/.test(n))return "couch";if(/chair/.test(n))return null;
   if(/\bbed\b|bed$|^bed/.test(n))return "bed";if(/desk/.test(n))return "desk";if(/dresser|nightstand|chest|sideboard/.test(n))return "dresser";
   if(/floor lamp|^lamp/.test(n))return "lamp";if(/\btv\b/.test(n))return "tv";if(/table/.test(n))return "table";
   if(/plant/.test(n))return "plant";if(/shelf|book/.test(n))return "shelf";return null};
 const styleOf=(f,fam)=>{const L=STYLES[fam]||[],n=String(f.n||"").toLowerCase();
-  if(!f.s&&fam==="couch"){if(/loveseat/.test(n))return "loveseat";if(/armchair/.test(n))return "armchair";if(/sectional/.test(n))return "sectional";return "sofa"}
+  if(!f.s&&fam==="couch"){if(/chaise/.test(n))return "chaise";if(/loveseat/.test(n))return "loveseat";if(/armchair/.test(n))return "armchair";if(/sectional/.test(n))return "sectional";return "sofa"}
   return (L.find(s=>s.k===f.s)||L[0]||{}).k};
 function autoB(f){
   const n=String(f.n).toLowerCase(),rot0=f.d>f.w,fx=f.x+f.w/2,fy=f.y+f.d/2,rm=roomAt(fx,fy);
@@ -197,6 +202,54 @@ function piece(f,i){
   if(pk==="appliance"){M.roughness=.28;M.metalness=.08}
   if(/rug/.test(n)){box(g,L,.03,W,0,.015,0,mat(shade(f.c,.22),.98),ud,true);
     if(L>1.5&&W>1.5){box(g,L-.5,.032,W-.5,0,.016,0,mat(f.c,.98),ud,true);if(L>3&&W>3)box(g,L-.8,.034,W-.8,0,.017,0,mat(tint(f.c,.14),.98),ud,true)}}
+  else if(/wall tv/.test(n)){
+    /* flat panel on a wall bracket. hangs at the top of its height, screen faces the room */
+    const tw=L,th=Math.min(Math.max(.6,H-1),tw*.58),y0=H-th,bez=mat(f.c,.35);
+    box(g,Math.min(1,tw*.3),Math.min(.8,th*.4),.1,0,y0+th/2,ss*(W/2-.05),mat("#2a2b30",.4),ud,true);   // bracket
+    box(g,tw,th,.08,0,y0+th/2,ss*(W/2-.14),bez,ud);
+    const scr=new THREE.MeshStandardMaterial({color:lin("#141b26"),roughness:.12,metalness:.3,emissive:lin("#1c2a3d"),emissiveIntensity:.35});
+    box(g,tw-.1,th-.1,.01,0,y0+th/2,ss*(W/2-.185),scr,ud,true);
+  }
+  else if(/bar cart/.test(n)){
+    const metal=mat(f.c,.22),shelf=mat("#3a2e26",.5),dk=mat("#26272b",.6);metal.metalness=.55;
+    {const wt=baseTex("grain");KEEP.add(wt);shelf.map=wt}
+    const px=L/2-.08,pz=W/2-.08,wr=.1;
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>{cyl(g,.03,.03,H-wr*2,a*px,wr*2+(H-wr*2)/2,c*pz,metal,ud);
+      const wh=cyl(g,wr,wr,.06,a*px,wr,c*pz,dk,ud);wh.rotation.x=Math.PI/2});
+    box(g,L-.08,.05,W-.08,0,.55,0,shelf,ud);box(g,L-.08,.05,W-.08,0,H-.35,0,shelf,ud);
+    [-1,1].forEach(c=>box(g,L-.1,.035,.035,0,H-.2,c*pz,metal,ud,true));
+    box(g,.04,.04,W-.3,sl*(L/2+.12),H-.15,0,metal,ud,true);[-1,1].forEach(c=>box(g,.24,.035,.035,sl*(L/2+.02),H-.15,c*(W/2-.18),metal,ud,true));   // push handle
+    const BOT=["#2f5d3a","#8a5a2b","#cfd9dc"],by=H-.325;
+    BOT.forEach((c,k)=>{const x=-L/2+.45+k*.42,bm=mat(c,.12);cyl(g,.09,.09,.55,x,by+.275,-.1,bm,ud);cyl(g,.03,.04,.22,x,by+.66,-.1,bm,ud)});   // bottles
+    [0,1].forEach(k=>cyl(g,.07,.06,.18,L/2-.45-k*.2,by+.09,.2,mat("#dfe8ec",.08),ud));                                                        // glasses
+  }
+  else if(/shoe rack/.test(n)){
+    const t=.06,fr=-ss;let sd=(i+7)*7919;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+    [-1,1].forEach(q=>box(g,t,H,W,q*(L/2-t/2),H/2,0,M,ud));box(g,L,t,W,0,H-t/2,0,M,ud);
+    const lv=[.14,H*.48];
+    lv.forEach(y=>[-1,1].forEach(c=>box(g,L-2*t,.05,.12,0,y,c*(W/2-.12),M,ud)));                                  // two slats per shelf
+    const SH=["#2a2b30","#f1efea","#8a5a3b","#6c7a8c","#b8735a"],pw=.72,np=Math.max(1,Math.floor((L-.2)/pw));
+    lv.forEach(y=>{for(let k=0;k<np;k++){if(rnd()<.2)continue;const cm=mat(SH[Math.floor(rnd()*SH.length)],.8),x=-L/2+.1+pw*(k+.5);
+      [-1,1].forEach(q=>box(g,.26,.28,Math.min(.85,W-.15),x+q*.16,y+.165,fr*.03,cm,ud))}});
+  }
+  else if(/bed/.test(n)&&styleOf(f,"bed")==="bunk"){
+    /* two beds stacked: tall posts, rails, slat decks, a guard rail up top and a ladder at the foot */
+    const fr=-ss,wood=mat("#8a6a4a",.55),sheet=mat("#f3f1ec",.95),pil=mat("#fbfaf7",.95),Hh=Math.max(H,4.5),lo=.9,hi=Math.min(Hh-1.6,3.6),mt=.55;
+    {const wt=baseTex("grain");KEEP.add(wt);wood.map=wt}
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>box(g,.22,Hh,.22,a*(L/2-.11),Hh/2,c*(W/2-.11),wood,ud));
+    [lo,hi].forEach(y=>{
+      [-1,1].forEach(c=>box(g,L-.3,.3,.12,0,y,c*(W/2-.06),wood,ud));[-1,1].forEach(q=>box(g,.12,.3,W-.3,q*(L/2-.06),y,0,wood,ud));
+      box(g,L-.3,.06,W-.3,0,y+.1,0,wood,ud,true);
+      box(g,L-.35,mt,W-.35,0,y+.13+mt/2,0,sheet,ud);
+      box(g,L*.62,mt+.06,W-.28,-sl*(L*.18),y+.13+mt/2+.03,0,M,ud);                        // duvet
+      box(g,1,.32,W*.62,sl*(L/2-.8),y+.13+mt+.14,0,pil,ud);                                   // pillow
+      [-1,1].forEach(q=>box(g,.1,.8,W-.3,q*(L/2-.06),y+.55,0,wood,ud))});                     // head + foot boards
+    box(g,L-.3,.12,.1,0,hi+1,ss*(W/2-.06),wood,ud);                                           // guard rail, wall side
+    box(g,L*.55,.12,.1,sl*(L/2-.15-L*.275),hi+1,fr*(W/2-.06),wood,ud);                        // guard rail, room side (gap for the ladder)
+    const lx=-sl*(L/2-.8),lz=fr*(W/2+.07);
+    [-1,1].forEach(q=>box(g,.08,hi+1.05,.08,lx+q*.45,(hi+1.05)/2,lz,wood,ud));
+    for(let y=.5;y<hi+.9;y+=.75)box(g,.98,.07,.07,lx,y,lz,wood,ud,true);
+  }
   else if(/dog bed|pet bed/.test(n)){
     /* round-cornered bolster, high at the back and sides, low lip in front, soft cushion inside */
     const fr=-ss,cush=mat(tint(f.c,.55),.97);{const ft=baseTex("fabric");KEEP.add(ft);cush.map=ft}
@@ -382,6 +435,20 @@ function piece(f,i){
     [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,b])=>box(g,.11,sy-.12,.11,a*(L/2-.09),(sy-.12)/2,b*(W/2-.09),lm,ud));
     [-1,1].forEach(q=>box(g,.11,H-sy,.11,q*(L/2-.09),sy+(H-sy)/2,bz,lm,ud));
     box(g,L-.06,.32,.09,0,H-.2,bz,M,ud);box(g,L-.2,.09,.07,0,sy+(H-sy)*.42,bz,M,ud);
+  }else if(famOf(n)==="couch"&&styleOf(f,"couch")==="chaise"&&W>4){
+    const D=3,z0=ss*(W/2-D/2),cm=mat(tint(f.c,.06),.97),bs=mat(shade(f.c,.12),.95),ft=.16,fm=mat("#5a4636",.55),bh=Math.max(.4,H-1.45);
+    box(g,L-.5,.75-ft,D-.08,sl*.25,(ft+.85)/2,z0,bs,ud);                                       // seat base along the back
+    box(g,D-.08,.75-ft,W-D+.04,sl*(L/2-D/2),(ft+.85)/2,-ss*(D/2-.02),bs,ud);                  // chaise base, reaching into the room
+    box(g,L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud);                               // back
+    box(g,.5,1.9-ft,D,-sl*(L/2-.25),(1.94+ft)/2,z0,M,ud);                                      // the one arm
+    [[-sl*(L/2-.25),ss*(W/2-.25)],[-sl*(L/2-.25),ss*(W/2-D+.25)],[sl*(L/2-.25),ss*(W/2-.25)],[sl*(L/2-.25),-ss*(W/2-.25)],[sl*(L/2-D+.25),-ss*(W/2-.25)]]
+      .forEach(([x,z])=>cyl(g,.06,.045,ft+.06,x,(ft+.06)/2,z,fm,ud));
+    const mw=L-.5-D,cn=Math.max(1,Math.round(mw/2.4)),cw=mw/cn;
+    for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));box(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud);if(H>1.9)box(g,cw-.05,bh,.34,x,1.2+bh/2,ss*(W/2-.5),cm,ud)}
+    box(g,D-.2,.42,W-.72,sl*(L/2-D/2),1.0,-ss*.31,cm,ud);                                     // long chaise cushion
+    if(H>1.9)box(g,D-.2,bh,.34,sl*(L/2-D/2),1.2+bh/2,ss*(W/2-.5),cm,ud);
+    if(H>1.9){const PC=["#d9b38c","#b8735a","#e9e4da","#7a8b99","#8fa58a"],pm=mat(PC[i%PC.length],.95);{const t=baseTex("fabric");KEEP.add(t);pm.map=t}
+      [[-sl*(L/2-1.15),.1],[sl*(L/2-.75),-.1]].forEach(([x,rz])=>{const p=box(g,.9,.85,.25,x,1.58,ss*(W/2-.8),pm,ud);p.rotation.x=ss*.3;p.rotation.z=rz})}
   }else if(famOf(n)==="couch"&&styleOf(f,"couch")==="sectional"&&W>4){
     const D=3,z0=ss*(W/2-D/2),cm=mat(tint(f.c,.06),.97),bs=mat(shade(f.c,.12),.95);
     box(g,L-.5,.75,D-.08,-sl*.25,.425,z0,bs,ud);box(g,L-.04,H-.05,.32,0,(H-.05)/2+.05,ss*(W/2-.16),M,ud);
@@ -410,6 +477,11 @@ function piece(f,i){
     else{box(g,L,tt,W,0,H-tt/2,0,M,ud);box(g,L-.3,.22,W-.3,0,H-tt-.11,0,lm,ud);            // top + apron
       const legs=st==="drawers"?[[-1,-1],[-1,1]]:[[-1,-1],[-1,1],[1,-1],[1,1]];
       legs.forEach(([a,b])=>{const lg=new THREE.Mesh(new THREE.CylinderGeometry(.06,.035,H-tt,10),lm);lg.position.set(a*sl*(L/2-.15),(H-tt)/2,b*(W/2-.15));lg.castShadow=true;lg.userData=ud;g.add(lg)});
+      if(st==="hutch"){const hh=Math.min(2.6,Math.max(1.2,H)),hd=Math.min(1.1,W*.5),hz=ss*(W/2-hd/2),t=.07;
+        box(g,L,hh,.06,0,H+hh/2,ss*(W/2-.03),M,ud);[-1,1].forEach(q=>box(g,t,hh,hd,q*(L/2-t/2),H+hh/2,hz,M,ud));
+        box(g,L,t,hd,0,H+hh-t/2,hz,M,ud);box(g,L-2*t,.06,hd-.06,0,H+hh*.55,hz-ss*.03,M,ud);box(g,.06,hh*.55,hd-.06,-sl*L*.18,H+hh*.275,hz-ss*.03,M,ud);
+        const BK=["#7a8b99","#b5835a","#4d6a5a","#c9b79c","#8c4f4f"];let x=-L/2+t+.08;for(let k=0;k<8&&x<L*.1;k++){const bw=.11+(k%3)*.02,bhh=.55+(k%2)*.12;
+          box(g,bw,bhh,hd*.6,x+bw/2,H+hh*.55+.03+bhh/2,hz,mat(BK[k%BK.length],.9),ud);x+=bw+.015}}
       if(st==="drawers"){const pw=Math.min(1.5,L*.35),px=sl*(L/2-pw/2);box(g,pw,H-tt,W-.05,px,(H-tt)/2,0,M,ud);
         for(let r=0;r<3;r++){const dh=(H-tt-.15)/3,y=.08+dh*(r+.5);box(g,pw-.12,dh-.06,.03,px,y,fr*(W/2-.01),mat(tint(f.c,.08),.5),ud,true);box(g,.35,.04,.05,px,y,fr*(W/2+.03),metal,ud,true)}}}
   }else if(famOf(n)==="table"&&f.s==="round"){

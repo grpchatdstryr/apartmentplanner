@@ -49,13 +49,17 @@ const CATALOG=[
   ["side table",1.6,1.6,2,"#b88a5a","round"],["ottoman",2,2,1.4,"#8fa58a"],["sideboard",5,1.5,2.8,"#6b4a33"],
   ["wardrobe",4,2,6.5,"#d9c3a0"],["bench",4,1.4,1.5,"#b88a5a"],["crib",4.5,2.5,3.3,"#f1efea"],
   ["kitchen island",6,3,3,"#36455c"],["trash can",1.1,1.1,2.1,"#b9bcc0"],["coat rack",1.6,1.6,5.8,"#3a2e26"],
-  ["cat tree",2,2,4.5,"#d8cfc0"],["dog bed",3,2.4,.8,"#8a7a6a"],["treadmill",6,2.8,4.4,"#2f3034"]
+  ["cat tree",2,2,4.5,"#d8cfc0"],["dog bed",3,2.4,.8,"#8a7a6a"],["treadmill",6,2.8,4.4,"#2f3034"],
+  ["wall tv",4.6,.35,6.2,"#111114"],["bar cart",2.6,1.5,2.9,"#b89a5a"],["shoe rack",2.6,1.1,1.7,"#8a6a4a"],
+  ["desk with hutch",4.5,2,2.5,"#b88a5a","hutch"],["bunk bed",3.4,6.6,5.6,"#6c7a8c","bunk"],["chaise sectional",8.5,5.5,2.8,"#9aa3ad","chaise"]
 ].map(([n,w,d,h,c,s])=>s?{n,w,d,h,c,s}:{n,w,d,h,c});
 const SEAT=/chair|stool/i,SURF=/table|desk|counter|peninsula|island|bar(?! stool)/i;
 const tuck=(a,b)=>(SEAT.test(a.n)&&SURF.test(b.n)&&!SEAT.test(b.n))||(SEAT.test(b.n)&&SURF.test(a.n)&&!SEAT.test(a.n));
+/* hung on the wall above other things: never overlaps, blocks doors or walking, no floor shadow */
+const isMount=f=>/wall tv/i.test(f.n||"");
 const isTop=f=>/monitor|laptop|keyboard|desk lamp|desk plant|printer/i.test(f.n||"");
 function surfaceUnder(f){const cx=f.x+f.w/2,cy=f.y+f.d/2;let e=0;
-  plan().furn.forEach(g=>{if(g===f||isTop(g)||isRug(g)||/chair|stool|lamp|plant/i.test(g.n))return;
+  plan().furn.forEach(g=>{if(g===f||isTop(g)||isRug(g)||isMount(g)||/chair|stool|lamp|plant/i.test(g.n))return;
     if(cx>=g.x&&cx<=g.x+g.w&&cy>=g.y&&cy<=g.y+g.d)e=Math.max(e,(g.h||1)+(/dresser|nightstand/i.test(g.n)?.06:0))});return e}
 const ART_CAT=[{n:"mirror",w:2,h:3},{n:"small art",w:1.5,h:2},{n:"medium art",w:2.5,h:3},{n:"large art",w:4,h:3},{n:"wide art",w:5,h:2}];
 const FRAMES=[["black","#1f1f22"],["white","#f2f0ec"],["oak","#b88a5a"],["walnut","#6b4a33"],["brass","#b89a5a"]];
@@ -91,14 +95,33 @@ function touchTip(delay){if(!TOUCH)return;try{if(localStorage.getItem("apt3d-tti
   setTimeout(()=>msg("drag to turn · pinch to zoom · two fingers to slide · tap things to edit",6000),delay||0)}
 const floorOf=r=>r.f||(/bath|laundry/i.test(r.n)?"tile":/kitchen|entry/i.test(r.n)?"wood":"carpet");
 const isRug=f=>/rug/i.test(f.n);
-function snap(){hist.push(JSON.stringify(plan()));if(hist.length>80)hist.shift();redoBak=redo;redo=[]}
+// undo snapshots: photos are stored once in IMGR and referenced by id, so 80 snapshots don't copy every photo
+const IMGI=new Map(),IMGR=[];
+const histEnc=p=>JSON.stringify(p,(k,v)=>{if(k==="img"&&typeof v==="string"&&v.length>256){let i=IMGI.get(v);if(i===undefined){i=IMGR.push(v)-1;IMGI.set(v,i)}return"\u0001"+i}return v});
+const histDec=s=>JSON.parse(s,(k,v)=>k==="img"&&typeof v==="string"&&v[0]==="\u0001"?IMGR[+v.slice(1)]:v);
+function snap(){hist.push(histEnc(plan()));if(hist.length>80)hist.shift();redoBak=redo;redo=[]}
 function updUR(){const u=$("undo"),r=$("redoB");if(u)u.classList.toggle("off",!hist.length);if(r)r.classList.toggle("off",!redo.length)}
 
 /* ---------- saving: this device + shared db ---------- */
 let db=null,remoteReady=false,remoteEmpty=false,saveT=null;
 function status(t,c){const s=$("status");s.textContent=t;s.className=c||""}
+/* this device's copy. browsers cap this storage (~5 MB) and wall-art photos fill it fastest.
+   a failed save has to say so: the status turns red, and a message explains (again every minute while it keeps failing; phones hide the status) */
+let saveFail=0;
+function saveLocal(){
+  try{localStorage.setItem("apt3d-v3",JSON.stringify({P,cur}));
+    if(saveFail){saveFail=0;status(db&&remoteReady?"saved · shareable":"saved on this device",db&&remoteReady?"ok":"");msg("saving works again")}
+    return true}
+  catch(e){status("not saved — storage full","bad");
+    if(Date.now()-saveFail>60000)msg("couldn't save on this device — its storage is full. use backup → save file now, then remove some wall-art photos",9000);
+    saveFail=saveFail&&Date.now()-saveFail<=60000?saveFail:Date.now();return false}}
+// edits come in bursts (held arrow keys, typing sizes): write this device's copy once they settle, and always before the page goes away
+let localT=null;
+function flushLocal(){if(localT){clearTimeout(localT);localT=null;saveLocal()}}
+addEventListener("pagehide",flushLocal);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushLocal()});
 function persist(){
-  try{localStorage.setItem("apt3d-v3",JSON.stringify({P,cur}))}catch(e){}
+  clearTimeout(localT);localT=setTimeout(()=>{localT=null;saveLocal()},250);
   if(!db||!remoteReady)return;
   dirty=true;status("saving…","busy");clearTimeout(saveT);
   saveT=setTimeout(async()=>{
@@ -131,7 +154,7 @@ function persist(){
       P=next;if(!P[cur]){cur=Object.keys(P)[0];sel=null}
       if(FRESH){FRESH=false;const st=$("start");if(st)st.hidden=true}
       if(!dirty)status("saved · shareable","ok");
-      try{localStorage.setItem("apt3d-v3",JSON.stringify({P,cur}))}catch(e){}
+      saveLocal();
       planUI();build();renderCard();renderSizes();
     },()=>{clearTimeout(to);status("saved on this device")});
   }catch(e){clearTimeout(to);status("saved on this device")}
@@ -155,7 +178,7 @@ function planUI(){
   $("plan").innerHTML=Object.entries(P).map(([id,p])=>`<option value="${esc(id)}"${id===cur?" selected":""}>${esc(p.name)}</option>`).join("");
 }
 $("plan").onchange=e=>{cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
-function persistLocal(){try{localStorage.setItem("apt3d-v3",JSON.stringify({P,cur}))}catch(e){}}
+function persistLocal(){clearTimeout(localT);localT=null;saveLocal()}
 $("newP").onclick=()=>{
   const id="p"+Date.now().toString(36),n=Object.keys(P).length;
   P[id]=clone(plan());P[id].name="plan "+String.fromCharCode(97+n%26);cur=id;sel=null;hist=[];redo=[];
@@ -215,10 +238,10 @@ function clashes(){
   DOOR_HIT=new Set();
   const p=plan(),bad=new Set(),pad=.3;
   p.furn.forEach((f,i)=>{
-    if(isRug(f)||isTop(f))return;
+    if(isRug(f)||isTop(f)||isMount(f))return;
     const rm=roomAt(f.x+f.w/2,f.y+f.d/2);
     if(!rm||f.x<rm.x+HT-pad||f.y<rm.y+HT-pad||f.x+f.w>rm.x+rm.w-HT+pad||f.y+f.d>rm.y+rm.d-HT+pad)bad.add(i);
-    p.furn.forEach((g,j)=>{if(j<=i||isRug(g)||isTop(g)||tuck(f,g))return;
+    p.furn.forEach((g,j)=>{if(j<=i||isRug(g)||isTop(g)||isMount(g)||tuck(f,g))return;
       const ox=Math.min(f.x+f.w,g.x+g.w)-Math.max(f.x,g.x),oy=Math.min(f.y+f.d,g.y+g.d)-Math.max(f.y,g.y);
       if(ox>.15&&oy>.15){bad.add(i);bad.add(j)}});
     (p.open||[]).forEach(d=>{if(d.t!=="door")return;const sw=swingRect(d);
@@ -277,7 +300,7 @@ function contacts(){
   const fm=new THREE.MeshBasicMaterial({color:0x000000,map:edgeTex,transparent:true,opacity:dark?.55:.36,depthWrite:false}),
     wm=new THREE.MeshBasicMaterial({color:0x000000,map:edgeTex,transparent:true,opacity:dark?.45:.28,depthWrite:false});   // shared by every strip: fewer gpu state changes
   plan().furn.forEach((f,i)=>{
-    if(isRug(f)||(isTop(f)&&f.e>0))return;
+    if(isRug(f)||isMount(f)||(isTop(f)&&f.e>0))return;
     edges(f).forEach(e=>{
       floorStrip(cGroup,e,.55,fm);
       if(wh>0)wallShade(cGroup,e,Math.min(wh,(f.h||1)+.5),wm);
@@ -286,7 +309,7 @@ function contacts(){
   });
 }
 function glowFadeOut(){if(gGroup.children.length)fadeT=performance.now()}
-function swingBlocked(d){const sw=swingRect(d);return plan().furn.some(f=>!isRug(f)&&Math.min(f.x+f.w,sw.x1)-Math.max(f.x,sw.x0)>.3&&Math.min(f.y+f.d,sw.y1)-Math.max(f.y,sw.y0)>.3)}
+function swingBlocked(d){const sw=swingRect(d);return plan().furn.some(f=>!isRug(f)&&!isMount(f)&&Math.min(f.x+f.w,sw.x1)-Math.max(f.x,sw.x0)>.3&&Math.min(f.y+f.d,sw.y1)-Math.max(f.y,sw.y0)>.3)}
 function bounds(){
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   plan().rooms.forEach(r=>{x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.w);y1=Math.max(y1,r.y+r.d)});
@@ -405,7 +428,7 @@ function build(){
   p.furn.forEach((f,i)=>{
     ST={on:!VIEW&&!!(sel&&sel.k==="furn"&&sel.i===i),bad:!VIEW&&BAD_SET.has(i)};
     if(isTop(f))f.e=surfaceUnder(f);
-    const nn=String(f.n).toLowerCase();BOXR=/crib|coat rack|cat tree|treadmill/.test(nn)?0:/bed|couch|sofa|loveseat|chair|bean|pillow|ottoman/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
+    const nn=String(f.n).toLowerCase();BOXR=/crib|coat rack|cat tree|treadmill|bar cart|shoe rack/.test(nn)?0:/bed|couch|sofa|loveseat|chair|bean|pillow|ottoman/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
     const g=piece(f,i);BOXR=0;g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);group.add(g);furnObjs[i]=g;
   });
   ST={on:false,bad:false};
@@ -451,7 +474,7 @@ function stepTween(now){
   cam.position.copy(ctl.target).add(_v.setFromSpherical(_sp));cam.lookAt(ctl.target);
   if(k>=1){tween=null;ctl.enableDamping=true}
 }
-function size(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();req()}
+function size(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();req()}
 const ro=new ResizeObserver(size);ro.observe(view);
 $("b3d").onclick=()=>{if(WALK)exitWalk();frame(false)};$("btop").onclick=()=>{if(WALK)exitWalk();frame(true)};
 /* ---------- ceiling height: the real wall height. the slider shows 0 → ceiling ---------- */
@@ -499,8 +522,8 @@ function snapItem(f,x,y){
   const rm=roomAt(x+f.w/2,y+f.d/2);
   if(rm){const L=rm.x+HT,R=rm.x+rm.w-HT,Tp=rm.y+HT,B=rm.y+rm.d-HT;
     if(Math.abs(x-L)<.6)x=L;if(Math.abs(x+f.w-R)<.6)x=R-f.w;if(Math.abs(y-Tp)<.6)y=Tp;if(Math.abs(y+f.d-B)<.6)y=B-f.d}
-  if(!isTop(f)&&!isRug(f)){
-    const others=plan().furn.filter(g=>g!==f&&!isTop(g)&&!isRug(g)&&!tuck(f,g));
+  if(!isTop(f)&&!isRug(f)&&!isMount(f)){
+    const others=plan().furn.filter(g=>g!==f&&!isTop(g)&&!isRug(g)&&!isMount(g)&&!tuck(f,g));
     const ov=g=>[Math.min(x+f.w,g.x+g.w)-Math.max(x,g.x),Math.min(y+f.d,g.y+g.d)-Math.max(y,g.y)];
     others.forEach(g=>{const [ox,oy]=ov(g);
       if(oy>.2){if(Math.abs(x+f.w-g.x)<.4)x=g.x-f.w;else if(Math.abs(x-(g.x+g.w))<.4)x=g.x+g.w}
@@ -533,7 +556,7 @@ cv.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;touchN=e
   if(touchN>1){down=null;if(drag)cancelDrag()}},true);
 ["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,e=>{if(e.pointerType==="touch")touchN=Math.max(0,touchN-1)}));
 function cancelDrag(){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
-  const s=hist.pop();if(d.moved&&s&&!PREVIEW)P[cur]=Object.assign(JSON.parse(s),{name:plan().name});
+  const s=hist.pop();if(d.moved&&s&&!PREVIEW)P[cur]=Object.assign(histDec(s),{name:plan().name});
   if(redoBak)redo=redoBak;updUR();build();renderCard()}
 cv.addEventListener("pointerdown",e=>{
   if(e.button!==0||VIEW||!e.isPrimary)return;
@@ -1038,8 +1061,8 @@ function nudge(key,step){
   else if(sel.k==="open"){const d=(o.o==="h"?v[0]:v[1])||(o.o==="h"?v[1]:v[0]);o.c=+(o.c+d*step).toFixed(3)}
   persist();build();renderCard();
 }
-function undo(){if(!hist.length){msg("nothing to undo");return}redo.push(JSON.stringify(plan()));P[cur]=Object.assign(JSON.parse(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("undone")}
-function redoAct(){if(!redo.length){msg("nothing to redo");return}hist.push(JSON.stringify(plan()));P[cur]=Object.assign(JSON.parse(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("redone")}
+function undo(){if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("undone")}
+function redoAct(){if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("redone")}
 $("undo").onclick=undo;
 function toggleGrid(){GRID=!GRID;$("gridB").classList.toggle("on",GRID);try{localStorage.setItem("apt3d-grid",GRID?"1":"0")}catch(e){}build();msg(GRID?"grid on · each square is 1 ft, darker lines every 5 ft":"grid off")}
 $("gridB").onclick=toggleGrid;$("gridB").classList.toggle("on",GRID);$("redoB").onclick=redoAct;
@@ -1078,11 +1101,11 @@ const stIcon=m=>m==="window"?'<svg viewBox="0 0 60 44" fill="none" stroke="curre
   :'<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h14M42 22h14" stroke-width="4"/><path d="M22 22h16" stroke-dasharray="2 3"/></svg>';
 const GROUPS=[
   ["structure","doors & windows",[["door","door"],["window","window"],["opening","opening"]]],
-  ["living room","styles and sizes are in the card after you add it",["couch","coffee table","side table","ottoman","tv stand","sideboard","bookshelf","floor lamp","bean bag"]],
-  ["bedroom","",["queen bed","dresser","nightstand","wardrobe","bench","crib"]],
-  ["dining & office","",["dining table","chair","bar stool","desk","office chair"]],
+  ["living room","styles and sizes are in the card after you add it",["couch","chaise sectional","coffee table","side table","ottoman","tv stand","wall tv","sideboard","bar cart","bookshelf","floor lamp","bean bag"]],
+  ["bedroom","",["queen bed","bunk bed","dresser","nightstand","wardrobe","bench","crib"]],
+  ["dining & office","",["dining table","chair","bar stool","desk","desk with hutch","office chair"]],
   ["kitchen, bath & laundry","",["fridge","kitchen island","trash can","bathtub","toilet","vanity","washer/dryer","stacked washer/dryer"]],
-  ["decor","art and mirrors hang on walls",["small art","medium art","large art","wide art","mirror","floor mirror","rug","plant","coat rack"]],
+  ["decor","art and mirrors hang on walls",["small art","medium art","large art","wide art","mirror","floor mirror","rug","plant","coat rack","shoe rack"]],
   ["desk setup","sits on desks & tables",["monitor","laptop","keyboard","desk lamp","desk plant","3d printer"]],
   ["tech & hobby","",["piano","treadmill"]],
   ["pets","",["cat tree","dog bed"]]
@@ -1255,13 +1278,14 @@ const v=new THREE.Vector3();
   if(fadeT){const k=1-(performance.now()-fadeT)/450;
     if(k<=0){fadeT=0;clearG(gGroup)}else gGroup.traverse(o=>{if(o.material)o.material.opacity=(o.material.userData.base||.9)*k})}
   renderer.render(scene,cam);drawMini();
-  if(labels.length&&showLabels()){const w=view.clientWidth,h=view.clientHeight;
+  const w=view.clientWidth,h=view.clientHeight;   // read once, before any label writes (a read after a write forces layout)
+  if(labels.length&&showLabels()){
     for(const l of labels){if(!l.el)continue;v.copy(l.p).project(cam);
       const tf=v.z>1?"":`translate(${((v.x+1)/2*w).toFixed(1)}px,${((1-v.y)/2*h).toFixed(1)}px) translate(-50%,-50%)`;
       if(tf===l.tf)continue;l.tf=tf;   // camera still (dragging furniture etc.): no style writes
       if(!tf){l.el.style.display="none";continue}
       l.el.style.display="";l.el.style.transform=tf}}
-  if(MLAB.length){const w=view.clientWidth,h=view.clientHeight;
+  if(MLAB.length){
     for(const l of MLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";
       l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-140%)`}}
 })();

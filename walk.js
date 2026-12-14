@@ -25,7 +25,7 @@ function wkFree(x, y, S = wk.solids) {
     if (al > s.a - RAD && al < s.b + RAD && Math.abs(pe - s.k) < HT + RAD) return false;
   }
   for (const f of plan().furn) {
-    if (isRug(f) || isTop(f)) continue;
+    if (isRug(f) || isTop(f) || isMount(f)) continue;
     if (x > f.x - RAD * .7 && x < f.x + f.w + RAD * .7 && y > f.y - RAD * .7 && y < f.y + f.d + RAD * .7) return false;
   }
   return true;

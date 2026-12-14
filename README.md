@@ -20,6 +20,7 @@ python3 -m http.server 8000
 | `shapes.js` | 3d furniture models |
 | `walk.js` | first-person walk mode |
 | `start.js` | start screen: templates, open file, set up with ai |
+| `fonts/` | inter + inter tight (variable woff2, sil open font license), hosted here so the page makes no google request |
 | `vendor/` | three.js r128 + orbit controls, copied in so the site needs no cdn |
 | `_headers` | security headers for cloudflare pages |
 | `plans/` | **git-ignored.** personal plan backups. open one with backup → open file |
