@@ -76,7 +76,8 @@ if(!Object.keys(P).length){
 }
 Object.values(P).forEach(fixPlan);
 if(!P[cur])cur=Object.keys(P)[0];
-const plan=()=>P[cur];
+let PREVIEW=null;   // a scene shown behind the start screen, never saved
+const plan=()=>PREVIEW||P[cur];
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));

@@ -67,6 +67,7 @@ function readPlans(text){
 }
 /* adds plans as new copies. on a fresh first visit it swaps out the untouched starter plan. */
 function addPlans(list,suffix){
+  if(PREVIEW){PREVIEW=null;cam.clearViewOffset();cam.updateProjectionMatrix()}
   if(FRESH){P={};FRESH=false}
   let first=null;
   list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:(p.name+(suffix||"")).slice(0,40)}));first=first||id});
@@ -215,13 +216,11 @@ startEl.innerHTML=`
 <div class="sc" role="dialog" aria-modal="true" aria-labelledby="stT">
   <button id="stX" class="stx" aria-label="close">×</button>
   <div id="stHome" class="stp">
-    <div class="sth">${ico("tpl")}<div><h2 id="stT">your apartment shouldn't look like a waiting room.</h2><p class="note">a couch, a TV, and one lonely chair? let's fix that. free, no account, right in your browser.</p></div></div>
-    <div class="stg">
-      <button class="stc" data-go="tpl">${ico("tpl")}<b>start from a template</b><span>studio, 1 bed, or a blank room</span></button>
-      <button class="stc" data-go="file">${ico("file")}<b>open my file</b><span>a backup .json you saved before</span></button>
-      <button class="stc" data-go="ai">${ico("ai")}<b>set up with ai</b><span>your ai turns a floor plan picture into walls and doors</span></button>
-    </div>
-    <p class="stf">pick a way to start · old plans stay safe in the plan menu · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
+    <h1 id="stT" class="sthook">your apartment shouldn't look like a waiting room.</h1>
+    <p class="stsub">a couch, a TV, and one lonely chair? let's fix that.</p>
+    <button class="pri stgo" data-go="tpl">start planning →</button>
+    <p class="stalt">or <a href="#" data-go="file">open a file</a> · <a href="#" data-go="ai">set up with ai</a></p>
+    <p class="stf">free · no account · stays in your browser · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
   </div>
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
@@ -242,14 +241,29 @@ startEl.innerHTML=`
 </div>`;
 document.getElementById("stage").appendChild(startEl);
 
-const pane=id=>["stHome","stTpl","stAi"].forEach(p=>$(p).hidden=p!==id);
-function openStart(){pane("stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
+const pane=id=>{["stHome","stTpl","stAi"].forEach(p=>$(p).hidden=p!==id);startEl.querySelector(".sc").classList.toggle("bare",id==="stHome")};
+
+/* ---------- the joke, live: a sad waiting room slowly turning behind the start screen ---------- */
+const WAITING={name:"waiting room",ov:4,art:[],
+  rooms:[{n:"waiting room",x:0,y:0,w:16,d:13,f:"carpet",c:"#cbc6bd"}],
+  open:[{t:"door",o:"h",k:0,c:4,w:3,s:1,hg:-1,n:"door"},{t:"window",o:"v",k:16,c:6.5,w:4,n:"window"}],
+  furn:[{n:"couch",x:.4,y:3.5,w:3,d:7,h:2.8,c:"#8e9399"},{n:"tv stand",x:14.1,y:4.5,w:1.5,d:5,h:2,c:"#26272b"},
+        {n:"chair",x:9.2,y:8.6,w:1.6,d:1.7,h:3,c:"#7d6550",b:"S"}]};
+function showWaiting(){if(PREVIEW)return;PREVIEW=fixPlan(clone(WAITING));sel=null;document.body.classList.add("starting");
+  build();frame(false);ctl.autoRotate=true;ctl.autoRotateSpeed=.55;offsetScene()}
+/* push the scene to the right half so the hook text sits on empty floor */
+function offsetScene(){const r=cv.getBoundingClientRect();if(PREVIEW&&r.width>760)cam.setViewOffset(r.width,r.height,-r.width*.2,0,r.width,r.height);else cam.clearViewOffset();cam.updateProjectionMatrix();req()}
+addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
+function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
+  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
+new MutationObserver(()=>{if(startEl.hidden)hideWaiting()}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
+function openStart(){showWaiting();pane("stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stc");if(b)b.focus()}
 function closeStart(){if(FRESH)return;startEl.hidden=true}
 function done(n,how){startEl.hidden=true;msg(`${how} — ${n} plan${n>1?"s":""} added to the plan menu`)}
 
 startEl.addEventListener("click",async e=>{
-  const go=e.target.closest("[data-go]"),tp=e.target.closest("[data-tpl]");
+  const go=e.target.closest("[data-go]"),tp=e.target.closest("[data-tpl]");if(go&&go.tagName==="A")e.preventDefault();
   if(tp){const t=TEMPLATES[tp.dataset.tpl];done(addPlans([Object.assign({name:t.label},t.make())]),"started from "+t.label);return}
   if(!go)return;
   const g=go.dataset.go;
