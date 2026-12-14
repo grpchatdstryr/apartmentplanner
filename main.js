@@ -345,12 +345,12 @@ function build(){
           piece3(W.o,W.k,c0,c1,D1+HC,CH,wallM);WMESH.at(-1).tr=true;
           piece3(W.o,W.k,c0,c1,wh,wh+.05,capM);WMESH.at(-1).vis=nw=>nw>D1+HC;
           const jw=.14,doorM=mat(on?"#46607e":"#d9d4cb",.5),trimM=mat("#8f8a82",.5);
-          const sv=Math.min(D1,wh),seg=(a0,a1,y0,y1,m,depth)=>thin(W.o,W.k,a0,a1,y0,y1,depth,m,ud);
+          const sv=Math.min(D1,wh),seg=(a0,a1,y0,y1,m,depth,mx)=>{thin(W.o,W.k,a0,a1,y0,y1,depth,m,ud);const e=WMESH.at(-1);if(e&&e.y0===y0)e.max=mx??D1};   // door parts never grow past their real height
           if(sv>0){seg(c0,c0+jw,0,sv,trimM,T*1.5);seg(c1-jw,c1,0,sv,trimM,T*1.5);
-            if(wh>D1)seg(c0,c1,D1,Math.min(wh,D1+HC),trimM,T*1.5);
+            if(wh>D1)seg(c0,c1,D1,Math.min(wh,D1+HC),trimM,T*1.5,D1+HC);
             /* raised panels on each leaf + a lever handle pointing toward the hinge */
             const panM=mat(on?"#5a7596":"#e3dfd8",.45),metal=mat("#a9adb3",.25);
-            const panels=(a0,a1)=>{const p=Math.min(.32,(a1-a0)*.16);[[.5,2.75],[3.25,6.35]].forEach(([y0,y1])=>{y1=Math.min(y1,sv);if(y1-y0>.2)seg(a0+p,a1-p,y0,y1,panM,.175)})};
+            const panels=(a0,a1)=>{const p=Math.min(.32,(a1-a0)*.16);[[.5,2.75],[3.25,6.35]].forEach(([y0,y1])=>{const full=y1;y1=Math.min(y1,sv);if(y1-y0>.2)seg(a0+p,a1-p,y0,y1,panM,.175,full)})};
             const lever=(kb,dir)=>{if(sv<=3.2)return;seg(kb-.07,kb+.07,2.95,3.2,metal,.22);seg(dir>0?kb-.05:kb-.32,dir>0?kb+.32:kb+.05,3.04,3.11,metal,.4)};
             if(d.pair){const m=(c0+c1)/2;seg(c0+jw,m-.015,0,sv,doorM,.14);seg(m+.015,c1-jw,0,sv,doorM,.14);
               panels(c0+jw,m-.015);panels(m+.015,c1-jw);lever(m-.18,-1);lever(m+.18,1)}
@@ -440,7 +440,7 @@ let WH_DRAG=false,whPend=false,WMESH=[];
 function applyWH(nw){
   for(const w of WMESH){
     if(w.cap){w.me.visible=nw>.02&&(!w.vis||w.vis(nw));w.me.position.y=FLOOR+nw+(w.y1-w.y0)/2;continue}
-    const top=w.tr?nw:Math.min(w.y1,nw),hh=top-w.y0;
+    const top=w.tr?Math.min(nw,w.max??Infinity):Math.min(w.y1,nw),hh=top-w.y0;
     if(hh<.01){w.me.visible=false;continue}w.me.visible=true;w.me.scale.y=hh/w.h;w.me.position.y=FLOOR+w.y0+hh/2}}
 function stretchWalls(nw){applyWH(nw);labels.forEach(l=>{l.p.y=Math.max(nw,1)+1.2});syncCeil();req()}   // room names ride along
 $("wh").oninput=()=>{WH_DRAG=true;if(whPend)return;whPend=true;requestAnimationFrame(()=>{whPend=false;if(WH_DRAG)stretchWalls(parseFloat($("wh").value))})};
