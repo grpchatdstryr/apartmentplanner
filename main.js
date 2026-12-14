@@ -289,7 +289,7 @@ function build(){
   ST={on:false,bad:false};
   const W0=b.x1-b.x0+2,D0=b.y1-b.y0+2;
   box(group,W0,.88,D0,0,-.46,0,mat(dark?"#3a3c42":"#f2f0ec",.9),null,true);
-  const wallM=mat("#fbfaf8",.92),capM=mat("#2a2b30",.6);
+  const wallM=mat("#fbfaf8",.92),capM=mat("#3a3936",.65),baseM=mat("#ece8e0",.55);
   labels=[];
   p.rooms.forEach((r,i)=>{
     const on=sel&&sel.k==="rooms"&&sel.i===i,ud={k:"rooms",i},x=r.x-cx+r.w/2,z=r.y-cy+r.d/2;
@@ -316,12 +316,12 @@ function build(){
       const P=(al,y)=>o==="h"?new THREE.Vector3(al-cx,FLOOR+y,k-cy):new THREE.Vector3(k-cx,FLOOR+y,al-cy);
       const pts=[P(a,y0),P(b,y0),P(b,y0),P(b,y1),P(b,y1),P(a,y1),P(a,y1),P(a,y0)];
       if(mull){const m=(a+b)/2;pts.push(P(m,y0),P(m,y1))}
-      const ln=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:on?0x46607e:0x2a2b30,transparent:true,opacity:.75}));group.add(ln)};
+      const ln=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:on?0x46607e:0x2a2b30,transparent:true,opacity:on?.8:.28}));group.add(ln)};
     WALLS.forEach(W=>{
       const a=W.a-HT,b=W.b+HT;
       const cuts=(p.open||[]).map((d,i)=>({d,i})).filter(({d})=>d.o===W.o&&Math.abs(d.k-W.k)<.3&&d.c>=W.a-.01&&d.c<=W.b+.01).sort((x,y)=>x.d.c-y.d.c);
       let at=a;
-      const solid=(s0,s1)=>{if(wh>0){piece3(W.o,W.k,s0,s1,0,wh,wallM);piece3(W.o,W.k,s0,s1,wh,wh+.05,capM)}};
+      const solid=(s0,s1)=>{if(wh>0){piece3(W.o,W.k,s0,s1,0,wh,wallM);piece3(W.o,W.k,s0,s1,wh,wh+.05,capM);if(s1-s0>.05)thin(W.o,W.k,s0,s1,0,Math.min(.33,wh),T+.05,baseM)}};   // baseboard, 4 in tall
       cuts.forEach(({d,i})=>{
         const c0=Math.max(a,d.c-d.w/2),c1=Math.min(b,d.c+d.w/2),on=sel&&sel.k==="open"&&sel.i===i,ud={k:"open",i};
         solid(at,c0);at=Math.max(at,c1);
@@ -332,7 +332,6 @@ function build(){
           if(wh>0){piece3(W.o,W.k,c0,c1,0,Math.min(S0,wh),wallM);if(wh>S1)piece3(W.o,W.k,c0,c1,S1,wh,wallM);if(wh<=S0||wh>=S1)piece3(W.o,W.k,c0,c1,wh,wh+.05,capM)}
           const gl=on?0x46607e:0x9fc4e8;
           if(wh>S0)thin(W.o,W.k,c0,c1,S0,Math.min(S1,wh),.06,new THREE.MeshStandardMaterial({color:gl,roughness:.1,transparent:true,opacity:.5}),ud);
-          if(wh<S1)thin(W.o,W.k,c0,c1,Math.max(S0,wh),S1,.06,new THREE.MeshBasicMaterial({color:gl,transparent:true,opacity:.14,depthWrite:false}),ud);
           /* window trim: frame, center mullion, sill. depths differ from the wall so no faces overlap */
           if(wh>S0){const fr=mat(on?"#46607e":"#f3f1ec",.5),fw=.13,tp=Math.min(S1,wh),wseg=(a0,a1,y0,y1,m,dep)=>thin(W.o,W.k,a0,a1,y0,y1,dep,m,ud);
             wseg(c0,c0+fw,S0,tp,fr,T*1.2);wseg(c1-fw,c1,S0,tp,fr,T*1.2);wseg((c0+c1)/2-.035,(c0+c1)/2+.035,S0+fw,tp,fr,T*.7);
