@@ -99,7 +99,8 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 #mode{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:4;max-width:calc(100% - 28px)}
 #mode button{min-height:36px;background:var(--panel);color:var(--ink);border:0}
-.ml{position:absolute;left:0;top:0;background:#46607e;color:#fff;border-radius:7px;padding:3px 8px;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.ml{position:absolute;left:0;top:0;background:#f5c518;color:#1d1a10;border:1px solid rgba(0,0,0,.18);border-radius:6px;padding:3px 9px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.22)}
+#mode .seg{display:flex;gap:2px;background:rgba(255,255,255,.14);border-radius:999px;padding:2px;margin-left:-10px}#mode .seg button{min-height:32px;padding:0 12px;border-radius:999px;background:transparent;color:#fff}#mode .seg button.on{background:var(--panel);color:var(--ink)}
 #view.place canvas{cursor:crosshair}
 #msg{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--tip);color:#fff;border-radius:999px;padding:8px 16px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40}
 #msg.on{opacity:1}
@@ -253,7 +254,7 @@ body.viewing #backupBox{display:none!important}
 @media (prefers-reduced-motion:reduce){#start .stp{animation:none}#start .stc,#start .go{transition:none}#start .stc:hover{transform:none}}
 #start .mini .w{stroke:#2a3038}
 #start .mini .d{stroke:#f6f4ef}
-.ml.live{background:#e08a3c}
+.ml.live{background:#e08a3c;color:#fff}
 #start .sts .tip{margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--accs);color:var(--ink);font-size:13px;line-height:1.4}
 #start .sts .tip b{font-weight:600}
 #shareBox .shl{display:flex;gap:8px;margin:10px 0 6px}#shareBox .shl input{flex:1;min-width:0;font:12px ui-monospace,Menlo,monospace}

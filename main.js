@@ -447,20 +447,51 @@ function build(){
   labels.forEach((l,k)=>l.el=$("labels").children[k]);
   const w=$("warn");w.hidden=!BAD_SET.size;
   w.textContent=BAD_SET.size?"▸ "+`${BAD_SET.size} item${BAD_SET.size>1?"s":""} overlap, poke through a wall${DOOR_HIT.size?", or block a door":""}`:"";
-  if(GRID){const pts=[],pts5=[],y=FLOOR+.025,x0=Math.floor(b.x0),x1=Math.ceil(b.x1),y0=Math.floor(b.y0),y1=Math.ceil(b.y1);
-    for(let x=x0;x<=x1;x++)(x%5?pts:pts5).push(new THREE.Vector3(x-cx,y,y0-cy),new THREE.Vector3(x-cx,y,y1-cy));
-    for(let z=y0;z<=y1;z++)(z%5?pts:pts5).push(new THREE.Vector3(x0-cx,y,z-cy),new THREE.Vector3(x1-cx,y,z-cy));
-    const ln=(p,o)=>{const l=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0x46607e,transparent:true,opacity:o,depthWrite:false}));l.renderOrder=3;group.add(l)};
-    /* grid on wall faces: 1 ft lines along the wall and up from the floor, offset off the face so they don't flicker */
-    const ix=v=>Math.round(v*1e3)/1e3;
-    WR.forEach(r=>[1,-1].forEach(s=>{if(!roomOnSide(p,r.o,r.k,(r.a+r.b)/2,s))return;
-      const f=r.k+s*(HT+.012),P=(al,h)=>r.o==="h"?new THREE.Vector3(al-cx,FLOOR+h,f-cy):new THREE.Vector3(f-cx,FLOOR+h,al-cy);
-      for(let i=Math.ceil(ix(r.a));i<=Math.floor(ix(r.b));i++)(i%5?pts:pts5).push(P(i,r.y0),P(i,r.y1));
-      for(let h=Math.max(1,Math.ceil(ix(r.y0)));h<=Math.floor(ix(r.y1));h++)(h%5?pts:pts5).push(P(r.a,h),P(r.b,h))}));
-    ln(pts,.22);ln(pts5,.5)}
+  if(GRID)gridBuild(p,b,cx,cy,WR,dark);
   applyWH(wh);lightLamps();contacts();if(WH_DRAG)req();else reqS();statsLine();updUR();if(WALK&&wk)wk.solids=wkSolids();
   if(typeof drawMeasures==="function"&&(mLines.length||mPend))drawMeasures();
   return {w:b.x1-b.x0,d:b.y1-b.y0};
+}
+
+/* ---------- 1 ft grid ----------
+   webgl lines are always 1 px, too faint, so each line is also a thin flat strip: 1 ft lines ½″ wide, 5 ft lines 1″.
+   strips sit on each room's floor (not the ground around it) and on wall faces.
+   dark floors get light lines. ruler numbers every 5 ft run along the top and left edge, like a tape on the floor. */
+const lum=h=>{const n=parseInt(String(h||"").replace("#",""),16);return isNaN(n)?.7:(.2126*((n>>16)&255)+.7152*((n>>8)&255)+.0722*(n&255))/255};
+const RULER=new Map(),RULERG=new THREE.PlaneGeometry(1.1,.55);RULERG.rotateX(-Math.PI/2);KEEPG.add(RULERG);
+function rulerTex(t,light){const key=t+(light?"l":"d");if(RULER.has(key))return RULER.get(key);
+  const c=document.createElement("canvas");c.width=128;c.height=64;const g=c.getContext("2d");
+  g.font="700 40px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle=light?"#e9edf2":"#2f4a6a";g.fillText(t,64,34);
+  const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);RULER.set(key,tx);return tx}
+function gridBuild(p,b,cx,cy,WR,dark){
+  const B={d1:[],d5:[],l1:[],l5:[]},W1=.021,W5=.042,y=FLOOR+.025,V=(x,yy,z)=>new THREE.Vector3(x,yy,z);
+  const seg=(k,A,Bp,N)=>B[k].push(A,Bp,N);
+  /* floor: lines at whole feet from the plan's top-left, only inside rooms */
+  const ox=Math.floor(b.x0),oy=Math.floor(b.y0),ix=v=>Math.round(v*1e3)/1e3;
+  p.rooms.forEach(r=>{const L=lum(r.c||(SWATCH[floorOf(r)]||[[0,"#bbbbbb"]])[0][1])<.42?"l":"d";
+    for(let x=Math.ceil(ix(r.x));x<=Math.floor(ix(r.x+r.w));x++){const k=L+((x-ox)%5?1:5);seg(k,V(x-cx,y,r.y-cy),V(x-cx,y,r.y+r.d-cy),V(k[1]==="5"?W5:W1,0,0))}
+    for(let z=Math.ceil(ix(r.y));z<=Math.floor(ix(r.y+r.d));z++){const k=L+((z-oy)%5?1:5);seg(k,V(r.x-cx,y,z-cy),V(r.x+r.w-cx,y,z-cy),V(0,0,k[1]==="5"?W5:W1))}});
+  /* wall faces: 1 ft lines along the wall and up from the floor, offset off the face so they don't flicker */
+  WR.forEach(r=>[1,-1].forEach(s=>{if(!roomOnSide(p,r.o,r.k,(r.a+r.b)/2,s))return;
+    const f=r.k+s*(HT+.012),P=(al,h)=>r.o==="h"?V(al-cx,FLOOR+h,f-cy):V(f-cx,FLOOR+h,al-cy),along=w=>r.o==="h"?V(w,0,0):V(0,0,w);
+    for(let i=Math.ceil(ix(r.a));i<=Math.floor(ix(r.b));i++){const five=!((i-(r.o==="h"?ox:oy))%5);seg(five?"d5":"d1",P(i,r.y0),P(i,r.y1),along(five?W5:W1))}
+    for(let h=Math.max(1,Math.ceil(ix(r.y0)));h<=Math.floor(ix(r.y1));h++){const five=!(h%5);seg(five?"d5":"d1",P(r.a,h),P(r.b,h),V(0,five?W5:W1,0))}}));
+  const COL={d:0x2f4a6a,l:0xe9edf2},OP={d1:.5,d5:.8,l1:.45,l5:.75};
+  Object.keys(B).forEach(k=>{const a=B[k];if(!a.length)return;
+    const pos=new Float32Array(a.length/3*18),lp=new Float32Array(a.length/3*6);let n=0,m=0;
+    for(let i=0;i<a.length;i+=3){const A=a[i],Bp=a[i+1],N=a[i+2],q=[A.clone().sub(N),A.clone().add(N),Bp.clone().add(N),Bp.clone().sub(N)];
+      [0,1,2,0,2,3].forEach(j=>{pos[n++]=q[j].x;pos[n++]=q[j].y;pos[n++]=q[j].z});
+      lp[m++]=A.x;lp[m++]=A.y;lp[m++]=A.z;lp[m++]=Bp.x;lp[m++]=Bp.y;lp[m++]=Bp.z}
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));
+    const mt={color:COL[k[0]],transparent:true,opacity:OP[k],depthWrite:false,toneMapped:false};
+    const sm=new THREE.Mesh(g,new THREE.MeshBasicMaterial({...mt,side:THREE.DoubleSide}));sm.renderOrder=3;sm.raycast=()=>{};group.add(sm);
+    /* plus a 1 px line, so the grid never vanishes when strips get thinner than a pixel far away */
+    const lg=new THREE.BufferGeometry();lg.setAttribute("position",new THREE.BufferAttribute(lp,3));
+    const l=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({...mt,opacity:OP[k]*.6}));l.renderOrder=3;l.raycast=()=>{};group.add(l)});
+  /* ruler numbers on the ground just outside the plan */
+  const light=dark,rm=t=>new THREE.MeshBasicMaterial({map:rulerTex(t,light),transparent:true,depthWrite:false,toneMapped:false});
+  for(let x=ox;x<=Math.ceil(b.x1);x+=5){const t=(x-ox)+"′",m=new THREE.Mesh(RULERG,rm(t));m.position.set(x-cx,.012,b.y0-cy-.5);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
+  for(let z=oy+5;z<=Math.ceil(b.y1);z+=5){const t=(z-oy)+"′",m=new THREE.Mesh(RULERG,rm(t));m.position.set(b.x0-cx-.52,.012,z-cy);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
 }
 
 /* camera */
@@ -690,17 +721,19 @@ function placeArt(a,along){
     if(Math.abs(c-op.c)<gap)c=c<op.c?op.c-gap:op.c+gap});
   a.c=+c.toFixed(3);
 }
-function setMode(m){
-  MODE=MODE===m?null:m;mPend=null;mHover=null;
+function setMode(m,keep){
+  MODE=keep?m:MODE===m?null:m;mPend=null;mHover=null;mLaser=null;
+  $("mKind").hidden=MODE!=="measure";$("mKind").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===MKIND));
   $("mMeas").classList.toggle("on",MODE==="measure");
   $("mode").hidden=!MODE;view.className=MODE?"place":"grab";
   $("mWalls").classList.toggle("on",MODE==="walls");if(MODE!=="walls"){wallHL(null);wHover=null;cv.style.cursor=""}
-  $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?(TOUCH?"tap two spots · orange = snapped to an edge":"click two spots · orange = snapped to an edge · shift = straight"):MODE?`${TOUCH?"tap":"click"} a wall to add a ${MODE}`:"";
+  $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?(MKIND==="laser"?(TOUCH?"tap a spot to see the gap on 4 sides":"click a spot to see the gap to the nearest wall or item on 4 sides · hover to preview"):(TOUCH?"tap two spots · orange = snapped to an edge":"click two spots · orange = snapped to an edge · near-straight lines snap straight")):MODE?`${TOUCH?"tap":"click"} a wall to add a ${MODE}`:"";
   $("mClear").hidden=MODE!=="measure"||!mLines.length;
   if(!MODE)dropGhost();
   drawMeasures();
 }
 $("mMeas").onclick=()=>setMode("measure");
+$("mKind").onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.k!==MKIND)setMKind(b.dataset.k)};
 $("mWalls").onclick=()=>setMode("walls");
 
 /* ---------- move walls: drag a wall line, every room edge on it moves together ---------- */
@@ -776,15 +809,36 @@ function measPt(fp,from,straight){
   if(!sy){const c=pick(fp.y,cy);if(c!=null){y=c;sy=true}}
   if(!sx)x=Math.round(x*12)/12;if(!sy)y=Math.round(y*12)/12;
   if(straight&&from){if(Math.abs(x-from.x)>=Math.abs(y-from.y)){y=from.y;sy=false}else{x=from.x;sx=false}}
+  else if(from){const dx=Math.abs(x-from.x),dy=Math.abs(y-from.y);   // within 5° of straight: snap straight, no shift key needed (phones have none)
+    if(dy&&dy<=dx*.0875){y=from.y;sy=false}else if(dx&&dx<=dy*.0875){x=from.x;sx=false}}
   return{x,y,snap:sx||sy};
 }
-let mHover=null,mLastE=null;
+let mHover=null,mLastE=null,mLaser=null;
+/* laser: from one spot, the gap to the nearest wall face or item on all 4 sides */
+let MKIND="laser";try{MKIND=localStorage.getItem("apt3d-mkind")||"laser"}catch(e){}
+function laserAt(fp){
+  const p=plan(),P={x:fp.x,y:fp.y,snap:false};
+  if(!p.rooms.some(q=>P.x>=q.x&&P.x<=q.x+q.w&&P.y>=q.y&&P.y<=q.y+q.d))return [];
+  const gapOpen=(o,k,al)=>(p.open||[]).some(d=>d.nowall&&d.o===o&&Math.abs(d.k-k)<.05&&Math.abs(al-d.c)<=d.w/2);
+  const furn=(p.furn||[]).filter(f=>!isRug(f)&&!isMount(f)&&!isTop(f)&&!(P.x>f.x&&P.x<f.x+f.w&&P.y>f.y&&P.y<f.y+f.d));
+  const out=[];
+  [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+    const ax=dx?"x":"y",cr=dx?"y":"x",o=dx?"v":"h",v0=P[ax];let best=Infinity;
+    const tryC=c=>{const d=(c-v0)*(dx||dy);if(d>1e-3&&d<best)best=d};
+    WALLS.forEach(W=>{if(W.o!==o||P[cr]<W.a-1e-3||P[cr]>W.b+1e-3||gapOpen(o,W.k,P[cr]))return;tryC(W.k-HT);tryC(W.k+HT)});
+    furn.forEach(f=>{const lo=dx?f.y:f.x,hi=dx?f.y+f.d:f.x+f.w;if(P[cr]<=lo||P[cr]>=hi)return;const a=dx?f.x:f.y,b=dx?f.x+f.w:f.y+f.d;tryC(a);tryC(b)});
+    if(best<200){const B={x:P.x+dx*best,y:P.y+dy*best,snap:true};out.push({a:P,b:B,laser:true})}});
+  return out;
+}
+function setMKind(k){MKIND=k;try{localStorage.setItem("apt3d-mkind",k)}catch(e){}mPend=null;mHover=null;mLaser=null;if(MODE==="measure")setMode("measure",true)}
 function hitAt(e){aim(e);
   const h=ray.intersectObjects(group.children,true).find(x=>x.object.isMesh&&x.object.material&&x.object.material.visible!==false&&x.object.material.type!=="ShadowMaterial");
   return h?{x:h.point.x+BC.cx,y:h.point.z+BC.cy}:floorAt(e)}
 function modeMove(e){
   if(MODE==="walls"){wallMove(e);return}
-  if(MODE==="measure"){mLastE=e;const fp=hitAt(e);if(!fp)return;
+  if(MODE==="measure"){mLastE=e;
+    if(MKIND==="laser"){const fp=floorAt(e);mLaser=fp?laserAt(fp):null;drawMeasures();return}
+    const fp=hitAt(e);if(!fp)return;
     if(mPend)mPend.b=measPt(fp,mPend.a,e.shiftKey);else mHover=measPt(fp);
     drawMeasures();return}
   const fp=hitAt(e);if(!fp)return;
@@ -793,7 +847,11 @@ function modeMove(e){
   ghost=new THREE.Mesh(new THREE.BoxGeometry(d.o==="h"?l:T*2,h,d.o==="h"?T*2:l),new THREE.MeshBasicMaterial({color:0x46607e,transparent:true,opacity:.35,depthWrite:false}));
   ghost.position.set((d.o==="h"?d.c:d.k)-BC.cx,FLOOR+h/2,(d.o==="h"?d.k:d.c)-BC.cy);scene.add(ghost);req();
 }
-function modeClick(e){const fp=hitAt(e);if(!fp)return;
+function modeClick(e){
+  if(MODE==="measure"&&MKIND==="laser"){const fp=floorAt(e),L=fp?laserAt(fp):[];
+    if(!L.length){msg(TOUCH?"tap inside a room":"click inside a room");return}
+    mLines.push(...L);mLaser=null;$("mClear").hidden=false;drawMeasures();return}
+  const fp=hitAt(e);if(!fp)return;
   if(MODE==="measure"){
     if(!mPend){const p=measPt(fp);mPend={a:p,b:p};mHover=null}
     else{const p=measPt(fp,mPend.a,e.shiftKey);if(Math.hypot(p.x-mPend.a.x,p.y-mPend.a.y)>.05){mLines.push({a:mPend.a,b:p});$("mClear").hidden=false}mPend=null}
@@ -803,18 +861,27 @@ function modeClick(e){const fp=hitAt(e);if(!fp)return;
   const m=MODE;setMode(MODE);build();renderCard();msg(`${m} added — drag it along the wall, flip it on its card`);
 }
 const fmtFt=v=>{const inch=Math.round(v*12),f=Math.floor(inch/12),i=inch%12;return `${f}′ ${i}″`};
-const MDOT=[[.13,0x2f4a6a],[.17,0xb8400a]].map(([r,c])=>({g:new THREE.SphereGeometry(r,14,10),m:new THREE.MeshBasicMaterial({color:c,depthTest:false})})),MLINE=new THREE.LineBasicMaterial({color:0x46607e,depthTest:false});
+const MDOT=[[.11,0x2f4a6a],[.15,0xb8400a]].map(([r,c])=>({g:new THREE.SphereGeometry(r,14,10),m:new THREE.MeshBasicMaterial({color:c,depthTest:false})})),MLINE=new THREE.LineBasicMaterial({color:0x5a4300,depthTest:false,toneMapped:false});
+/* measure lines look like yellow tape: a 1″ flat band with end ticks, drawn over everything */
+const MTAPE=new THREE.MeshBasicMaterial({color:0xf5c518,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),MTAPEL=new THREE.MeshBasicMaterial({color:0xe08a3c,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
 function mDot(P,sn){const k=MDOT[sn?1:0],d=new THREE.Mesh(k.g,k.m);d.position.copy(P);d.renderOrder=21;return d}
+function mTape(A,B,live){
+  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return null;d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.045,tk=.22,pos=[];
+  const quad=(a,b,h)=>{const q=[a.clone().addScaledVector(n,-h),a.clone().addScaledVector(n,h),b.clone().addScaledVector(n,h),b.clone().addScaledVector(n,-h)];[0,1,2,0,2,3].forEach(j=>pos.push(q[j].x,q[j].y,q[j].z))};
+  quad(A,B,w);[A,B].forEach(P=>quad(P.clone().addScaledVector(d,-.025),P.clone().addScaledVector(d,.025),tk));   // band + end ticks
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  const m=new THREE.Mesh(g,live?MTAPEL:MTAPE);m.renderOrder=20;m.userData.own=true;return m}
 function drawMeasures(){
-  mGroup.children.slice().forEach(o=>{mGroup.remove(o);if(o.isLine)o.geometry.dispose()});   // dots share one geometry, lines own theirs
-  if(MODE==="measure"&&!mPend&&mHover)mGroup.add(mDot(new THREE.Vector3(mHover.x-BC.cx,FLOOR+.25,mHover.y-BC.cy),mHover.snap));
-  const all=mLines.concat(mPend?[mPend]:[]),html=[];MLAB=[];
+  mGroup.children.slice().forEach(o=>{mGroup.remove(o);if(o.isLine||o.userData.own)o.geometry.dispose()});   // dots share one geometry, lines and tape own theirs
+  if(MODE==="measure"&&MKIND!=="laser"&&!mPend&&mHover)mGroup.add(mDot(new THREE.Vector3(mHover.x-BC.cx,FLOOR+.25,mHover.y-BC.cy),mHover.snap));
+  const live=mLaser&&MODE==="measure"?mLaser:mPend?[mPend]:[],all=mLines.concat(live),html=[];MLAB=[];
   all.forEach(L=>{
     const A=new THREE.Vector3(L.a.x-BC.cx,FLOOR+.25,L.a.y-BC.cy),B=new THREE.Vector3(L.b.x-BC.cx,FLOOR+.25,L.b.y-BC.cy);
+    const isLive=live.includes(L),tp=mTape(A,B,isLive);if(tp)mGroup.add(tp);
     const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([A,B]),MLINE);ln.renderOrder=20;mGroup.add(ln);
-    [[A,L.a],[B,L.b]].forEach(([P,q])=>mGroup.add(mDot(P,q.snap)));
+    [[A,L.a],[B,L.b]].forEach(([P,q])=>{if(!(L.laser&&P===B))mGroup.add(mDot(P,q.snap))});
     const len=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y);if(len<.05)return;
-    MLAB.push({p:A.clone().add(B).multiplyScalar(.5)});html.push(`<div class="ml${L===mPend?" live":""}">${fmtFt(len)}</div>`);
+    MLAB.push({p:A.clone().add(B).multiplyScalar(.5)});html.push(`<div class="ml${isLive?" live":""}">${fmtFt(len)}</div>`);
   });
   $("mlabels").innerHTML=html.join("");req();MLAB.forEach((l,k)=>l.el=$("mlabels").children[k]);
 }
@@ -1137,7 +1204,7 @@ function nudge(key,step){
 function undo(){if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("undone")}
 function redoAct(){if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("redone")}
 $("undo").onclick=undo;
-function toggleGrid(){GRID=!GRID;$("gridB").classList.toggle("on",GRID);try{localStorage.setItem("apt3d-grid",GRID?"1":"0")}catch(e){}build();msg(GRID?"grid on · each square is 1 ft, darker lines every 5 ft":"grid off")}
+function toggleGrid(){GRID=!GRID;$("gridB").classList.toggle("on",GRID);try{localStorage.setItem("apt3d-grid",GRID?"1":"0")}catch(e){}build();msg(GRID?"grid on · each square is 1 ft · bold lines and numbers every 5 ft":"grid off")}
 $("gridB").onclick=toggleGrid;$("gridB").classList.toggle("on",GRID);$("redoB").onclick=redoAct;
 
 /* ---------- furniture shelf ---------- */
