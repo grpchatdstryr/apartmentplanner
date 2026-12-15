@@ -152,7 +152,7 @@ function persist(){
       remoteReady=true;remoteEmpty=false;
       const next={};
       docs.forEach(d=>{const v=d.data()||{},id=String(v.id||d.id||"");if(!id)return;
-        next[id]=fixPlan({name:String(v.name||"plan"),rooms:clone(v.rooms||[]),furn:clone(v.furn||[]),open:Array.isArray(v.open)?clone(v.open):undefined,art:Array.isArray(v.art)?clone(v.art):undefined,ov:v.ov})});
+        next[id]=fixPlan({name:String(v.name||"plan"),rooms:clone(v.rooms||[]),furn:clone(v.furn||[]),open:Array.isArray(v.open)?clone(v.open):undefined,art:Array.isArray(v.art)?clone(v.art):undefined,ov:v.ov,ch:v.ch})});
       if((dirty||drag)&&P[cur])next[cur]=P[cur];
       Object.keys(P).forEach(id=>{if(!next[id]&&dirty&&id===cur)next[id]=P[id]});
       P=next;if(!P[cur]){cur=Object.keys(P)[0];sel=null}
@@ -324,7 +324,11 @@ const LAMPS=[];
 function lightLamps(){group.updateMatrixWorld(true);const pts=[];group.traverse(o=>{if(o.userData.lamp&&pts.length<4)pts.push(o.getWorldPosition(new THREE.Vector3()))});
   while(LAMPS.length<pts.length){const l=new THREE.PointLight(0xffd39a,0,16,2);LAMPS.push(l);scene.add(l)}  // pool only grows: no recompiles after
   LAMPS.forEach((l,i)=>{if(pts[i]){l.position.copy(pts[i]);l.intensity=.55}else l.intensity=0})}
+/* many edits a frame (typing a name, scrolling a size, dragging the color picker): rebuild once, on the next frame */
+let buildRaf=0;
+function buildSoon(){if(!buildRaf)buildRaf=requestAnimationFrame(()=>{buildRaf=0;build()})}
 function build(){
+  if(buildRaf){cancelAnimationFrame(buildRaf);buildRaf=0}
   syncCeil();miniCol=null;
   hov=null;hovSaved=[];lifts=[];
   scene.remove(group);
@@ -639,7 +643,7 @@ cv.addEventListener("pointermove",e=>{
   if(drag&&!drag.moved&&down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<slop(e)+1)return;
   if(drag&&drag.art){aim(e);if(!ray.ray.intersectPlane(drag.pl,hitV))return;const a=plan().art[drag.i],c0=a.c,y0=a.y;
     placeArt(a,(a.o==="h"?hitV.x+BC.cx:hitV.z+BC.cy)-drag.oa);
-    a.y=Math.min(9,Math.max(a.h/2+.25,Math.round((hitV.y-FLOOR-drag.oy)*4)/4));
+    a.y=Math.min(CH-a.h/2-.1,Math.max(a.h/2+.25,Math.round((hitV.y-FLOOR-drag.oy)*4)/4));
     if(a.c!==c0||a.y!==y0){drag.moved=true;drawAllArt()}return}   // it snaps in 3 in steps: most moves change nothing, so skip the redraw
   if(drag&&drag.open){const fp=floorAt(e);if(!fp)return;const d=plan().open[drag.i],W=wallNear(fp,3,d.o,d.k);
     const along=d.o==="h"?fp.x:fp.y,c0=d.c;d.c=W?Math.min(W.b-d.w/2,Math.max(W.a+d.w/2,Math.round(along*4)/4)):Math.round(along*4)/4;
@@ -961,7 +965,7 @@ function renderCard(){
       ${o.t==="window"?`<h4 class="ch">curtains</h4><div class="dots"><button data-a="cur" data-v="none" title="no curtains" aria-label="no curtains" class="dot none${o.cu?"":" on"}"></button>${CURTAIN.map(([nm,hx])=>`<button data-a="cur" data-v="${hx}" title="${nm}" aria-label="${nm} curtains" class="dot${hx===o.cu?" on":""}" style="background:${hx}"></button>`).join("")}</div>${o.cu?`<div class="acts one">${B("curc","",o.cc?"open the curtains":"close the curtains")}</div>`:""}`:""}
       ${o.t==="door"&&swingBlocked(o)?'<p class="bad">furniture is in the door swing</p>':""}
       ${lk?"":`<div class="acts">${o.t==="door"?B("swing","","flip swing")+(o.pair?"":B("hinge","","flip hinge"))+B("pair","",o.pair?"make single":"make double"):""}${B("del",I.del,"delete","bad")}</div>
-      <p class="tip">drag it along the wall to slide it · arrows nudge</p>`}`;
+      <p class="tip">drag it along the wall to slide it${TOUCH?"":" · arrows nudge"}</p>`}`;
     c.hidden=false;return;
   }
   if(sel.k==="furn"){
@@ -969,7 +973,7 @@ function renderCard(){
       ${BAD_SET.has(sel.i)?'<p class="bad">overlaps something or pokes through a wall</p>':""}
       ${styleRow(o)}<h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>${decorRows(o)}
       ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"duplicate")}${B("del",I.del,"delete","bad")}</div>
-      <p class="tip">drag to move · arrows nudge 1″ · alt-drag skips snapping</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room. the rest still glow</p>':""}`;
+      <p class="tip">${TOUCH?"drag to move it":"drag to move · arrows nudge 1″ · alt-drag skips snapping"}</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room. the rest still glow</p>':""}`;
   }else{
     const fk=SWATCH[floorOf(o)]?floorOf(o):"carpet",cur_c=(o.c||"").toLowerCase();
     c.innerHTML=top+`<h4 class="ch">floor</h4><div class="sw">${FLOORS.map(k=>`<button data-a="floor" data-v="${k}" class="${k===fk?"on":""}" style="background-image:url(${thumb(k)});background-color:${esc(k===fk?o.c:SWATCH[k][0][1])}"><span>${k}</span></button>`).join("")}</div>
@@ -1007,8 +1011,8 @@ function parseLen(str,u){
 function setDim(inp,v,undo){if(!sel||selLocked())return;const o=plan()[sel.k][sel.i],f=inp.dataset.d;
   v=Math.max(1/24,Math.min(60,v));if(undo)snap();o[f]=+v.toFixed(4);
   if(sel.k==="furn"&&(f==="w"||f==="d"))snapItem(o,o.x,o.y);
-  if(sel.k==="art")o.y=Math.max(o.h/2+.25,o.y);
-  inp.value=fmtLen(o[f],unitOf(o));persist();build();renderSizes()}
+  if(sel.k==="art")o.y=Math.max(o.h/2+.25,Math.min(CH-o.h/2-.1,o.y));
+  inp.value=fmtLen(o[f],unitOf(o));persist();buildSoon();renderSizes()}
 $("card").addEventListener("keydown",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp)return;
   if(e.key==="Enter"){e.preventDefault();inp.blur()}
   if(e.key==="Escape"){const o=plan()[sel.k][sel.i];inp.value=fmtLen(o[inp.dataset.d],unitOf(o));inp.blur()}
@@ -1025,8 +1029,9 @@ $("card").addEventListener("pointerdown",e=>{const inp=e.target.closest&&e.targe
 $("card").addEventListener("pointermove",e=>{if(!scrub)return;const steps=Math.round((e.clientX-scrub.x)/4);setDim(scrub.inp,scrub.v+steps/24,scrub.first);scrub.first=false});
 $("card").addEventListener("pointerup",()=>{if(scrub){scrub=null;document.body.style.cursor="";renderCard()}});
 function cardEdit(e){const f=e.target.dataset.f;if(!f||!sel||(selLocked()&&f!=="c"&&f!=="f"&&f!=="wc"))return;const o=plan()[sel.k][sel.i];
-  if(f==="wc"){if(e.target.value.toLowerCase()===PAINT[0][1])delete o.wc;else o.wc=e.target.value;persist();build();return}
-  o[f]=(f==="n"||f==="c"||f==="f"||f==="t")?e.target.value:Math.max(0,parseFloat(e.target.value)||0);persist();build();renderSizes();if(f==="t")renderCard()}
+  if(f==="wc"){if(e.target.value.toLowerCase()===PAINT[0][1])delete o.wc;else o.wc=e.target.value;persist();buildSoon();return}
+  if(f==="n"&&o.lock===undefined)o.lock=locked(sel.k,o);   // renaming to "sink" or away from it must not flip the lock
+  o[f]=(f==="n"||f==="c"||f==="f"||f==="t")?e.target.value:Math.max(0,parseFloat(e.target.value)||0);persist();if(f==="t"){build();renderSizes();renderCard()}else{buildSoon();renderSizes()}}
 $("card").addEventListener("input",cardEdit);
 $("card").addEventListener("change",e=>{if(e.target.tagName==="SELECT")cardEdit(e);else if(e.target.type==="number"||e.target.type==="color")renderCard()});
 $("card").addEventListener("click",e=>{const a=e.target.closest("[data-a]");if(a)act(a.dataset.a,a)});
@@ -1100,7 +1105,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="g"||e.key==="G")toggleGrid();
   if(e.key==="a"||e.key==="A")openAdd($("add").hidden);
   if(e.key==="r"||e.key==="R")rotateSel();
-  if((e.key==="Delete"||e.key==="Backspace")&&sel&&sel.k==="furn"){e.preventDefault();deleteSel()}
+  if((e.key==="Delete"||e.key==="Backspace")&&sel&&sel.k!=="rooms"){e.preventDefault();deleteSel()}
   if(e.key==="Escape"&&MODE==="measure"&&mPend){mPend=null;drawMeasures();return}
   if(e.key==="Escape"&&MODE){setMode(MODE);return}
   if(e.key==="Escape"&&!$("add").hidden){openAdd(false);return}
@@ -1124,7 +1129,7 @@ function nudge(key,step){
   const v=key==="ArrowUp"?up:key==="ArrowDown"?[-up[0],-up[1]]:key==="ArrowRight"?right:[-right[0],-right[1]];
   const now=performance.now();if(now-nudgeT>800)snap();nudgeT=now;
   if(sel.k==="furn"){const [nx,ny]=wallClamp(o,o.x+v[0]*step,o.y+v[1]*step);if(Math.abs(nx-o.x)<1e-4&&Math.abs(ny-o.y)<1e-4){msg("against the wall");return}o.x=+nx.toFixed(3);o.y=+ny.toFixed(3)}
-  else if(sel.k==="art"){if(key==="ArrowUp"||key==="ArrowDown")o.y=+Math.min(9,Math.max(o.h/2+.25,o.y+(key==="ArrowUp"?step:-step))).toFixed(3);
+  else if(sel.k==="art"){if(key==="ArrowUp"||key==="ArrowDown")o.y=+Math.min(CH-o.h/2-.1,Math.max(o.h/2+.25,o.y+(key==="ArrowUp"?step:-step))).toFixed(3);
     else o.c=+(o.c+(o.o==="h"?v[0]:v[1])*step).toFixed(3)}
   else if(sel.k==="open"){const d=(o.o==="h"?v[0]:v[1])||(o.o==="h"?v[1]:v[0]);o.c=+(o.c+d*step).toFixed(3)}
   persist();build();renderCard();
@@ -1246,7 +1251,8 @@ function sdMove(e){
   if(!fp)return;
   if(sdrag.i<0){
     try{sdrag.el.releasePointerCapture(e.pointerId)}catch(_){}
-    snap();const f=clone(CATALOG[sdrag.k]);plan().furn.push(f);sdrag.i=plan().furn.length-1;
+    snap();const f=clone(CATALOG[sdrag.k]);f.lock=false;plan().furn.push(f);   // a fridge or tub you add yourself starts unlocked; only the starting layout's fixtures come locked
+    sdrag.i=plan().furn.length-1;
     snapItem(f,fp.x-f.w/2,fp.y-f.d/2);sel={k:"furn",i:sdrag.i};build();view.className="drag";
   }else{const f=plan().furn[sdrag.i],x0=f.x,y0=f.y;snapItem(f,fp.x-f.w/2,fp.y-f.d/2);if(f.x!==x0||f.y!==y0)moveObj(sdrag.i)}
 }
@@ -1308,13 +1314,13 @@ $("rb").addEventListener("focusout",()=>{sTyping=false});
 function sEdit(e){const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest("tr").dataset.i,o=plan().rooms[i];
   if(f==="lock"){o.lock=e.target.checked;persist();build();renderCard();renderSizes();return}
   if(locked("rooms",o))return;
-  o[f]=(f==="n"||f==="c"||f==="f")?e.target.value:(parseFloat(e.target.value)||0);persist();build();$("js").value=JSON.stringify(plan(),null,1)}
+  o[f]=(f==="n"||f==="c"||f==="f")?e.target.value:(parseFloat(e.target.value)||0);persist();buildSoon();$("js").value=JSON.stringify(plan(),null,1)}
 $("rb").addEventListener("input",e=>{if(e.target.type!=="checkbox")sEdit(e)});$("rb").addEventListener("change",e=>{if(e.target.tagName==="SELECT"||e.target.type==="checkbox")sEdit(e)});
 $("rb").addEventListener("click",e=>{if(!e.target.closest("[data-del]"))return;snap();plan().rooms.splice(+e.target.closest("tr").dataset.i,1);sel=null;persist();build();renderCard();renderSizes()});
-$("addR").onclick=()=>{snap();const b=bounds();plan().rooms.push({n:"new room",x:b.x1,y:0,w:10,d:10,f:"carpet",c:"#d8d2c8"});persist();build();renderSizes()};
+$("addR").onclick=()=>{snap();const b=bounds();plan().rooms.push({n:"new room",x:b.x1,y:0,w:10,d:10,f:"carpet",c:"#d8d2c8",lock:false});persist();build();renderSizes()};
 $("reset").onclick=()=>{snap();const nm=plan().name;P[cur]=fixPlan(Object.assign({name:nm},clone(LISTING)));sel=null;persist();build();renderCard();renderSizes();msg("reset to the 1 bed template (undo to go back)")};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("js").value);msg("copied")}catch(e){$("js").select();msg("press ctrl+c to copy")}};
-$("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
+$("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov,ch:v.ch});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
 
 /* ---------- backup file: all plans + home name ---------- */
 $("saveF").onclick=()=>{try{
@@ -1326,7 +1332,7 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
   try{const v=JSON.parse(await f.text()),src=v&&v.plans&&typeof v.plans==="object"?v.plans:(v&&Array.isArray(v.rooms)?{x:v}:null);if(!src)throw 0;
     let first=null,n=0;
     Object.values(src).forEach(p=>{if(!p||!Array.isArray(p.rooms))return;const id="f"+Date.now().toString(36)+n;
-      P[id]=fixPlan({name:String(p.name||"plan").slice(0,34)+" (file)",rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov});
+      P[id]=fixPlan({name:String(p.name||"plan").slice(0,34)+" (file)",rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch});
       first=first||id;n++;cur=id;persist()});
     if(!n)throw 0;cur=first;sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
     msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};

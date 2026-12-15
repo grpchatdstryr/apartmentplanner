@@ -31,26 +31,26 @@ function cleanPlan(p){
   const rooms=p.rooms.filter(r=>r&&typeof r==="object").slice(0,60).map(r=>{
     const o={n:str(r.n||r.name,"room"),x:num(r.x,-200,200,0),y:num(r.y,-200,200,0),w:num(r.w||r.width,1,200,10),d:num(r.d||r.depth,1,200,10)};
     const f=String(r.f||r.floor||"");if(FLOORS.includes(f))o.f=f;
-    const c=hex(r.c);if(c)o.c=c;const wc=hex(r.wc);if(wc)o.wc=wc;if(r.lock)o.lock=true;if(r.u==="ft"||r.u==="in")o.u=r.u;
+    const c=hex(r.c);if(c)o.c=c;const wc=hex(r.wc);if(wc)o.wc=wc;if(r.lock!=null)o.lock=!!r.lock;if(r.u==="ft"||r.u==="in")o.u=r.u;
     return o});
   if(!rooms.length)return null;
   const furn=(Array.isArray(p.furn)?p.furn:[]).filter(f=>f&&typeof f==="object").slice(0,300).map(f=>{
     const o={n:str(f.n||f.name,"item"),x:num(f.x,-200,200,0),y:num(f.y,-200,200,0),w:num(f.w||f.width,.1,60,2),d:num(f.d||f.depth,.1,60,2),h:num(f.h||f.height,.02,12,2.5),c:hex(f.c)||"#8a8f96"};
     ["b","u"].forEach(k=>{if(typeof f[k]==="string")o[k]=f[k].slice(0,4)});if(typeof f.s==="string"&&/^[a-z0-9]{1,16}$/.test(f.s))o.s=f.s;
-    if(f.e!=null)o.e=num(f.e,0,12,0);if(f.lock)o.lock=true;
+    if(f.e!=null)o.e=num(f.e,0,12,0);if(f.lock!=null)o.lock=!!f.lock;
     if(RUG_PATS.some(p=>p[0]===f.pat))o.pat=f.pat;const pc=hex(f.pc),th=hex(f.th);if(pc)o.pc=pc;if(th)o.th=th;if(f.pl===0)o.pl=0;
     return o});
   const open=(Array.isArray(p.open)?p.open:[]).filter(d=>d&&/^(door|window|opening)$/.test(d.t)&&/^(h|v)$/.test(d.o)).slice(0,80).map(d=>{
     const o={t:d.t,o:d.o,k:num(d.k,-200,200,0),c:num(d.c,-200,200,0),w:num(d.w,.5,40,3),n:str(d.n,d.t)};
     if(d.t==="door"){o.s=d.s<0?-1:1;o.hg=d.hg<0?-1:1;if(d.pair)o.pair=true}
     if(d.nowall||d.t==="opening")o.nowall=!!(d.nowall||/no wall/.test(o.n));
-    if(d.lock)o.lock=true;
+    if(d.lock!=null)o.lock=!!d.lock;
     const cu=hex(d.cu);if(cu&&d.t==="window"){o.cu=cu;if(d.cc)o.cc=true}
     return o});
   const FR=FRAMES.map(f=>f[0]);
   const art=(Array.isArray(p.art)?p.art:[]).filter(a=>a&&typeof a==="object"&&/^(h|v)$/.test(a.o)).slice(0,80).map(a=>{
     const o={n:str(a.n,"art"),o:a.o,k:num(a.k,-200,200,0),c:num(a.c,-200,200,0),w:num(a.w,.2,20,2),h:num(a.h,.2,20,2),y:num(a.y,0,12,5),side:a.side<0?-1:1,frame:FR.includes(a.frame)?a.frame:FR[0]};
-    if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock)o.lock=true;
+    if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock!=null)o.lock=!!a.lock;
     if(/^(shelf|clock|lights)$/.test(a.t))o.t=a.t;const col=hex(a.col);if(col)o.col=col;
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
