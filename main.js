@@ -77,6 +77,34 @@ const fixPlan=p=>{p.rooms=p.rooms||[];p.furn=p.furn||[];if(!(p.ch>=6&&p.ch<=20))
   if((p.ov||1)<3){p.open=p.open.filter(d=>d.t!=="window");p.ov=3}
   if(p.ov<4){p.open.forEach(d=>{if(/no wall/.test(d.n||""))d.nowall=true});p.ov=4}
   return p};
+/* room sizes are INSIDE sizes, wall face to wall face. walls are T thick and sit centered on room edges,
+   so a room's inside is w - T. ISZ = the inside size people see and type.
+   expandPlan takes a layout typed as inside sizes (rooms touching, no space for walls) and makes every room
+   T bigger. each room slides right by T for every room left of it in its row, and down by T for every room
+   above it in its column, so neighbors still touch. furniture, doors and art keep their spot against the
+   nearest wall of their room. plans made this way are marked iw:1. */
+const ISZ=v=>+(v-T).toFixed(4);
+function expandPlan(p){
+  const R=p.rooms,e=1e-3,r4=v=>+v.toFixed(4);
+  const old=R.map(r=>({x:r.x,y:r.y,w:r.w,d:r.d}));
+  const sh=old.map(r=>({x:T*old.filter(q=>q.x+q.w<=r.x+e&&q.y<r.y+r.d/2&&q.y+q.d>r.y+r.d/2).length,
+                        y:T*old.filter(q=>q.y+q.d<=r.y+e&&q.x<r.x+r.w/2&&q.x+q.w>r.x+r.w/2).length}));
+  const roomAt=(x,y)=>{let i=old.findIndex(r=>x>=r.x-e&&x<=r.x+r.w+e&&y>=r.y-e&&y<=r.y+r.d+e);return i};
+  /* map a span [a,a+len] on axis "x" or "y" inside room i: ends on the room's walls stick to them, else it keeps its nearer wall */
+  const span=(i,ax,a,len)=>{const r=old[i],lo=r[ax],hi=r[ax]+(ax==="x"?r.w:r.d),s=sh[i][ax],b=a+len;
+    const na=Math.abs(a-lo)<e?lo+s:Math.abs(a-hi)<e?hi+s+T:null,nb=Math.abs(b-lo)<e?lo+s:Math.abs(b-hi)<e?hi+s+T:null;
+    if(na!=null&&nb!=null)return [na,nb-na];
+    if(nb!=null)return [nb-len,len];if(na!=null)return [na,len];
+    const c=a+len/2;return [a+s+(c-lo>hi-c?T:0),len]};
+  /* a wall line k on axis ax, seen from room i */
+  const line=(i,ax,k)=>{const r=old[i],lo=r[ax],s=sh[i][ax];return Math.abs(k-lo)<e?lo+s:lo+(ax==="x"?r.w:r.d)+s+T};
+  (p.furn||[]).forEach(f=>{const i=roomAt(f.x+f.w/2,f.y+f.d/2);if(i<0)return;f.x=r4(span(i,"x",f.x,f.w)[0]);f.y=r4(span(i,"y",f.y,f.d)[0])});
+  (p.open||[]).forEach(d=>{const h=d.o==="h",i=[1,-1].map(sd=>h?roomAt(d.c,d.k+sd*.3):roomAt(d.k+sd*.3,d.c)).find(j=>j>=0);if(i==null)return;
+    const along=h?"x":"y",[na,nw]=span(i,along,d.c-d.w/2,d.w);d.k=r4(line(i,h?"y":"x",d.k));d.c=r4(na+nw/2);d.w=r4(nw)});
+  (p.art||[]).forEach(a=>{const h=a.o==="h",sd=a.side||1,i=h?roomAt(a.c,a.k+sd*.3):roomAt(a.k+sd*.3,a.c);if(i<0)return;
+    const along=h?"x":"y";a.k=r4(line(i,h?"y":"x",a.k));a.c=r4(span(i,along,a.c-a.w/2,a.w)[0]+a.w/2)});
+  R.forEach((r,i)=>{r.x=r4(r.x+sh[i].x);r.y=r4(r.y+sh[i].y);r.w=r4(r.w+T);r.d=r4(r.d+T)});
+  p.iw=1;return p}
 
 let FRESH=false;
 let P={},cur="",sel=null,hist=[],redo=[],redoBak=null,dirty=false,drag=null;
@@ -84,7 +112,7 @@ try{const s=JSON.parse(localStorage.getItem("apt3d-v3"));if(s&&s.P){P=s.P;cur=s.
 if(!Object.keys(P).length){
   FRESH=true;
   let old=null;try{old=JSON.parse(localStorage.getItem("apt3d-v2"))}catch(e){}
-  P={a:Object.assign({name:"Plan A"},fixPlan(old&&Array.isArray(old.rooms)?old:clone(LISTING)))};cur="a";
+  P={a:Object.assign({name:"Plan A"},fixPlan(old&&Array.isArray(old.rooms)?old:expandPlan(fixPlan(clone(LISTING)))))};cur="a";
 }
 Object.values(P).forEach(fixPlan);
 if(!P[cur])cur=Object.keys(P)[0];
@@ -152,7 +180,7 @@ function persist(){
       remoteReady=true;remoteEmpty=false;
       const next={};
       docs.forEach(d=>{const v=d.data()||{},id=String(v.id||d.id||"");if(!id)return;
-        next[id]=fixPlan({name:String(v.name||"plan"),rooms:clone(v.rooms||[]),furn:clone(v.furn||[]),open:Array.isArray(v.open)?clone(v.open):undefined,art:Array.isArray(v.art)?clone(v.art):undefined,ov:v.ov,ch:v.ch})});
+        next[id]=fixPlan({name:String(v.name||"plan"),rooms:clone(v.rooms||[]),furn:clone(v.furn||[]),open:Array.isArray(v.open)?clone(v.open):undefined,art:Array.isArray(v.art)?clone(v.art):undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined})});
       if((dirty||drag)&&P[cur])next[cur]=P[cur];
       Object.keys(P).forEach(id=>{if(!next[id]&&dirty&&id===cur)next[id]=P[id]});
       P=next;if(!P[cur]){cur=Object.keys(P)[0];sel=null}
@@ -173,7 +201,7 @@ function endHome(ok){const i=$("homeI");if(i.hidden)return;if(ok&&i.value.trim()
 $("homeN").onclick=editHome;$("homeN").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();editHome()}};
 $("homeI").addEventListener("keydown",e=>{if(e.key==="Enter")endHome(true);if(e.key==="Escape")endHome(false)});
 $("homeI").addEventListener("blur",()=>endHome(true));
-function statsLine(){const p=plan(),area=p.rooms.reduce((t,r)=>t+r.w*r.d,0),beds=p.rooms.filter(r=>/bed/i.test(r.n)).length,baths=p.rooms.filter(r=>/bath/i.test(r.n)).length,items=p.furn.length+(p.art||[]).length;
+function statsLine(){const p=plan(),area=p.rooms.reduce((t,r)=>t+ISZ(r.w)*ISZ(r.d),0),beds=p.rooms.filter(r=>/bed/i.test(r.n)).length,baths=p.rooms.filter(r=>/bath/i.test(r.n)).length,items=p.furn.length+(p.art||[]).length;
   $("hstats").textContent=`${Math.round(area).toLocaleString()} sq ft · ${beds} bed · ${baths} bath · ${items} item${items===1?"":"s"}`}
 showHome();
 
@@ -347,7 +375,7 @@ function build(){
     const on=sel&&sel.k==="rooms"&&sel.i===i,ud={k:"rooms",i},x=r.x-cx+r.w/2,z=r.y-cy+r.d/2;
     {const fm=box(group,r.w,FLOOR,r.d,x,FLOOR/2,z,floorMat(r,on),ud),uv=fm.geometry.attributes.uv;
       for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*r.w/4,uv.getY(k)*r.d/4);}
-    labels.push({html:`${esc(r.n)}<small>${esc(fmtLen(r.w,"ft"))} × ${esc(fmtLen(r.d,"ft"))}</small>`,p:new THREE.Vector3(x,Math.max(wh,1)+1.2,z)});
+    labels.push({html:`${esc(r.n)}<small>${esc(fmtLen(ISZ(r.w),"ft"))} × ${esc(fmtLen(ISZ(r.d),"ft"))}</small>`,p:new THREE.Vector3(x,Math.max(wh,1)+1.2,z)});
   });
   BAD_SET=clashes();
   const WR=[];/* solid wall pieces, for the wall grid */
@@ -763,7 +791,7 @@ function wallDown(e){
   return true;
 }
 function wallLabel(){const d=wallDrag;
-  $("modeTxt").textContent=d.rooms.map(q=>`${q.r.n} ${(+q.r.w.toFixed(2))} × ${(+q.r.d.toFixed(2))}`).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")+(d.delta?`  (moved ${d.delta>0?"+":""}${d.delta} ft)`:"")}
+  $("modeTxt").textContent=d.rooms.map(q=>`${q.r.n} ${(+ISZ(q.r.w).toFixed(2))} × ${(+ISZ(q.r.d).toFixed(2))}`).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")+(d.delta?`  (moved ${d.delta>0?"+":""}${d.delta} ft)`:"")}
 function wallMove(e){
   if(!wallDrag){const W=wallUnder(e);if(W!==wHover){wHover=W;wallHL(W,false);cv.style.cursor=W?(W.o==="v"?"ew-resize":"ns-resize"):""}return}
   const fp=floorAt(e);if(!fp)return;const d=wallDrag;
@@ -1002,7 +1030,7 @@ function renderCard(){
   if(!sel||!plan()[sel.k]||!plan()[sel.k][sel.i]){c.hidden=true;sel=null;return}
   if($("hint").hidden)showHint();
   const o=plan()[sel.k][sel.i],lk=locked(sel.k,o),dis=lk?" disabled":"";
-  const U=unitOf(o),num=(f,l)=>`<label>${l}<input class="dim" inputmode="decimal" autocomplete="off" data-d="${f}" value="${esc(fmtLen(o[f]||0,U))}"${dis} title="type 6'8, 80in or 6.5 · scroll to nudge · shift-drag to scrub"></label>`;
+  const U=unitOf(o),num=(f,l)=>`<label>${l}<input class="dim" inputmode="decimal" autocomplete="off" data-d="${f}" value="${esc(fmtLen(dv(o,f),U))}"${dis} title="type 6'8, 80in or 6.5 · scroll to nudge · shift-drag to scrub"></label>`;
   const unitSeg=`<div class="useg" role="group" aria-label="units"><button data-a="unit" data-v="ft" class="${U==="ft"?"on":""}">ft · in</button><button data-a="unit" data-v="in" class="${U==="in"?"on":""}">in</button></div>`;
   const lockBtn="";
   const KEYS={rot:"R",dup:"D",del:"⌫"};
@@ -1048,7 +1076,7 @@ function renderCard(){
       <div class="acts one">${B("allfloor","","use this floor everywhere")}</div>
       <h4 class="ch">walls</h4><div class="dots">${PAINT.map(([nm,hx])=>`<button data-a="paint" data-v="${hx}" title="${nm}" aria-label="${nm} walls" class="dot${hx===(o.wc||PAINT[0][1])?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom wall color"><input type="color" data-f="wc" value="${esc(o.wc||PAINT[0][1])}" aria-label="custom wall color"></label></div>
       <div class="acts one">${B("allpaint","","paint every room this color")}</div>
-      <h4 class="ch">room</h4>${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}<label>area<input value="${esc(o.w*o.d)} sq ft" disabled></label></div>
+      <h4 class="ch">room</h4>${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}<label>area<input value="${esc(Math.round(ISZ(o.w)*ISZ(o.d)*10)/10)} sq ft" disabled></label></div>
       ${lk?'<p class="tip">floor, color and paint still change while locked</p>':`<div class="acts one">${B("sizes","","move room…")}</div>`}`;
   }
   c.hidden=false;
@@ -1075,24 +1103,26 @@ function parseLen(str,u){
   m=s.match(/^(\d*\.?\d+)$/);if(m)return u==="in"?+m[1]/12:+m[1];
   return null;
 }
+/* room width/depth on the card are inside sizes: stored value = shown + T */
+const dOff=f=>sel&&sel.k==="rooms"&&(f==="w"||f==="d")?T:0,dv=(o,f)=>+((o[f]||0)-dOff(f)).toFixed(4);
 function setDim(inp,v,undo){if(!sel||selLocked())return;const o=plan()[sel.k][sel.i],f=inp.dataset.d;
-  v=Math.max(1/24,Math.min(60,v));if(undo)snap();o[f]=+v.toFixed(4);
+  v=Math.max(sel.k==="rooms"?1:1/24,Math.min(60,v));if(undo)snap();o[f]=+(v+dOff(f)).toFixed(4);
   if(sel.k==="furn"&&(f==="w"||f==="d"))snapItem(o,o.x,o.y);
   if(sel.k==="art")o.y=Math.max(o.h/2+.25,Math.min(CH-o.h/2-.1,o.y));
-  inp.value=fmtLen(o[f],unitOf(o));persist();buildSoon();renderSizes()}
+  inp.value=fmtLen(dv(o,f),unitOf(o));persist();buildSoon();renderSizes()}
 $("card").addEventListener("keydown",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp)return;
   if(e.key==="Enter"){e.preventDefault();inp.blur()}
-  if(e.key==="Escape"){const o=plan()[sel.k][sel.i];inp.value=fmtLen(o[inp.dataset.d],unitOf(o));inp.blur()}
-  if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();const o=plan()[sel.k][sel.i];setDim(inp,o[inp.dataset.d]+(e.key==="ArrowUp"?1:-1)*(e.shiftKey?1:1/24),true)}});
+  if(e.key==="Escape"){const o=plan()[sel.k][sel.i];inp.value=fmtLen(dv(o,inp.dataset.d),unitOf(o));inp.blur()}
+  if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();const o=plan()[sel.k][sel.i];setDim(inp,dv(o,inp.dataset.d)+(e.key==="ArrowUp"?1:-1)*(e.shiftKey?1:1/24),true)}});
 $("card").addEventListener("focusout",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp||!sel)return;const o=plan()[sel.k]&&plan()[sel.k][sel.i];if(!o)return;
-  const v=parseLen(inp.value,unitOf(o));if(v===null||v<=0){inp.value=fmtLen(o[inp.dataset.d],unitOf(o));msg("didn't get that — try 6'8, 80in or 6.5");return}
-  if(Math.abs(v-o[inp.dataset.d])>1e-4)setDim(inp,v,true);else inp.value=fmtLen(o[inp.dataset.d],unitOf(o))});
+  const v=parseLen(inp.value,unitOf(o));if(v===null||v<=0){inp.value=fmtLen(dv(o,inp.dataset.d),unitOf(o));msg("didn't get that — try 6'8, 80in or 6.5");return}
+  if(Math.abs(v-dv(o,inp.dataset.d))>1e-4)setDim(inp,v,true);else inp.value=fmtLen(dv(o,inp.dataset.d),unitOf(o))});
 let wheelT=0;
 $("card").addEventListener("wheel",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp||inp.disabled)return;e.preventDefault();
-  const o=plan()[sel.k][sel.i],now=performance.now(),st=e.shiftKey?1/12:1/24;setDim(inp,o[inp.dataset.d]+(e.deltaY<0?st:-st),now-wheelT>800);wheelT=now},{passive:false});
+  const o=plan()[sel.k][sel.i],now=performance.now(),st=e.shiftKey?1/12:1/24;setDim(inp,dv(o,inp.dataset.d)+(e.deltaY<0?st:-st),now-wheelT>800);wheelT=now},{passive:false});
 let scrub=null;
 $("card").addEventListener("pointerdown",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp||!e.shiftKey||inp.disabled)return;e.preventDefault();
-  scrub={inp,x:e.clientX,v:plan()[sel.k][sel.i][inp.dataset.d],first:true};inp.setPointerCapture(e.pointerId);document.body.style.cursor="ew-resize"});
+  scrub={inp,x:e.clientX,v:dv(plan()[sel.k][sel.i],inp.dataset.d),first:true};inp.setPointerCapture(e.pointerId);document.body.style.cursor="ew-resize"});
 $("card").addEventListener("pointermove",e=>{if(!scrub)return;const steps=Math.round((e.clientX-scrub.x)/4);setDim(scrub.inp,scrub.v+steps/24,scrub.first);scrub.first=false});
 $("card").addEventListener("pointerup",()=>{if(scrub){scrub=null;document.body.style.cursor="";renderCard()}});
 function cardEdit(e){const f=e.target.dataset.f;if(!f||!sel||(selLocked()&&f!=="c"&&f!=="f"&&f!=="wc"))return;const o=plan()[sel.k][sel.i];
@@ -1364,7 +1394,7 @@ const RF=["n","x","y","w","d","f","c"];
 function rcell(o,f){
   if(f==="f")return `<td><select data-f="f" aria-label="floor">${FLOORS.map(v=>`<option${floorOf(o)===v?" selected":""}>${v}</option>`).join("")}</select></td>`;
   const t=f==="n"?"text":f==="c"?"color":"number";
-  return `<td><input type="${t}" data-f="${f}" ${t==="number"?'step="0.5" min="0"':''} value="${esc(o[f]??"")}" aria-label="${f}"></td>`;
+  return `<td><input type="${t}" data-f="${f}" ${t==="number"?'step="0.5" min="0"':''} value="${esc(f==="w"||f==="d"?ISZ(o[f]):o[f]??"")}" aria-label="${f}"></td>`;
 }
 function renderSizes(){
   if($("sizes").hidden)return;
@@ -1372,6 +1402,7 @@ function renderSizes(){
     let cells=RF.map(f=>rcell(o,f)).join("");if(lk)cells=cells.replace(/<(input|select) /g,"<$1 disabled ");
     return `<tr data-i="${i}">${cells}<td><input type="checkbox" data-f="lock" aria-label="lock room"${lk?" checked":""} style="width:20px;min-height:20px;accent-color:var(--acc)"></td><td>${lk?"":'<button data-del aria-label="delete room">✕</button>'}</td></tr>`}).join("");
   $("js").value=JSON.stringify(plan(),null,1);
+  $("toIn").hidden=!!plan().iw;
 }
 function openSizes(on){$("sizes").hidden=!on;renderSizes()}
 $("sizesB").onclick=()=>openSizes($("sizes").hidden);$("sizesX").onclick=()=>openSizes(false);
@@ -1381,13 +1412,15 @@ $("rb").addEventListener("focusout",()=>{sTyping=false});
 function sEdit(e){const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest("tr").dataset.i,o=plan().rooms[i];
   if(f==="lock"){o.lock=e.target.checked;persist();build();renderCard();renderSizes();return}
   if(locked("rooms",o))return;
-  o[f]=(f==="n"||f==="c"||f==="f")?e.target.value:(parseFloat(e.target.value)||0);persist();buildSoon();$("js").value=JSON.stringify(plan(),null,1)}
+  o[f]=(f==="n"||f==="c"||f==="f")?e.target.value:f==="w"||f==="d"?+(Math.max(1,parseFloat(e.target.value)||0)+T).toFixed(4):(parseFloat(e.target.value)||0);persist();buildSoon();$("js").value=JSON.stringify(plan(),null,1)}
 $("rb").addEventListener("input",e=>{if(e.target.type!=="checkbox")sEdit(e)});$("rb").addEventListener("change",e=>{if(e.target.tagName==="SELECT"||e.target.type==="checkbox")sEdit(e)});
 $("rb").addEventListener("click",e=>{if(!e.target.closest("[data-del]"))return;snap();plan().rooms.splice(+e.target.closest("tr").dataset.i,1);sel=null;persist();build();renderCard();renderSizes()});
-$("addR").onclick=()=>{snap();const b=bounds();plan().rooms.push({n:"new room",x:b.x1,y:0,w:10,d:10,f:"carpet",c:"#d8d2c8",lock:false});persist();build();renderSizes()};
-$("reset").onclick=()=>{snap();const nm=plan().name;P[cur]=fixPlan(Object.assign({name:nm},clone(LISTING)));sel=null;persist();build();renderCard();renderSizes();msg("reset to the 1 bed template (undo to go back)")};
+/* plans from before sizes meant wall to wall: one tap gives every wall its thickness, so each typed size is the inside size */
+$("toIn").querySelector("button").onclick=()=>{if(plan().iw)return;snap();expandPlan(plan());persist();build();renderCard();renderSizes();msg("rooms grew 2.4″ each, so every size is now wall to wall (undo to go back)",4000)};
+$("addR").onclick=()=>{snap();const b=bounds();plan().rooms.push({n:"new room",x:b.x1,y:0,w:10+T,d:10+T,f:"carpet",c:"#d8d2c8",lock:false});persist();build();renderSizes()};
+$("reset").onclick=()=>{snap();const nm=plan().name;P[cur]=fixPlan(Object.assign({name:nm},expandPlan(fixPlan(clone(LISTING)))));sel=null;persist();build();renderCard();renderSizes();msg("reset to the 1 bed template (undo to go back)")};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("js").value);msg("copied")}catch(e){$("js").select();msg("press ctrl+c to copy")}};
-$("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov,ch:v.ch});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
+$("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
 
 /* ---------- backup file: all plans + home name ---------- */
 $("saveF").onclick=()=>{try{
@@ -1399,7 +1432,7 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
   try{const v=JSON.parse(await f.text()),src=v&&v.plans&&typeof v.plans==="object"?v.plans:(v&&Array.isArray(v.rooms)?{x:v}:null);if(!src)throw 0;
     let first=null,n=0;
     Object.values(src).forEach(p=>{if(!p||!Array.isArray(p.rooms))return;const id="f"+Date.now().toString(36)+n;
-      P[id]=fixPlan({name:String(p.name||"plan").slice(0,34)+" (file)",rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch});
+      P[id]=fixPlan({name:String(p.name||"plan").slice(0,34)+" (file)",rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch,iw:p.iw?1:undefined});
       first=first||id;n++;cur=id;persist()});
     if(!n)throw 0;cur=first;sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
     msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};

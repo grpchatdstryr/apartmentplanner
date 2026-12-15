@@ -3,7 +3,7 @@
    starting over never deletes: every choice adds new plan(s) next to the old ones. */
 
 const TEMPLATES={
-  listing:{label:"1 bed / 1 bath",sub:"a furnished one bedroom",make:()=>clone(LISTING)},
+  listing:{label:"1 bed / 1 bath",sub:"a furnished one bedroom",make:()=>fixPlan(clone(LISTING))},
   studio:{label:"studio",sub:"open room + bath + kitchen nook",make:()=>({
     rooms:[
       {n:"bath",x:0,y:0,w:8,d:8,f:"tile",c:"#eceef0"},
@@ -21,6 +21,9 @@ const TEMPLATES={
     furn:[],art:[],ov:4,
     open:[{t:"door",o:"h",k:0,c:6,w:3,s:1,hg:-1,n:"front door"}]})}
 };
+
+/* templates are written as inside sizes: give the walls their thickness when one is made */
+Object.values(TEMPLATES).forEach(t=>{const mk=t.make;t.make=()=>expandPlan(mk())});
 
 /* ---------- import: one checker for files, pasted text and ai answers ---------- */
 const num=(v,lo,hi,def)=>{v=parseFloat(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):def};
@@ -54,7 +57,7 @@ function cleanPlan(p){
     if(/^(shelf|clock|lights)$/.test(a.t))o.t=a.t;const col=hex(a.col);if(col)o.col=col;
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
-  return {name:str(p.name,"Plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};
+  const out={name:str(p.name,"Plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};if(p.iw)out.iw=1;return out;
 }
 /* accepts: a backup file {plans:{...}}, a plan list [..], or one plan {rooms:[..]}. returns clean plans. */
 function readPlans(text){
@@ -103,7 +106,7 @@ ROOMS
 - Every walled space is a room: bedrooms, bathrooms, kitchen, living, dining, hallways, closets, walk-in closets, pantry, laundry, entry, balcony.
 - An L-shaped or odd room: split it into 2+ rectangles with the same name plus " 2", and join them with a "nowall" opening along their whole shared edge.
 - Rooms must NEVER overlap. Neighbor rooms must touch EXACTLY: if the bedroom's right edge is x = 11.58, the room next to it starts at x = 11.58.
-- Measure to the middle of each wall, and use the sizes printed on the plan as they are.
+- Ignore wall thickness: rooms touch with no gap, and the planner adds the walls itself. Use the sizes printed on the plan as they are (they are inside sizes, wall to wall).
 - "f" is one of: ${FLOORS.join(", ")}. Typical: bath/laundry = tile, kitchen/entry = vinyl or wood, bedrooms = carpet.
 
 READING SIZES (where most mistakes happen)
@@ -265,7 +268,7 @@ startEl.innerHTML=`
     <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M95 4C100 40 70 60 30 82"/><path d="M44 83.5 30 82 36 69.5"/></svg></div>
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
-    <div class="stg">${Object.entries(TEMPLATES).map(([k,t])=>{const p=t.make();const a=p.rooms.reduce((n,r)=>n+r.w*r.d,0);
+    <div class="stg">${Object.entries(TEMPLATES).map(([k,t])=>{const p=t.make();const a=p.rooms.reduce((n,r)=>n+ISZ(r.w)*ISZ(r.d),0);
       return `<button class="stc tp" data-tpl="${k}"><span class="stm">${planSvg(p)}</span><b>${esc(t.label)}</b><span>${esc(t.sub)}</span><em>${Math.round(a)} sq ft · ${p.rooms.length} room${p.rooms.length>1?"s":""}</em></button>`}).join("")}</div>
   </div>
   <div id="stAi" class="stp" hidden>
@@ -330,7 +333,7 @@ $("stCopy").onclick=async e=>{const b=e.currentTarget,ok=await copyText(AI_PROMP
 $("stBuild").onclick=()=>{
   try{let note={fixed:0,dropped:0};
     const list=readPlans($("stAns").value).map(p=>{Object.assign(p,{furn:[],art:[],open:p.open.filter(d=>d.t!=="window")});
-      const r=fixLayout(p);note.fixed+=r.fixed;note.dropped+=r.dropped;return p});
+      const r=fixLayout(p);note.fixed+=r.fixed;note.dropped+=r.dropped;if(!p.iw)expandPlan(p);return p});
     const n=addPlans(list," (ai)");$("stAns").value="";startEl.hidden=true;if(innerWidth>700)openSizes(true);   // phones: the size table would cover the new walls
     msg(`walls built${note.fixed?` · lined up ${note.fixed} room${note.fixed>1?"s":""}`:""}${note.dropped?` · removed ${note.dropped} door${note.dropped>1?"s":""} not on a wall`:""} · check the sizes`)}
   catch(err){$("stErr").textContent="that didn't load: "+(err.message||"not valid json")+". ask the ai for json only, then paste again.";$("stErr").hidden=false}
