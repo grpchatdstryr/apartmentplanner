@@ -152,16 +152,17 @@ let localT=null;
 function flushLocal(){if(localT){clearTimeout(localT);localT=null;saveLocal()}}
 addEventListener("pagehide",flushLocal);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushLocal()});
+const PEND=new Set();   // plans changed since the last online save (a file can add several at once)
 function persist(){
   clearTimeout(localT);localT=setTimeout(()=>{localT=null;saveLocal()},250);
   if(!db||!remoteReady)return;
-  dirty=true;status("saving…","busy");clearTimeout(saveT);
+  if(P[cur])PEND.add(cur);dirty=true;status("saving…","busy");clearTimeout(saveT);
   saveT=setTimeout(async()=>{
+    const ids=remoteEmpty?Object.keys(P):[...PEND].filter(id=>P[id]);remoteEmpty=false;PEND.clear();
     try{
-      const ids=remoteEmpty?Object.keys(P):[cur];remoteEmpty=false;
       for(const id of ids)await db.doc("plans/"+id).set(Object.assign({id},clone(P[id]),{t:Date.now()}));
       status("saved · shareable","ok");
-    }catch(e){status("could not save online — kept on this device","")}
+    }catch(e){ids.forEach(id=>PEND.add(id));status("could not save online — kept on this device","")}
     dirty=false;
   },700);
 }
