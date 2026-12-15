@@ -58,7 +58,11 @@ function cleanPlan(p){
 }
 /* accepts: a backup file {plans:{...}}, a plan list [..], or one plan {rooms:[..]}. returns clean plans. */
 function readPlans(text){
-  text=String(text||"").trim().replace(/^```[a-z]*\s*/i,"").replace(/```\s*$/,"");
+  text=String(text||"").trim();
+  /* the ai writes a short check list, then a code block: use the block that has rooms in it */
+  const blocks=[...text.matchAll(/```[a-z]*\s*([\s\S]*?)```/gi)].map(m=>m[1]);
+  const blk=blocks.find(b=>/"rooms"|"plans"/.test(b))||blocks.find(b=>/[{[]/.test(b));
+  if(blk)text=blk.trim();else text=text.replace(/^```[a-z]*\s*/i,"").replace(/```\s*$/,"");
   if(text.length>1e6)throw new Error("too big (over 1 MB)");
   const s=text.indexOf("{"),a=text.indexOf("[");
   if(s<0&&a<0)throw new Error("no json found");
@@ -81,71 +85,86 @@ function addPlans(list,suffix){
 }
 
 /* ---------- ai prompt the visitor copies into their own ai ---------- */
-const AI_PROMPT=`You are converting an apartment floor plan into JSON for a 3D planner. Accuracy of walls matters more than anything else.
+const AI_PROMPT=`You are turning an apartment floor plan into JSON for a 3D planner. The walls must be accurate to the inch, so work slowly and check your numbers.
 
-WHAT TO DRAW
-- Only rooms (walls) and doors. NO furniture, NO windows, NO appliances, NO decor. I add those myself.
-- Every space with walls is a room: bedrooms, bathrooms, kitchen, living, dining, hallways, closets, walk-in closets, pantry, laundry, entry.
-- Balconies and patios count as rooms too (name them "balcony" or "patio").
+ONLY THE FLOOR PLAN
+- Draw only rooms (walls), doors, and open gaps between rooms.
+- NO furniture, NO appliances, NO cabinets or counters, NO fixtures (tub, toilet, sink), NO windows, NO decor. I add those myself.
+- Only this one unit and one floor. Skip the building hallway, stairs, elevator, parking and anything outside the unit. A private balcony or patio counts as a room.
+- If the picture shows more than one floor or unit, do the one I name. If I name none, do the first one and say which in your check list.
 
-COORDINATES
-- Units are feet. Use numbers, not strings. Round to the nearest 0.25 ft.
-- Origin (0,0) is the TOP-LEFT corner of the whole apartment. x grows to the RIGHT, y grows DOWN.
-- Draw the plan the way the picture shows it: top of the picture = small y.
+UNITS AND COORDINATES
+- Feet, as numbers with up to 2 decimals. Turn inches into decimals: 1″=.08 2″=.17 3″=.25 4″=.33 5″=.42 6″=.5 7″=.58 8″=.67 9″=.75 10″=.83 11″=.92. Example: 11'7" = 11.58.
+- Origin (0,0) is the TOP-LEFT corner of the whole unit. x grows to the RIGHT, y grows DOWN.
+- Keep the picture's orientation: top of the picture = small y. Do not rotate or mirror it.
 
 ROOMS
 - Each room is a rectangle: { "n": name, "x": left edge, "y": top edge, "w": width (left to right), "d": depth (top to bottom), "f": floor }
-- An L-shaped or odd room = split it into 2+ rectangles with the same name plus " 2", and join them with a "nowall" opening (see below).
-- Rooms must NEVER overlap.
-- Neighbor rooms must touch EXACTLY. If the bedroom's right edge is x = 11.5, the room next to it starts at x = 11.5. No gaps, no overlaps.
-- Ignore wall thickness. Measure to the middle of each wall.
+- Every walled space is a room: bedrooms, bathrooms, kitchen, living, dining, hallways, closets, walk-in closets, pantry, laundry, entry, balcony.
+- An L-shaped or odd room: split it into 2+ rectangles with the same name plus " 2", and join them with a "nowall" opening along their whole shared edge.
+- Rooms must NEVER overlap. Neighbor rooms must touch EXACTLY: if the bedroom's right edge is x = 11.58, the room next to it starts at x = 11.58.
+- Measure to the middle of each wall, and use the sizes printed on the plan as they are.
 - "f" is one of: ${FLOORS.join(", ")}. Typical: bath/laundry = tile, kitchen/entry = vinyl or wood, bedrooms = carpet.
+
+READING SIZES (where most mistakes happen)
+- A label like 11'7" x 13'2" is usually width x depth as drawn (left-right first). Check it against the drawing: the bigger number must go with the longer side you see. If it doesn't, swap them.
+- Use every printed size exactly. Never round a printed size to a "nice" number.
+- Rooms with no printed size (halls, closets, small baths): work them out from their neighbors so every row and column of rooms adds up.
+- If the plan shows the unit's overall outside size, every full row and column must add up to it.
+- No printed sizes: use the sizes I give. If I give one (example: "living room is 12 ft wide"), scale the WHOLE plan from it. With none at all, scale from a normal interior door = 2.67 ft (32″) wide, and say so in your check list.
+- A hand sketch: trust the numbers written on it over how it looks. Only photos of rooms: use them to see which rooms connect and where the doors are, and my numbers for sizes.
 
 DOORS AND OPEN GAPS ("open" list)
 - { "t": "door", "o": "h" or "v", "k": wall position, "c": center of the door along the wall, "w": door width, "n": name }
 - "o": "h" = the door sits in a HORIZONTAL wall (a wall running left-right). Then k = that wall's y, and c = the door's center x.
 - "o": "v" = the door sits in a VERTICAL wall (a wall running top-bottom). Then k = that wall's x, and c = the door's center y.
 - k MUST equal an edge of a room exactly (a room's y, y+d, x or x+w).
-- The whole door must fit on that wall: c - w/2 and c + w/2 stay inside the wall.
-- Normal door w = 2.5 to 3. Front door = 3. Closet doors 2 to 5 (double doors are fine as one wide door).
-- Where two rooms connect with NO wall (open kitchen, archway, hall opening), use { "t": "opening", "o": ..., "k": ..., "c": ..., "w": gap width, "nowall": true, "n": "kitchen to living (no wall)" }. If the whole shared wall is open, w = full length of that shared wall.
+- The whole door must fit on that wall: c - w/2 and c + w/2 stay inside the wall. Place c where the picture shows the door, not just the middle of the wall.
+- Door widths: use what is drawn. Normal interior door 2.5 to 2.83 (30″ to 34″). Front door 3. Closets 2 to 6 (double or sliding doors = one wide door).
+- Where two rooms connect with NO wall (open kitchen, archway, hall opening), use { "t": "opening", "o": ..., "k": ..., "c": ..., "w": gap width, "nowall": true, "n": "kitchen to living (no wall)" }. If the whole shared wall is open, w = the full length of that shared wall.
 - Every room needs at least one door or opening. The front door goes on an outside wall.
 
-SCALE
-- If I give a real measurement (example: "living room is 12 ft wide"), scale the WHOLE plan from it.
-- If the picture lists sizes like 11'6" x 15', use them: 11'6" = 11.5.
-- If there is no size at all, assume a normal interior door is 3 ft wide and scale from that.
-- If I send a hand-drawn sketch instead of a floor plan, trust the numbers written on it over how the drawing looks.
-- If I only send photos of rooms (no floor plan): use them to see which rooms connect and where doors are, and use my measurements for sizes. Photos alone are not good for sizes.
+HOW TO WORK
+1. List every room with its printed size (or "none").
+2. Place the rooms row by row, left to right, top to bottom, adding up x and y as you go.
+3. Work out the rooms with no size from their neighbors.
+4. Place every door and opening.
 
-BEFORE YOU ANSWER, CHECK
-1. No two rooms overlap.
-2. Every shared wall lines up exactly.
-3. Every door's k is a real room edge and the door fits on that wall.
-4. Total area looks right for the apartment (example: a 1 bed is often 600 to 900 sq ft).
-Fix anything that fails, then answer.
+CHECK BEFORE YOU ANSWER (fix anything that fails, then check again)
+1. Each room's w and d match its printed size, the right way round.
+2. No two rooms overlap, and every shared wall lines up exactly.
+3. Each full row and column adds up (to the outside size, if shown).
+4. Every door's k is a real room edge, and the whole door fits on that wall.
+5. Every room has a door or opening, and the front door is on an outside wall.
+6. The total area is close to the listing's square feet (if shown).
 
 ANSWER FORMAT
-Put the JSON object inside ONE code block marked json (start it with \`\`\`json and end it with \`\`\`), so I can copy it with the code block's copy button.
-Nothing before or after the code block. No comments inside the JSON, no trailing commas.
+1. A short check list: one line per room, "name: printed size -> w x d", then one line for any guess you made. Nothing else.
+2. Then the JSON inside ONE code block marked json (start it with \`\`\`json and end it with \`\`\`), so I can copy it with the code block's copy button. No comments inside the JSON, no trailing commas.
 
 EXAMPLE answer (a small 1 bed):
+living: 14' x 12' -> 14 x 12
+kitchen: 8'6" x 12' -> 8.5 x 12
+bedroom: 11'7" x 11' -> 11.58 x 11
+bath: none -> 10.92 x 6 (fills the row to 22.5)
+closet: none -> 10.92 x 5
+guesses: none
 \`\`\`json
 {
   "name": "my place",
   "rooms": [
     { "n": "living", "x": 0, "y": 0, "w": 14, "d": 12, "f": "wood" },
-    { "n": "kitchen", "x": 14, "y": 0, "w": 8, "d": 12, "f": "vinyl" },
-    { "n": "bedroom", "x": 0, "y": 12, "w": 12, "d": 11, "f": "carpet" },
-    { "n": "bath", "x": 12, "y": 12, "w": 10, "d": 6, "f": "tile" },
-    { "n": "closet", "x": 12, "y": 18, "w": 10, "d": 5, "f": "carpet" }
+    { "n": "kitchen", "x": 14, "y": 0, "w": 8.5, "d": 12, "f": "vinyl" },
+    { "n": "bedroom", "x": 0, "y": 12, "w": 11.58, "d": 11, "f": "carpet" },
+    { "n": "bath", "x": 11.58, "y": 12, "w": 10.92, "d": 6, "f": "tile" },
+    { "n": "closet", "x": 11.58, "y": 18, "w": 10.92, "d": 5, "f": "carpet" }
   ],
   "open": [
     { "t": "door", "o": "h", "k": 0, "c": 7, "w": 3, "n": "front door" },
     { "t": "opening", "o": "v", "k": 14, "c": 6, "w": 12, "nowall": true, "n": "living to kitchen (no wall)" },
-    { "t": "door", "o": "h", "k": 12, "c": 6, "w": 2.75, "n": "bedroom door" },
+    { "t": "door", "o": "h", "k": 12, "c": 6, "w": 2.67, "n": "bedroom door" },
     { "t": "door", "o": "h", "k": 12, "c": 17, "w": 2.5, "n": "bath door" },
-    { "t": "door", "o": "v", "k": 12, "c": 20.5, "w": 2.5, "n": "closet door" }
+    { "t": "door", "o": "v", "k": 11.58, "c": 20.5, "w": 2.5, "n": "closet door" }
   ]
 }
 \`\`\`
@@ -155,7 +174,7 @@ MY APARTMENT
 
 /* ---------- auto-fix for ai layouts: snap small gaps, move to 0,0, put doors on real walls ---------- */
 function fixLayout(p){
-  const R=p.rooms,fixed=[],q=v=>Math.round(v*4)/4;
+  const R=p.rooms,fixed=[],q=v=>Math.round(v*12)/12;   // to the inch
   R.forEach(r=>{r.x=q(r.x);r.y=q(r.y);r.w=Math.max(1,q(r.w));r.d=Math.max(1,q(r.d))});
   // line up edges that are almost touching: group nearby edge values, move every member onto one shared line
   const snap=axis=>{const a=axis?"y":"x",z=axis?"d":"w",E=[];
