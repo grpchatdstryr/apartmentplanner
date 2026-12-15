@@ -35,6 +35,8 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<!-- first visit (nothing saved yet): start in start-screen mode right away, so the toolbar never flashes in and out -->
+<script>try{if(!localStorage.getItem("apt3d-v3")&&!location.hash.startsWith("#plan="))document.body.classList.add("starting")}catch(e){}</script>
 <noscript><main style="max-width:640px;margin:40px auto;font:16px/1.5 system-ui,sans-serif;padding:0 20px">
   <h1>apartment planner: free 3d room planner</h1>
   <p>plan your apartment in 3d before you move a single couch. lay out rooms, drag in furniture, measure to the inch, and walk through it at eye level. start from a template, or let your own ai turn a floor plan picture into walls.</p>
@@ -43,7 +45,7 @@
 <header>
   <div class="brand">
     <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 11h7v9.5M10.5 3.5V8M14 11h6.5M14 11v3"/></svg></span>
-    <div class="bt"><h1 id="homeN" role="button" tabindex="0" title="click to rename">my apartment</h1><input id="homeI" hidden aria-label="home name" maxlength="40"><div id="hstats"></div></div>
+    <div class="bt"><h1 id="homeN" role="button" tabindex="0" title="click to rename">My apartment</h1><input id="homeI" hidden aria-label="home name" maxlength="40"><div id="hstats"></div></div>
   </div>
   <div id="plans" class="grp">
     <span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>
@@ -147,6 +149,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="shapes.js"></script>
+<script src="decor.js"></script>
 <script src="main.js"></script>
 <script src="walk.js"></script>
 <script src="start.js"></script>

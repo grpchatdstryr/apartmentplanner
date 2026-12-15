@@ -7,3 +7,7 @@
 
 /fonts/*
   Cache-Control: public, max-age=2592000
+
+# three.js r128 never changes. if you ever update a file in vendor/, give it a new name so visitors get the new one
+/vendor/*
+  Cache-Control: public, max-age=2592000

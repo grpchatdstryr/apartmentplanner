@@ -5,36 +5,57 @@ function lampMark(g,x,y,z){const m=new THREE.Object3D();m.position.set(x,y,z);m.
 const texCache={};
 function baseTex(kind){
   if(texCache[kind])return texCache[kind];
-  const N=1024,Q=N/512,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
-  const noise=(n,a,s)=>{n*=Q*Q;s*=Q;for(let i=0;i<n;i++){g.fillStyle=`rgba(${Math.random()<.5?"0,0,0":"255,255,255"},${Math.random()*a})`;g.fillRect(Math.random()*N,Math.random()*N,s,s)}};
+  /* weak machines (2 GB or less, chrome tells us) get half-size textures: a quarter of the memory, same look from normal distance */
+  const N=(navigator.deviceMemory||8)<=2?512:1024,Q=N/512,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
+  /* everything here repeats across the floor, so anything that crosses an edge is drawn again on the other side (no seams) */
+  const wrap=(x,y,s,fn)=>{for(const ox of[0,-N,N])for(const oy of[0,-N,N])if(x+ox<N&&x+ox+s>0&&y+oy<N&&y+oy+s>0)fn(x+ox,y+oy)};
+  const noise=(n,a,s)=>{n*=Q*Q;s*=Q;for(let i=0;i<n;i++){g.fillStyle=`rgba(${Math.random()<.5?"0,0,0":"255,255,255"},${Math.random()*a})`;wrap(Math.random()*N,Math.random()*N,s,(x,y)=>g.fillRect(x,y,s,s))}};
+  const blotch=(n,a,r0,r1)=>{for(let i=0;i<n;i++){const r=(r0+Math.random()*(r1-r0))*Q,col=Math.random()<.5?"0,0,0":"255,255,255";   /* soft-edged clouds */
+    wrap(Math.random()*N-r,Math.random()*N-r,2*r,(x,y)=>{const rg=g.createRadialGradient(x+r,y+r,0,x+r,y+r,r);rg.addColorStop(0,`rgba(${col},${a})`);rg.addColorStop(1,`rgba(${col},0)`);g.fillStyle=rg;g.fillRect(x,y,2*r,2*r)})}};
+  /* rows of boards: each row is cut into boards that add up to exactly one texture width, then shifted, so rows join up seamlessly */
+  const boards=(rows,lo,hi,draw)=>{const h=N/rows;for(let r=0;r<rows;r++){const off=Math.random()*N;let x=0;
+    while(x<N){let L=N*(lo+Math.random()*(hi-lo));if(N-x-L<N*lo*.6)L=N-x;const bx=(x+off)%N;
+      for(const ox of[0,-N])if(bx+ox<N&&bx+ox+L>0){g.save();g.beginPath();g.rect(bx+ox,r*h,L,h);g.clip();draw(bx+ox,r*h,L,h);g.restore()}x+=L}}};
+  const seams=(rows,a)=>{const h=N/rows;for(let r=0;r<rows;r++){g.fillStyle=`rgba(0,0,0,${a})`;g.fillRect(0,r*h,N,1.4*Q);g.fillStyle="rgba(255,255,255,.18)";g.fillRect(0,r*h+1.4*Q,N,Q)}};
   g.fillStyle="#fff";g.fillRect(0,0,N,N);
-  if(kind==="wood"){const rows=8,h=N/rows;
-    for(let r=0;r<rows;r++){let x=-Math.random()*N;
-      while(x<N){const L=N*(.4+Math.random()*.5),v=208+Math.random()*47|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,r*h,L,h);
-        for(let k=0;k<16;k++){g.strokeStyle=`rgba(0,0,0,${.03+Math.random()*.06})`;g.lineWidth=.6+Math.random()*1.6;g.beginPath();const yy=r*h+Math.random()*h,w=(Math.random()-.5)*8;g.moveTo(x,yy);g.bezierCurveTo(x+L*.3,yy+w,x+L*.6,yy-w,x+L,yy+w*.3);g.stroke()}
-        if(Math.random()<.25){g.fillStyle="rgba(60,40,20,.12)";g.beginPath();g.ellipse(x+L*(.2+Math.random()*.6),r*h+h*(.3+Math.random()*.4),9*Q,4*Q,0,0,7);g.fill()}
-        g.fillStyle="rgba(0,0,0,.3)";g.fillRect(x,r*h,2*Q,h);x+=L}
-      g.fillStyle="rgba(0,0,0,.32)";g.fillRect(0,r*h,N,1.6*Q)}
-  }else if(kind==="tile"){noise(1500,.04,3);g.strokeStyle="rgba(0,0,0,.22)";g.lineWidth=3*Q;
-    for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*N/4,0);g.lineTo(i*N/4,N);g.moveTo(0,i*N/4);g.lineTo(N,i*N/4);g.stroke()}
+  if(kind==="wood"){
+    boards(8,.45,.95,(x,y,L,h)=>{const v=216+Math.random()*34|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
+      /* grain: long wavy lines along the board, a few darker ones, and the odd knot with rings bent around it */
+      for(let k=0;k<26;k++){const dark=Math.random()<.2;g.strokeStyle=`rgba(${dark?"70,45,25":"0,0,0"},${dark?.06+Math.random()*.08:.025+Math.random()*.05})`;g.lineWidth=(.4+Math.random()*(dark?1.6:1))*Q;
+        const yy=y+Math.random()*h,w=(Math.random()-.5)*h*.35;g.beginPath();g.moveTo(x,yy);g.bezierCurveTo(x+L*.33,yy+w,x+L*.66,yy-w,x+L,yy+w*.4);g.stroke()}
+      if(Math.random()<.3){const kx=x+L*(.15+Math.random()*.7),ky=y+h*(.3+Math.random()*.4);g.fillStyle="rgba(70,40,20,.22)";g.beginPath();g.ellipse(kx,ky,6*Q,2.6*Q,0,0,7);g.fill();
+        g.strokeStyle="rgba(70,40,20,.08)";g.lineWidth=Q;for(let r=1;r<4;r++){g.beginPath();g.ellipse(kx,ky,(6+r*7)*Q,(2.6+r*2.2)*Q,0,0,7);g.stroke()}}
+      g.fillStyle="rgba(0,0,0,.28)";g.fillRect(x,y,1.6*Q,h);g.fillStyle="rgba(255,255,255,.15)";g.fillRect(x+1.6*Q,y,Q,h)});
+    seams(8,.3);
+  }else if(kind==="tile"){
+    /* 4x4 tiles: each a slightly different shade, soft bevel on the edges, grout lines between */
+    const T=N/4,gr=3*Q;for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=244+Math.random()*9|0,x=i*T,y=j*T;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,T,T);
+      g.fillStyle="rgba(255,255,255,.5)";g.fillRect(x+gr,y+gr,T-2*gr,1.5*Q);g.fillRect(x+gr,y+gr,1.5*Q,T-2*gr);
+      g.fillStyle="rgba(0,0,0,.06)";g.fillRect(x+gr,y+T-gr-1.5*Q,T-2*gr,1.5*Q);g.fillRect(x+T-gr-1.5*Q,y+gr,1.5*Q,T-2*gr)}
+    noise(1500,.035,3);g.fillStyle="rgba(0,0,0,.2)";for(let i=0;i<4;i++){g.fillRect(i*T-gr/2,0,gr,N);g.fillRect(0,i*T-gr/2,N,gr)}
+    g.fillRect(N-gr/2,0,gr/2,N);g.fillRect(0,N-gr/2,N,gr/2);
   }else if(kind==="chevron"){
     const cw=N/4,ph=N/12;
     for(let c=0;c<4;c++){const x0=c*cw,dy=(c%2?-1:1)*cw*.9;
       for(let y=-2*cw;y<N+2*cw;y+=ph){const v=222+Math.random()*33|0;g.fillStyle=`rgb(${v},${v},${v})`;
         g.beginPath();g.moveTo(x0,y);g.lineTo(x0+cw,y+dy);g.lineTo(x0+cw,y+dy+ph);g.lineTo(x0,y+ph);g.closePath();g.fill();
         g.strokeStyle="rgba(0,0,0,.24)";g.lineWidth=1.5*Q;g.stroke()}}
-  }else if(kind==="vinyl"){const rows=5,h=N/rows;
-    for(let r=0;r<rows;r++){let x=-Math.random()*N;
-      while(x<N){const L=N*(.6+Math.random()*.6),v=232+Math.random()*20|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,r*h,L,h);
-        g.strokeStyle="rgba(0,0,0,.035)";for(let k=0;k<10;k++){g.beginPath();const yy=r*h+Math.random()*h;g.moveTo(x,yy);g.lineTo(x+L,yy+(Math.random()-.5)*4);g.stroke()}
-        g.fillStyle="rgba(0,0,0,.2)";g.fillRect(x,r*h,1.5*Q,h);x+=L}
-      g.fillStyle="rgba(0,0,0,.22)";g.fillRect(0,r*h,N,1.5*Q)}
+  }else if(kind==="vinyl"){
+    boards(5,.6,1,(x,y,L,h)=>{const v=234+Math.random()*18|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
+      g.strokeStyle="rgba(0,0,0,.035)";g.lineWidth=Q;for(let k=0;k<12;k++){g.beginPath();const yy=y+Math.random()*h;g.moveTo(x,yy);g.lineTo(x+L,yy+(Math.random()-.5)*4*Q);g.stroke()}
+      g.fillStyle="rgba(0,0,0,.2)";g.fillRect(x,y,1.5*Q,h)});
+    seams(5,.22);
   }else if(kind==="marble"){
-    noise(800,.03,3);g.lineCap="round";
-    for(let k=0;k<14;k++){g.strokeStyle=`rgba(60,60,70,${.05+Math.random()*.12})`;g.lineWidth=(.6+Math.random()*2.2)*Q;g.beginPath();
-      let x=Math.random()*N,y=0;g.moveTo(x,y);while(y<N){const nx=x+(Math.random()-.5)*90,ny=y+40+Math.random()*60;g.quadraticCurveTo(x+(Math.random()-.5)*60,(y+ny)/2,nx,ny);x=nx;y=ny}g.stroke()}
+    /* veins: a wide soft haze with a thin line on top. each vein ends where it began, so it runs on into the next copy */
+    noise(800,.03,3);blotch(24,.018,60,160);g.lineCap=g.lineJoin="round";
+    for(let k=0;k<9;k++){const st=12+Math.random()*6|0,x0=Math.random()*N,pts=[[x0,0]];let x=x0;
+      for(let i=1;i<=st;i++){x+=(Math.random()-.5)*70*Q;pts.push([x,N*i/st])}const drift=(x-x0)/st;pts.forEach((p,i)=>p[0]-=drift*i);
+      const a=.05+Math.random()*.1;
+      for(const ox of[0,-N,N]){const path=()=>{g.beginPath();g.moveTo(pts[0][0]+ox,0);for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i];g.quadraticCurveTo(p[0]+ox,p[1],(p[0]+q[0])/2+ox,(p[1]+q[1])/2)}g.lineTo(pts[pts.length-1][0]+ox,N)};
+        path();g.strokeStyle=`rgba(80,80,90,${a*.35})`;g.lineWidth=(6+Math.random()*8)*Q;g.stroke();
+        path();g.strokeStyle=`rgba(60,60,70,${a})`;g.lineWidth=(.6+Math.random()*1.4)*Q;g.stroke()}}
     g.strokeStyle="rgba(0,0,0,.16)";g.lineWidth=2*Q;for(let i=0;i<=2;i++){g.beginPath();g.moveTo(i*N/2,0);g.lineTo(i*N/2,N);g.moveTo(0,i*N/2);g.lineTo(N,i*N/2);g.stroke()}
-  }else if(kind==="concrete"){noise(5000,.06,4);noise(300,.04,30)}
+  }else if(kind==="concrete"){noise(5000,.06,4);noise(300,.04,30);blotch(30,.045,60,160)}
   else if(kind==="grain"){
     for(let y=0;y<N;y+=Q){const v=228+Math.sin(y*.018)*10+Math.random()*8|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,N,Q)}
     g.lineCap="round";for(let k=0;k<140;k++){g.strokeStyle=`rgba(70,45,20,${.04+Math.random()*.09})`;g.lineWidth=(.5+Math.random()*1.8)*Q;g.beginPath();
@@ -45,9 +66,17 @@ function baseTex(kind){
       g.save();g.translate(N*x,0);g.transform(1,0,-.45,1,0,0);g.fillStyle="#fff";g.fillRect(0,0,N*w,N);g.restore()});g.globalAlpha=1;
   }else if(kind==="fabric"){for(let y=0;y<N;y+=4*Q){g.fillStyle=`rgba(0,0,0,${.05+Math.random()*.03})`;g.fillRect(0,y,N,1.4*Q)}
     for(let x=0;x<N;x+=4*Q){g.fillStyle=`rgba(255,255,255,${.06+Math.random()*.04})`;g.fillRect(x,0,1.4*Q,N)}noise(3000,.05,2)}
-  else{for(let i=0;i<70;i++){g.fillStyle=`rgba(${Math.random()<.5?"0,0,0":"255,255,255"},.03)`;g.beginPath();g.arc(Math.random()*N,Math.random()*N,(40+Math.random()*120)*Q,0,7);g.fill()}
-    g.lineCap="round";for(let i=0;i<42000;i++){const x=Math.random()*N,y=Math.random()*N,a=Math.random()*6.28,l=(2+Math.random()*3)*Q;
-      g.strokeStyle=`rgba(${Math.random()<.55?"0,0,0":"255,255,255"},${.05+Math.random()*.1})`;g.lineWidth=Q;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}}
+  else if(kind==="drape"){   /* curtain folds: soft light and dark columns, whole waves so it tiles */
+    for(let x=0;x<N;x+=Q){const v=224+Math.sin(x/N*Math.PI*8)*24+Math.sin(x/N*Math.PI*22)*5+Math.random()*4|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,0,Q,N)}noise(1500,.04,2)}
+  else{blotch(70,.035,40,160);
+    /* carpet fibers: drawn once on a small seamless tile, then repeated. same density as 42,000 strokes across the
+       whole texture, at 1/16 the work (that loop blocked phones for about half a second on first load) */
+    const TS=N/4,tc=document.createElement("canvas");tc.width=tc.height=TS;const tg=tc.getContext("2d");tg.lineCap="round";tg.lineWidth=Q;
+    for(let i=0;i<42000/16;i++){const x=Math.random()*TS,y=Math.random()*TS,a=Math.random()*6.28,l=(2+Math.random()*3)*Q,ex=Math.cos(a)*l,ey=Math.sin(a)*l;
+      tg.strokeStyle=`rgba(${Math.random()<.55?"0,0,0":"255,255,255"},${.05+Math.random()*.1})`;tg.beginPath();
+      for(const ox of[0,-TS,TS])for(const oy of[0,-TS,TS]){const X=x+ox,Y=y+oy;if(Math.max(X,X+ex)<-Q||Math.min(X,X+ex)>TS+Q||Math.max(Y,Y+ey)<-Q||Math.min(Y,Y+ey)>TS+Q)continue;tg.moveTo(X,Y);tg.lineTo(X+ex,Y+ey)}
+      tg.stroke()}
+    g.fillStyle=g.createPattern(tc,"repeat");g.fillRect(0,0,N,N)}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=ANISO;
   return texCache[kind]=t;
 }
@@ -130,6 +159,7 @@ function drawArt(a,i,wh){
   const pv=new THREE.Group(),perp=a.k+a.side*HT;
   if(a.o==="h"){pv.position.set(a.c-cx,FLOOR+a.y,perp-cy);pv.rotation.y=a.side>0?0:Math.PI}
   else{pv.position.set(perp-cx,FLOOR+a.y,a.c-cy);pv.rotation.y=a.side>0?Math.PI/2:-Math.PI/2}
+  if(a.t)wallThing(pv,a,ud,on);else{
   ST={on,bad:false};
   const fc=(FRAMES.find(x=>x[0]===a.frame)||FRAMES[0])[1],fm=mat(fc,.45),fw=.09,dep=.1;
   ST={on:false,bad:false};
@@ -137,7 +167,7 @@ function drawArt(a,i,wh){
   bar(a.w+fw*2,fw,0,a.h/2+fw/2);bar(a.w+fw*2,fw,0,-a.h/2-fw/2);bar(fw,a.h,-a.w/2-fw/2,0);bar(fw,a.h,a.w/2+fw/2,0);
   const back=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),new THREE.MeshStandardMaterial({color:lin("#f4f1ea"),roughness:.9}));back.position.z=.03;back.userData=ud;back.renderOrder=1;pv.add(back);
   const isMir=/mirror/.test(a.n||"");
-  const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(Math.max(.2,a.w-.3),Math.max(.2,a.h-.3)),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;pv.add(pic);
+  const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(Math.max(.2,a.w-.3),Math.max(.2,a.h-.3)),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;pv.add(pic);}
   if(ghost)pv.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.35;o.material.depthWrite=false;o.castShadow=false}});
   artGroup.add(pv);
   if(on||(drag&&drag.art&&drag.i===i)){
@@ -161,7 +191,8 @@ const STYLES={
   couch:[{k:"sofa",n:"sofa",w:7,d:3},{k:"loveseat",n:"loveseat",w:5,d:3},{k:"sectional",n:"sectional",w:8,d:6},{k:"chaise",n:"with chaise",w:8.5,d:5.5},{k:"armchair",n:"armchair",w:3,d:3}],
   table:[{k:"rect",n:"rectangle"},{k:"round",n:"round"},{k:"glass",n:"glass"}],
   lamp:[{k:"column",n:"column"},{k:"arc",n:"arc"},{k:"tripod",n:"tripod"}],
-  tv:[{k:"console",n:"console"},{k:"cabinet",n:"cabinet"}]};
+  tv:[{k:"console",n:"console"},{k:"cabinet",n:"cabinet"}],
+  rug:[{k:"rect",n:"rectangle",w:8,d:5},{k:"round",n:"round"},{k:"runner",n:"runner",w:2.5,d:8}]};
 /* little line drawings for the style tiles (32×20) */
 const STYLE_ICON={platform:"M3 11h26v4H3zM4 7h6v4H4z",upholstered:"M3 11h26v4H3zM3 4h5v7H3z",wood:"M3 11h26v4H3zM3 4h2v11M3 4h5M27 8v7",
   writing:"M3 8h26v2H3zM5 10v7M27 10v7",drawers:"M3 8h26v2H3zM19 10h8v7h-8zM19 13h8M5 10v7",standing:"M5 5h22v2H5zM10 7v9M22 7v9M7 16h6M19 16h6",lshape:"M3 5h26v4H3zM21 9h8v8h-8z",
@@ -173,9 +204,10 @@ const STYLE_ICON={platform:"M3 11h26v4H3zM4 7h6v4H4z",upholstered:"M3 11h26v4H3z
   column:"M12 3h8l2 6H10zM16 9v8M12 17h8",arc:"M8 17h6M11 17V8q0-6 10-5M18 3h7l1 4h-9z",tripod:"M12 3h8l1 5h-10zM16 8l-4 9M16 8l4 9M16 8v9",
   console:"M3 11h26v6H3zM3 14h26M9 3h14v6H9z",bunk:"M4 2v16M28 2v16M4 8h24M4 15h24M6 6h8M6 13h8M22 8v10M25 8v10",
   hutch:"M3 11h26v2H3zM5 13v5M27 13v5M5 2h22v9M5 6h22M16 6v5",chaise:"M3 6h26v5H3zM21 11h8v7h-8zM5 3h22v3H5z",cabinet:"M3 11h26v6H3zM16 11v6M9 3h14v6H9z"};
+STYLE_ICON["rug:rect"]="M3 4h26v12H3zM6 7h20v6H6z";STYLE_ICON["rug:round"]="M6 10a10 6 0 1 0 20 0a10 6 0 1 0-20 0M10 10a6 3 0 1 0 12 0a6 3 0 1 0-12 0";STYLE_ICON["rug:runner"]="M1 7h30v6H1zM4 9h24v2H4z";
 STYLE_ICON["shelf:tall"]="M9 2h14v16H9zM9 6h14M9 10h14M9 14h14M12 6v4M14 6v4M17 10v4";
 const famOf=n=>{n=String(n||"").toLowerCase();
-  if(/desk plant/.test(n))return "plant";if(/bean|desk lamp/.test(n))return null;
+  if(/desk plant|small plant/.test(n))return "plant";if(/bean|desk lamp/.test(n)||isDecor(n))return null;if(/\brug\b|rug$/.test(n))return "rug";
   if(/dog bed|pet bed|wall tv/.test(n))return null;
   if(/couch|sofa|loveseat|sectional|armchair/.test(n))return "couch";if(/chair/.test(n))return null;
   if(/\bbed\b|bed$|^bed/.test(n))return "bed";if(/desk/.test(n))return "desk";if(/dresser|nightstand|chest|sideboard/.test(n))return "dresser";
@@ -200,8 +232,8 @@ function piece(f,i){
   if(pk==="fabric"&&!/rug/.test(n)){const ft=baseTex("fabric");KEEP.add(ft);M.map=ft;soft.map=ft;M.bumpMap=soft.bumpMap=ft;M.bumpScale=soft.bumpScale=.012}
   if(pk==="wood"){const wt=baseTex("grain");KEEP.add(wt);M.map=wt;M.bumpMap=wt;M.bumpScale=.006}
   if(pk==="appliance"){M.roughness=.28;M.metalness=.08}
-  if(/rug/.test(n)){box(g,L,.03,W,0,.015,0,mat(shade(f.c,.22),.98),ud,true);
-    if(L>1.5&&W>1.5){box(g,L-.5,.032,W-.5,0,.016,0,mat(f.c,.98),ud,true);if(L>3&&W>3)box(g,L-.8,.034,W-.8,0,.017,0,mat(tint(f.c,.14),.98),ud,true)}}
+  if(/rug/.test(n))rugPiece(g,f,L,W,ud);
+  else if(isDecor(n)&&!/plant/.test(n))decorPiece(g,f,n,L,W,H,ss,ud,i);
   else if(/wall tv/.test(n)){
     /* flat panel on a wall bracket. hangs at the top of its height, screen faces the room */
     const tw=L,th=Math.min(Math.max(.6,H-1),tw*.58),y0=H-th,bez=mat(f.c,.35);
@@ -364,7 +396,9 @@ function piece(f,i){
     const mx=-sl*.06;box(g,L-.35,mt,W-.2,mx,base+mt/2,0,sheet,ud);
     box(g,L*.66,mt+.08,W-.12,-sl*(L*.17)+mx,base+mt/2+.04,0,M,ud);                         // duvet over the lower 2/3
     box(g,L*.1,mt+.12,W-.1,-sl*(L*.17-L*.33-L*.05)+mx,base+mt/2+.06,0,mat(tint(f.c,.2),.95),ud);   // fold
-    [-1,1].forEach(s=>box(g,1.15,.4,W/2-.35,sl*(L/2-.95),base+mt+.18,s*W/4,pil,ud));
+    if(f.pl!==0){[-1,1].forEach(s=>box(g,1.15,.4,W/2-.35,sl*(L/2-.95),base+mt+.18,s*W/4,pil,ud));
+      if(f.pc){const am=pillowMat(f,i);[-1,1].forEach(s=>{const p=box(g,.25,.75,Math.min(1.5,W/2-.5),sl*(L/2-1.75),base+mt+.42,s*W/4,am,ud);p.rotation.z=-sl*.3})}}   // accent pillows lean on the sleeping ones
+    if(f.th)bedThrow(g,f,L,W,sl,base+mt+.08,ud);
     const hh=st==="upholstered"?3.9:st==="platform"?2.8:3.4;
     if(st==="upholstered"){box(g,.45,hh,W+.3,hb-sl*.22,hh/2,0,fab,ud);for(let r=1;r<=2;r++)for(let c=-2;c<=2;c++)
       cyl(g,.04,.04,.06,hb-sl*.46,hh*(.45+r*.17),c*W/5.5,mat(shade(f.c,.45),.9),ud).rotation.z=Math.PI/2}
@@ -447,7 +481,7 @@ function piece(f,i){
     for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));box(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud);if(H>1.9)box(g,cw-.05,bh,.34,x,1.2+bh/2,ss*(W/2-.5),cm,ud)}
     box(g,D-.2,.42,W-.72,sl*(L/2-D/2),1.0,-ss*.31,cm,ud);                                     // long chaise cushion
     if(H>1.9)box(g,D-.2,bh,.34,sl*(L/2-D/2),1.2+bh/2,ss*(W/2-.5),cm,ud);
-    if(H>1.9){const PC=["#d9b38c","#b8735a","#e9e4da","#7a8b99","#8fa58a"],pm=mat(PC[i%PC.length],.95);{const t=baseTex("fabric");KEEP.add(t);pm.map=t}
+    if(H>1.9&&f.pl!==0){const pm=pillowMat(f,i);
       [[-sl*(L/2-1.15),.1],[sl*(L/2-.75),-.1]].forEach(([x,rz])=>{const p=box(g,.9,.85,.25,x,1.58,ss*(W/2-.8),pm,ud);p.rotation.x=ss*.3;p.rotation.z=rz})}
   }else if(famOf(n)==="couch"&&styleOf(f,"couch")==="sectional"&&W>4){
     const D=3,z0=ss*(W/2-D/2),cm=mat(tint(f.c,.06),.97),bs=mat(shade(f.c,.12),.95);
@@ -462,7 +496,7 @@ function piece(f,i){
     box(g,iL,.75-ft,W-.08,0,(ft+.05+.8)/2,0,mat(shade(f.c,.12),.95),ud);
     box(g,arm?iL:L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud);
     if(ft){const fm=mat("#5a4636",.55);[[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>cyl(g,.06,.045,ft+.06,a*(L/2-.25),(ft+.06)/2,c*(W/2-.25),fm,ud))}
-    if(arm&&H>1.9){const PC=["#d9b38c","#b8735a","#e9e4da","#7a8b99","#8fa58a"],pm=mat(PC[i%PC.length],.95);{const t=baseTex("fabric");KEEP.add(t);pm.map=t}
+    if(arm&&H>1.9&&f.pl!==0){const pm=pillowMat(f,i);
       (iL>2.6?[-1,1]:[0]).forEach(q=>{const p=box(g,.9,.85,.25,q*(iL/2-.6),1.58,ss*(W/2-.8),pm,ud);p.rotation.x=ss*.3;p.rotation.z=-q*.1})}   // throw pillows leaning on the back
     for(let k=0;k<cn;k++){const cx0=-iL/2+.03+cw*(k+.5);
       box(g,cw-.05,.42,W-.72,cx0,1.0,-ss*.26,cm,ud);
@@ -610,7 +644,8 @@ function piece(f,i){
   }else{
     if(/dresser|nightstand|chest|sideboard/.test(n)){
       const st=/nightstand/.test(n)?"night":/sideboard/.test(n)&&!f.s?"low":styleOf(f,"dresser"),fr=-ss,legH=.3,knob=mat("#c9a66b",.3);
-      box(g,L,H-legH,W,0,legH+(H-legH)/2,0,M,ud);box(g,L+.06,.08,W+.06,0,H-.04,0,mat(shade(f.c,.12),.45),ud);
+      /* body stops just under the top board's surface. both used to end at exactly H, and two surfaces in one spot flicker */
+      box(g,L,H-legH-.06,W,0,legH+(H-legH-.06)/2,0,M,ud);box(g,L+.06,.08,W+.06,0,H-.04,0,mat(shade(f.c,.12),.45),ud);
       [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>box(g,.12,legH,.12,a*(L/2-.12),legH/2,c*(W/2-.12),mat(shade(f.c,.3),.5),ud));
       const rows=st==="tall"?5:st==="low"?2:st==="night"?2:3,cols=st==="tall"||st==="night"?1:st==="low"?3:2,gap=.06,fh=(H-legH-.16-gap)/rows,fw=(L-.12-gap)/cols;
       for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=-L/2+.06+gap/2+fw*(c+.5),y=legH+.04+gap/2+fh*(r+.5);
@@ -618,6 +653,7 @@ function piece(f,i){
         const kb=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),knob);kb.position.set(x,y,fr*(W/2+.07));kb.userData=ud;g.add(kb)}
     }else box(g,L,H,W,0,H/2,0,M,ud);
   }
+  if(f.th&&famOf(n)==="couch")couchThrow(g,f,L,W,sl,ss,ud,W>4&&/chaise|sectional/.test(styleOf(f,"couch")));
   if(rot)g.rotation.y=Math.PI/2;
   return g;
 }
