@@ -226,7 +226,7 @@ startEl.innerHTML=`
     </div>
     <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
   </div>
-  <div class="stnote" aria-hidden="true">don't let your place<br>look like this.
+  <div class="stnote" aria-hidden="true">don't let your place <br>look like this.
     <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M95 4C100 40 70 60 30 82"/><path d="M44 83.5 30 82 36 69.5"/></svg></div>
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
