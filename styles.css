@@ -145,6 +145,8 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #card .dots{display:flex;gap:8px;flex-wrap:wrap}
 #card .dot{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--line);position:relative;overflow:hidden}
 #card .dot.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--panel) inset}
+#card .dot.none{background:linear-gradient(135deg,transparent 45%,var(--mute) 45%,var(--mute) 55%,transparent 55%)}
+#card .dot.mix{background:conic-gradient(#d9b38c 0 20%,#b8735a 0 40%,#e9e4da 0 60%,#7a8b99 0 80%,#8fa58a 0)}
 #card .cust{background:conic-gradient(#e5484d,#e8a33a,#f5d90a,#30a46c,#0091ff,#8e4ec6,#e5484d);display:block;cursor:pointer}
 #card .cust input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 #card{max-height:calc(100% - 40px);overflow-y:auto}

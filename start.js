@@ -38,20 +38,23 @@ function cleanPlan(p){
     const o={n:str(f.n||f.name,"item"),x:num(f.x,-200,200,0),y:num(f.y,-200,200,0),w:num(f.w||f.width,.1,60,2),d:num(f.d||f.depth,.1,60,2),h:num(f.h||f.height,.02,12,2.5),c:hex(f.c)||"#8a8f96"};
     ["b","u"].forEach(k=>{if(typeof f[k]==="string")o[k]=f[k].slice(0,4)});if(typeof f.s==="string"&&/^[a-z0-9]{1,16}$/.test(f.s))o.s=f.s;
     if(f.e!=null)o.e=num(f.e,0,12,0);if(f.lock)o.lock=true;
+    if(RUG_PATS.some(p=>p[0]===f.pat))o.pat=f.pat;const pc=hex(f.pc),th=hex(f.th);if(pc)o.pc=pc;if(th)o.th=th;if(f.pl===0)o.pl=0;
     return o});
   const open=(Array.isArray(p.open)?p.open:[]).filter(d=>d&&/^(door|window|opening)$/.test(d.t)&&/^(h|v)$/.test(d.o)).slice(0,80).map(d=>{
     const o={t:d.t,o:d.o,k:num(d.k,-200,200,0),c:num(d.c,-200,200,0),w:num(d.w,.5,40,3),n:str(d.n,d.t)};
     if(d.t==="door"){o.s=d.s<0?-1:1;o.hg=d.hg<0?-1:1;if(d.pair)o.pair=true}
     if(d.nowall||d.t==="opening")o.nowall=!!(d.nowall||/no wall/.test(o.n));
     if(d.lock)o.lock=true;
+    const cu=hex(d.cu);if(cu&&d.t==="window"){o.cu=cu;if(d.cc)o.cc=true}
     return o});
   const FR=FRAMES.map(f=>f[0]);
   const art=(Array.isArray(p.art)?p.art:[]).filter(a=>a&&typeof a==="object"&&/^(h|v)$/.test(a.o)).slice(0,80).map(a=>{
     const o={n:str(a.n,"art"),o:a.o,k:num(a.k,-200,200,0),c:num(a.c,-200,200,0),w:num(a.w,.2,20,2),h:num(a.h,.2,20,2),y:num(a.y,0,12,5),side:a.side<0?-1:1,frame:FR.includes(a.frame)?a.frame:FR[0]};
     if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock)o.lock=true;
+    if(/^(shelf|clock|lights)$/.test(a.t))o.t=a.t;const col=hex(a.col);if(col)o.col=col;
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
-  return {name:str(p.name,"plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};
+  return {name:str(p.name,"Plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};
 }
 /* accepts: a backup file {plans:{...}}, a plan list [..], or one plan {rooms:[..]}. returns clean plans. */
 function readPlans(text){
@@ -210,6 +213,19 @@ async function copyText(t){
 function flash(btn,ok){if(!btn)return;clearTimeout(btn._ft);btn._lbl=btn._lbl||btn.textContent;
   btn.textContent=ok?"copied ✓":"couldn't copy";btn.classList.toggle("ok",ok);btn._ft=setTimeout(()=>{btn.textContent=btn._lbl;btn.classList.remove("ok")},2000)}
 
+/* start card pictures for "build walls with ai" and "open a saved plan": drawn like the template card's mini plan */
+const PIC_AI=`<svg class="mini" viewBox="0 0 120 84" aria-hidden="true">
+  <g opacity=".85"><rect x="14" y="12" width="40" height="60" fill="#b07a52"/><rect x="54" y="12" width="30" height="32" fill="#d9cfc0"/></g>
+  <g class="w"><rect x="14" y="12" width="40" height="60"/><rect x="54" y="12" width="30" height="32"/></g>
+  <rect x="54" y="44" width="30" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3.5 3"/>
+  <path fill="currentColor" d="M101 14l2.6 6.9 6.9 2.6-6.9 2.6-2.6 6.9-2.6-6.9-6.9-2.6 6.9-2.6zM96.5 46l1.5 3.9 3.9 1.5-3.9 1.5-1.5 3.9-1.5-3.9-3.9-1.5 3.9-1.5z"/></svg>`;
+const PIC_FILE=`<svg class="mini" viewBox="0 0 120 84" aria-hidden="true">
+  <path d="M36 8h30l14 14v52a2 2 0 0 1-2 2H36a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" style="fill:var(--panel)"/>
+  <g opacity=".85"><rect x="41" y="30" width="20" height="20" fill="#b07a52"/><rect x="61" y="30" width="13" height="20" fill="#d9cfc0"/><rect x="41" y="50" width="33" height="17" fill="#d8d2c8"/></g>
+  <g class="w"><rect x="41" y="30" width="20" height="20"/><rect x="61" y="30" width="13" height="20"/><rect x="41" y="50" width="33" height="17"/>
+    <path d="M36 8h30l14 14v52a2 2 0 0 1-2 2H36a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"/><path d="M66 8v12a2 2 0 0 0 2 2h12"/></g>
+  <circle cx="84" cy="66" r="11" fill="currentColor"/>
+  <path d="M84 71.5v-11M79.5 65l4.5-4.5 4.5 4.5" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--panel)"/></svg>`;
 /* ---------- ui ---------- */
 const startEl=document.createElement("div");
 startEl.id="start";startEl.hidden=true;
@@ -221,12 +237,12 @@ startEl.innerHTML=`
     <p class="stsub">free. no sign up. right in your browser.</p>
     <div class="stcards">
       <button class="stcard main" data-go="tpl"><span class="stpic">${planSvg(TEMPLATES.listing.make())}</span><b>start from a template</b><span>1-bed, studio, or blank. reshape it after.</span></button>
-      <button class="stcard" data-go="ai"><span class="stpic"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="6" width="34" height="32" rx="2"/><path d="M23 6v14h17M6 24h10"/><path d="M50 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM54 26l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="currentColor" stroke="none"/></svg></span><b>build walls with ai</b><span>describe or sketch your place. ai draws the walls.</span></button>
-      <button class="stcard" data-go="file"><span class="stpic"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 12h16l4 5h28v21H8z"/><path d="M32 33V22M27 26l5-5 5 5"/></svg></span><b>open a saved plan</b><span>load a backup file you saved before.</span></button>
+      <button class="stcard" data-go="ai"><span class="stpic">${PIC_AI}</span><b>build walls with ai</b><span>describe or sketch your place. ai draws the walls.</span></button>
+      <button class="stcard" data-go="file"><span class="stpic">${PIC_FILE}</span><b>open a saved plan</b><span>load a backup file you saved before.</span></button>
     </div>
     <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
   </div>
-  <div class="stnote" aria-hidden="true">don't let your place<br>look like this.
+  <div class="stnote" aria-hidden="true">don't let your place <br>look like this.
     <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M95 4C100 40 70 60 30 82"/><path d="M44 83.5 30 82 36 69.5"/></svg></div>
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
@@ -279,7 +295,7 @@ function done(n,how){startEl.hidden=true;msg(`${how} — ${n} plan${n>1?"s":""} 
 
 startEl.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]"),tp=e.target.closest("[data-tpl]");if(go&&go.tagName==="A")e.preventDefault();
-  if(tp){const t=TEMPLATES[tp.dataset.tpl];done(addPlans([Object.assign({name:t.label},t.make())]),"started from "+t.label);return}
+  if(tp){const t=TEMPLATES[tp.dataset.tpl];done(addPlans([Object.assign({name:t.label[0].toUpperCase()+t.label.slice(1)},t.make())]),"started from "+t.label);return}
   if(!go)return;
   const g=go.dataset.go;
   if(g==="home")pane("stHome");
