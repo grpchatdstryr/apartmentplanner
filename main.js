@@ -295,6 +295,29 @@ function overlapBy(f,g){   // how deep two pieces overlap (the smallest push tha
   for(const P of[A,B])for(let i=0;i<2;i++){const ax=P[i+1][0]-P[i][0],ay=P[i+1][1]-P[i][1],l=Math.hypot(ax,ay)||1,nx=ax/l,ny=ay/l;
     const a=A.map(q=>q[0]*nx+q[1]*ny),b=B.map(q=>q[0]*nx+q[1]*ny);m=Math.min(m,Math.min(Math.max(...a),Math.max(...b))-Math.max(Math.min(...a),Math.min(...b)))}
   return m}
+/* ---------- will it fit through the door ----------
+   movers carry a piece so one side goes through last. it fits if the other two sides fit the door's clear opening:
+   across the width and up the height. three ways, easiest first: as it sits, tipped on its back, stood on end.
+   clear opening = door width minus the open door and its stops (2″, 3½″ for a pair) by 80″ tall (less under a low
+   ceiling). checked against the widest door into its room and the widest door in from outside. hallway turns are not */
+const BUILTIN=/tub|toilet|vanity|counter|peninsula|sink|stove|shower/i;
+const fitsCheck=f=>!isRug(f)&&!isTop(f)&&!isMount(f)&&!BUILTIN.test(f.n||"")&&Math.max(f.w,f.d,f.h)>=2.5;
+const doorClear=d=>({w:d.w-(d.pair?3.5:2)/12,h:Math.min(80/12,CH-.35)});
+function doorRooms(d){const e=.3,[x,y]=d.o==="h"?[d.c,d.k]:[d.k,d.c];return d.o==="h"?[roomAt(x,y-e),roomAt(x,y+e)]:[roomAt(x-e,y),roomAt(x+e,y)]}
+function fitThrough(f,d){const{w:W,h:H}=doorClear(d),s=Math.min(f.w,f.d),L=Math.max(f.w,f.d);
+  const end=f.h<L?"stood on end":"on its side",ways=[["as it sits",s,f.h],["as it sits",L,f.h],["tipped on its back",f.h,s],["tipped on its back",L,s],[end,Math.min(f.h,s),L],[end,Math.max(f.h,s),L]];   // [how, across, up], easiest first
+  let best=null;for(const[how,a,u]of ways){const room=Math.min(W-a,H-u);if(room>=0)return{ok:true,how,room,d};if(!best||room>best.room)best={ok:false,how,room,d}}
+  return best}
+function doorFit(f){if(!fitsCheck(f))return null;const p=plan(),rm=roomAt(f.x+f.w/2,f.y+f.d/2);if(!rm)return null;
+  const doors=(p.open||[]).filter(d=>d.t==="door"),wid=(a,b)=>doorClear(b).w-doorClear(a).w;
+  const own=doors.filter(d=>doorRooms(d).includes(rm)).sort(wid)[0],out=doors.filter(d=>doorRooms(d).includes(undefined)).sort(wid)[0];
+  const res=[out&&{...fitThrough(f,out),where:"in from outside"},own&&own!==out&&{...fitThrough(f,own),where:"into this room"}].filter(Boolean);
+  if(!res.length)return null;return res.sort((a,b)=>(a.ok-b.ok)||(a.room-b.room))[0]}   // the hardest door decides
+const inchTxt=v=>{const t=Math.round(v*24)/2;return(t%1?(Math.floor(t)||"")+"½":String(t))+"″"};
+function fitBadge(f){const r=doorFit(f);if(!r)return"";const dw=inchTxt(r.d.w);
+  if(!r.ok)return`<p class="fit no" title="checked against the clear opening of a ${dw} door: about ${inchTxt(doorClear(r.d).w)} wide by ${inchTxt(doorClear(r.d).h)} tall. corners in hallways are not checked">won't fit through the ${dw} door ${r.where}: ${inchTxt(-r.room)} too big any way you turn it</p>`;
+  const tip=r.how==="as it sits"?"":` if it's ${r.how}`,tight=r.room<1/12;
+  return`<p class="fit ${tight?"tight":"ok"}" title="checked against the clear opening of a ${dw} door: about ${inchTxt(doorClear(r.d).w)} wide by ${inchTxt(doorClear(r.d).h)} tall. corners in hallways are not checked">${tight?`tight: ${inchTxt(r.room)} to spare through the ${dw} door ${r.where}${tip}`:`fits through the doors${tip}`}</p>`}
 function clashes(){
   DOOR_HIT=new Set();
   const p=plan(),bad=new Set(),pad=.3;
@@ -1307,7 +1330,7 @@ function renderCard(){
   }
   if(sel.k==="furn"){
     c.innerHTML=top+`${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}${num("h","height")}</div>
-      ${BAD_SET.has(sel.i)?'<p class="bad">overlaps something or pokes through a wall</p>':""}
+      ${BAD_SET.has(sel.i)?'<p class="bad">overlaps something or pokes through a wall</p>':""}${fitBadge(o)}
       ${styleRow(o)}<h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>${decorRows(o)}
       ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"copy","","duplicate · key D")}${B("del",I.del,"delete","bad")}</div>
       <div class="turn" title="${TOUCH?"slide to turn it, or type an exact angle":"drag to turn it · hold shift for 15° steps · or type an exact angle"}"><span>turn</span><input type="range" min="0" max="359" step="1" data-t="turn" value="${turnOf(o)}" aria-label="turn"><label class="deg"><input type="number" min="0" max="359" step="1" inputmode="numeric" data-t="turnN" value="${turnOf(o)}" aria-label="angle in degrees">°</label></div>
