@@ -42,3 +42,7 @@ the share button packs the current plan into the link after `#plan=` (json → d
 ## deploy
 
 cloudflare pages, connected to this repo. no build command, output folder `/`.
+
+## license
+
+mit, see `LICENSE`. three.js (`vendor/`) is mit too, see `vendor/LICENSE-three.txt`. the fonts are sil open font license, see `fonts/`.
