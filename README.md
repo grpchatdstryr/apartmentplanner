@@ -17,12 +17,15 @@ python3 -m http.server 8000
 |---|---|
 | `index.html` | page layout and link-preview tags |
 | `main.js` | plans, rooms, furniture, saving, ui |
-| `shapes.js` | 3d furniture models |
+| `shapes.js` | 3d furniture models and the textures (drawn in code, no image files) |
+| `decor.js` | tabletop decor, wall shelves, clocks, string lights |
 | `walk.js` | first-person walk mode |
+| `sun.js` | time of day: light through the windows by time and season |
 | `start.js` | start screen: templates, open file, set up with ai |
 | `fonts/` | inter + inter tight (variable woff2, sil open font license), hosted here so the page makes no google request |
 | `vendor/` | three.js r128 + orbit controls, copied in so the site needs no cdn |
-| `_headers` | security headers for cloudflare pages |
+| `_headers` | security and cache headers, read by cloudflare |
+| `og.png`, icons, `manifest.webmanifest` | link preview picture, app icons, add to home screen |
 | `plans/` | **git-ignored.** personal plan backups. open one with backup → open file |
 | `styles.css` | look and feel |
 
@@ -40,4 +43,8 @@ the share button packs the current plan into the link after `#plan=` (json → d
 
 ## deploy
 
-cloudflare pages, connected to this repo. no build command, output folder `/`.
+cloudflare, connected to this repo: `main` deploys to apartmentplanner.org as a worker named `apartmentplanner` serving these files as static assets. no build step. nothing runs on a server.
+
+## license
+
+mit, see `LICENSE`. three.js (`vendor/`) is mit too, see `vendor/LICENSE-three.txt`. the fonts are sil open font license, see `fonts/`.

@@ -3,7 +3,7 @@
    starting over never deletes: every choice adds new plan(s) next to the old ones. */
 
 const TEMPLATES={
-  listing:{label:"1 bed / 1 bath",sub:"a furnished one bedroom",make:()=>clone(LISTING)},
+  listing:{label:"1 bed / 1 bath",sub:"a furnished one bedroom",make:()=>fixPlan(clone(LISTING))},
   studio:{label:"studio",sub:"open room + bath + kitchen nook",make:()=>({
     rooms:[
       {n:"bath",x:0,y:0,w:8,d:8,f:"tile",c:"#eceef0"},
@@ -22,6 +22,9 @@ const TEMPLATES={
     open:[{t:"door",o:"h",k:0,c:6,w:3,s:1,hg:-1,n:"front door"}]})}
 };
 
+/* templates are written as inside sizes: give the walls their thickness when one is made */
+Object.values(TEMPLATES).forEach(t=>{const mk=t.make;t.make=()=>expandPlan(mk())});
+
 /* ---------- import: one checker for files, pasted text and ai answers ---------- */
 const num=(v,lo,hi,def)=>{v=parseFloat(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):def};
 const str=(v,def)=>String(v==null||v===""?def:v).slice(0,40);
@@ -31,34 +34,45 @@ function cleanPlan(p){
   const rooms=p.rooms.filter(r=>r&&typeof r==="object").slice(0,60).map(r=>{
     const o={n:str(r.n||r.name,"room"),x:num(r.x,-200,200,0),y:num(r.y,-200,200,0),w:num(r.w||r.width,1,200,10),d:num(r.d||r.depth,1,200,10)};
     const f=String(r.f||r.floor||"");if(FLOORS.includes(f))o.f=f;
-    const c=hex(r.c);if(c)o.c=c;const wc=hex(r.wc);if(wc)o.wc=wc;if(r.lock)o.lock=true;if(r.u==="ft"||r.u==="in")o.u=r.u;
+    const c=hex(r.c);if(c)o.c=c;const wc=hex(r.wc);if(wc)o.wc=wc;if(r.aw&&typeof r.aw==="object"){const aw={};["N","E","S","W"].forEach(k=>{const v=hex(r.aw[k]);if(v)aw[k]=v});if(Object.keys(aw).length)o.aw=aw}if(r.lock!=null)o.lock=!!r.lock;if(r.u==="ft"||r.u==="in")o.u=r.u;
     return o});
   if(!rooms.length)return null;
   const furn=(Array.isArray(p.furn)?p.furn:[]).filter(f=>f&&typeof f==="object").slice(0,300).map(f=>{
     const o={n:str(f.n||f.name,"item"),x:num(f.x,-200,200,0),y:num(f.y,-200,200,0),w:num(f.w||f.width,.1,60,2),d:num(f.d||f.depth,.1,60,2),h:num(f.h||f.height,.02,12,2.5),c:hex(f.c)||"#8a8f96"};
     ["b","u"].forEach(k=>{if(typeof f[k]==="string")o[k]=f[k].slice(0,4)});if(typeof f.s==="string"&&/^[a-z0-9]{1,16}$/.test(f.s))o.s=f.s;
-    if(f.e!=null)o.e=num(f.e,0,12,0);if(f.lock)o.lock=true;
+    if(f.e!=null)o.e=num(f.e,0,12,0);if(f.lock!=null)o.lock=!!f.lock;
     if(RUG_PATS.some(p=>p[0]===f.pat))o.pat=f.pat;const pc=hex(f.pc),th=hex(f.th);if(pc)o.pc=pc;if(th)o.th=th;if(f.pl===0)o.pl=0;
+    if(typeof f.a==="number"&&isFinite(f.a)){const t=Math.round(num(f.a,-45,45,0)*10)/10;if(t)o.a=t}
     return o});
   const open=(Array.isArray(p.open)?p.open:[]).filter(d=>d&&/^(door|window|opening)$/.test(d.t)&&/^(h|v)$/.test(d.o)).slice(0,80).map(d=>{
     const o={t:d.t,o:d.o,k:num(d.k,-200,200,0),c:num(d.c,-200,200,0),w:num(d.w,.5,40,3),n:str(d.n,d.t)};
     if(d.t==="door"){o.s=d.s<0?-1:1;o.hg=d.hg<0?-1:1;if(d.pair)o.pair=true}
     if(d.nowall||d.t==="opening")o.nowall=!!(d.nowall||/no wall/.test(o.n));
-    if(d.lock)o.lock=true;
+    if(d.lock!=null)o.lock=!!d.lock;
     const cu=hex(d.cu);if(cu&&d.t==="window"){o.cu=cu;if(d.cc)o.cc=true}
     return o});
   const FR=FRAMES.map(f=>f[0]);
   const art=(Array.isArray(p.art)?p.art:[]).filter(a=>a&&typeof a==="object"&&/^(h|v)$/.test(a.o)).slice(0,80).map(a=>{
     const o={n:str(a.n,"art"),o:a.o,k:num(a.k,-200,200,0),c:num(a.c,-200,200,0),w:num(a.w,.2,20,2),h:num(a.h,.2,20,2),y:num(a.y,0,12,5),side:a.side<0?-1:1,frame:FR.includes(a.frame)?a.frame:FR[0]};
-    if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock)o.lock=true;
+    if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock!=null)o.lock=!!a.lock;if(a.nomat===true)o.nomat=true;if(typeof a.mt==="number"&&isFinite(a.mt))o.mt=num(a.mt,1/24,5,.25);
     if(/^(shelf|clock|lights)$/.test(a.t))o.t=a.t;const col=hex(a.col);if(col)o.col=col;
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
-  return {name:str(p.name,"Plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};
+  const out={name:str(p.name,"Plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};if(p.iw)out.iw=1;{const n=Math.round(num(p.nor,0,359,0)/45)*45%360;if(n)out.nor=n}
+  const pt=q=>{const o={x:num(q.x,-200,200,0),y:num(q.y,-200,200,0)};if(q.h!=null&&isFinite(q.h))o.h=num(q.h,0,30,0);if(q.snap)o.snap=true;return o};
+  const face=w=>w&&typeof w==="object"&&(w.o==="h"||w.o==="v")&&(w.s===1||w.s===-1)?{o:w.o,k:num(w.k,-200,200,0),s:w.s}:null;   // wall tape: which wall face it lies on
+  const tape=(Array.isArray(p.tape)?p.tape:[]).filter(L=>L&&L.a&&L.b&&typeof L.a==="object"&&typeof L.b==="object").slice(0,100).map(L=>{
+    const o={a:pt(L.a),b:pt(L.b)};if(/^[rbg]$/.test(L.c))o.c=L.c;if(L.laser)o.laser=true;const w=face(L.w);if(w)o.w=w;return o}).filter(L=>Math.hypot(L.a.x-L.b.x,L.a.y-L.b.y,(L.a.h||0)-(L.b.h||0))>.05);
+  if(tape.length)out.tape=tape;   // pinned tape lines
+  return out;
 }
 /* accepts: a backup file {plans:{...}}, a plan list [..], or one plan {rooms:[..]}. returns clean plans. */
 function readPlans(text){
-  text=String(text||"").trim().replace(/^```[a-z]*\s*/i,"").replace(/```\s*$/,"");
+  text=String(text||"").trim();
+  /* the ai writes a short check list, then a code block: use the block that has rooms in it */
+  const blocks=[...text.matchAll(/```[a-z]*\s*([\s\S]*?)```/gi)].map(m=>m[1]);
+  const blk=blocks.find(b=>/"rooms"|"plans"/.test(b))||blocks.find(b=>/[{[]/.test(b));
+  if(blk)text=blk.trim();else text=text.replace(/^```[a-z]*\s*/i,"").replace(/```\s*$/,"");
   if(text.length>1e6)throw new Error("too big (over 1 MB)");
   const s=text.indexOf("{"),a=text.indexOf("[");
   if(s<0&&a<0)throw new Error("no json found");
@@ -70,82 +84,97 @@ function readPlans(text){
   return out;
 }
 /* adds plans as new copies. on a fresh first visit it swaps out the untouched starter plan. */
-function addPlans(list,suffix){
+function addPlans(list){
   if(PREVIEW){PREVIEW=null;cam.clearViewOffset();cam.updateProjectionMatrix();if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}}
   if(FRESH){P={};FRESH=false}
   let first=null;
-  list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:(p.name+(suffix||"")).slice(0,40)}));first=first||id});
-  cur=first;sel=null;hist=[];redo=[];
+  list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:bareName(p.name)}));first=first||id});
+  cur=first;tidyPlans();sel=null;hist=[];redo=[];   // no "(file)" tags; a plan you already have isn't added twice
   planUI();persist();persistLocal();build();frame(false);renderCard();renderSizes();
   return list.length;
 }
 
 /* ---------- ai prompt the visitor copies into their own ai ---------- */
-const AI_PROMPT=`You are converting an apartment floor plan into JSON for a 3D planner. Accuracy of walls matters more than anything else.
+const AI_PROMPT=`You are turning an apartment floor plan into JSON for a 3D planner. The walls must be accurate to the inch, so work slowly and check your numbers.
 
-WHAT TO DRAW
-- Only rooms (walls) and doors. NO furniture, NO windows, NO appliances, NO decor. I add those myself.
-- Every space with walls is a room: bedrooms, bathrooms, kitchen, living, dining, hallways, closets, walk-in closets, pantry, laundry, entry.
-- Balconies and patios count as rooms too (name them "balcony" or "patio").
+ONLY THE FLOOR PLAN
+- Draw only rooms (walls), doors, and open gaps between rooms.
+- NO furniture, NO appliances, NO cabinets or counters, NO fixtures (tub, toilet, sink), NO windows, NO decor. I add those myself.
+- Only this one unit and one floor. Skip the building hallway, stairs, elevator, parking and anything outside the unit. A private balcony or patio counts as a room.
+- If the picture shows more than one floor or unit, do the one I name. If I name none, do the first one and say which in your check list.
 
-COORDINATES
-- Units are feet. Use numbers, not strings. Round to the nearest 0.25 ft.
-- Origin (0,0) is the TOP-LEFT corner of the whole apartment. x grows to the RIGHT, y grows DOWN.
-- Draw the plan the way the picture shows it: top of the picture = small y.
+UNITS AND COORDINATES
+- Feet, as numbers with up to 2 decimals. Turn inches into decimals: 1″=.08 2″=.17 3″=.25 4″=.33 5″=.42 6″=.5 7″=.58 8″=.67 9″=.75 10″=.83 11″=.92. Example: 11'7" = 11.58.
+- Origin (0,0) is the TOP-LEFT corner of the whole unit. x grows to the RIGHT, y grows DOWN.
+- Keep the picture's orientation: top of the picture = small y. Do not rotate or mirror it.
 
 ROOMS
 - Each room is a rectangle: { "n": name, "x": left edge, "y": top edge, "w": width (left to right), "d": depth (top to bottom), "f": floor }
-- An L-shaped or odd room = split it into 2+ rectangles with the same name plus " 2", and join them with a "nowall" opening (see below).
-- Rooms must NEVER overlap.
-- Neighbor rooms must touch EXACTLY. If the bedroom's right edge is x = 11.5, the room next to it starts at x = 11.5. No gaps, no overlaps.
-- Ignore wall thickness. Measure to the middle of each wall.
+- Every walled space is a room: bedrooms, bathrooms, kitchen, living, dining, hallways, closets, walk-in closets, pantry, laundry, entry, balcony.
+- An L-shaped or odd room: split it into 2+ rectangles with the same name plus " 2", and join them with a "nowall" opening along their whole shared edge.
+- Rooms must NEVER overlap. Neighbor rooms must touch EXACTLY: if the bedroom's right edge is x = 11.58, the room next to it starts at x = 11.58.
+- Ignore wall thickness: rooms touch with no gap, and the planner adds the walls itself. Use the sizes printed on the plan as they are (they are inside sizes, wall to wall).
 - "f" is one of: ${FLOORS.join(", ")}. Typical: bath/laundry = tile, kitchen/entry = vinyl or wood, bedrooms = carpet.
+
+READING SIZES (where most mistakes happen)
+- A label like 11'7" x 13'2" is usually width x depth as drawn (left-right first). Check it against the drawing: the bigger number must go with the longer side you see. If it doesn't, swap them.
+- Use every printed size exactly. Never round a printed size to a "nice" number.
+- Rooms with no printed size (halls, closets, small baths): work them out from their neighbors so every row and column of rooms adds up.
+- If the plan shows the unit's overall outside size, every full row and column must add up to it.
+- No printed sizes: use the sizes I give. If I give one (example: "living room is 12 ft wide"), scale the WHOLE plan from it. With none at all, scale from a normal interior door = 2.67 ft (32″) wide, and say so in your check list.
+- A hand sketch: trust the numbers written on it over how it looks. Only photos of rooms: use them to see which rooms connect and where the doors are, and my numbers for sizes.
 
 DOORS AND OPEN GAPS ("open" list)
 - { "t": "door", "o": "h" or "v", "k": wall position, "c": center of the door along the wall, "w": door width, "n": name }
 - "o": "h" = the door sits in a HORIZONTAL wall (a wall running left-right). Then k = that wall's y, and c = the door's center x.
 - "o": "v" = the door sits in a VERTICAL wall (a wall running top-bottom). Then k = that wall's x, and c = the door's center y.
 - k MUST equal an edge of a room exactly (a room's y, y+d, x or x+w).
-- The whole door must fit on that wall: c - w/2 and c + w/2 stay inside the wall.
-- Normal door w = 2.5 to 3. Front door = 3. Closet doors 2 to 5 (double doors are fine as one wide door).
-- Where two rooms connect with NO wall (open kitchen, archway, hall opening), use { "t": "opening", "o": ..., "k": ..., "c": ..., "w": gap width, "nowall": true, "n": "kitchen to living (no wall)" }. If the whole shared wall is open, w = full length of that shared wall.
+- The whole door must fit on that wall: c - w/2 and c + w/2 stay inside the wall. Place c where the picture shows the door, not just the middle of the wall.
+- Door widths: use what is drawn. Normal interior door 2.5 to 2.83 (30″ to 34″). Front door 3. Closets 2 to 6 (double or sliding doors = one wide door).
+- Where two rooms connect with NO wall (open kitchen, archway, hall opening), use { "t": "opening", "o": ..., "k": ..., "c": ..., "w": gap width, "nowall": true, "n": "kitchen to living (no wall)" }. If the whole shared wall is open, w = the full length of that shared wall.
 - Every room needs at least one door or opening. The front door goes on an outside wall.
 
-SCALE
-- If I give a real measurement (example: "living room is 12 ft wide"), scale the WHOLE plan from it.
-- If the picture lists sizes like 11'6" x 15', use them: 11'6" = 11.5.
-- If there is no size at all, assume a normal interior door is 3 ft wide and scale from that.
-- If I send a hand-drawn sketch instead of a floor plan, trust the numbers written on it over how the drawing looks.
-- If I only send photos of rooms (no floor plan): use them to see which rooms connect and where doors are, and use my measurements for sizes. Photos alone are not good for sizes.
+HOW TO WORK
+1. List every room with its printed size (or "none").
+2. Place the rooms row by row, left to right, top to bottom, adding up x and y as you go.
+3. Work out the rooms with no size from their neighbors.
+4. Place every door and opening.
 
-BEFORE YOU ANSWER, CHECK
-1. No two rooms overlap.
-2. Every shared wall lines up exactly.
-3. Every door's k is a real room edge and the door fits on that wall.
-4. Total area looks right for the apartment (example: a 1 bed is often 600 to 900 sq ft).
-Fix anything that fails, then answer.
+CHECK BEFORE YOU ANSWER (fix anything that fails, then check again)
+1. Each room's w and d match its printed size, the right way round.
+2. No two rooms overlap, and every shared wall lines up exactly.
+3. Each full row and column adds up (to the outside size, if shown).
+4. Every door's k is a real room edge, and the whole door fits on that wall.
+5. Every room has a door or opening, and the front door is on an outside wall.
+6. The total area is close to the listing's square feet (if shown).
 
 ANSWER FORMAT
-Put the JSON object inside ONE code block marked json (start it with \`\`\`json and end it with \`\`\`), so I can copy it with the code block's copy button.
-Nothing before or after the code block. No comments inside the JSON, no trailing commas.
+1. A short check list: one line per room, "name: printed size -> w x d", then one line for any guess you made. Nothing else.
+2. Then the JSON inside ONE code block marked json (start it with \`\`\`json and end it with \`\`\`), so I can copy it with the code block's copy button. No comments inside the JSON, no trailing commas.
 
 EXAMPLE answer (a small 1 bed):
+living: 14' x 12' -> 14 x 12
+kitchen: 8'6" x 12' -> 8.5 x 12
+bedroom: 11'7" x 11' -> 11.58 x 11
+bath: none -> 10.92 x 6 (fills the row to 22.5)
+closet: none -> 10.92 x 5
+guesses: none
 \`\`\`json
 {
   "name": "my place",
   "rooms": [
     { "n": "living", "x": 0, "y": 0, "w": 14, "d": 12, "f": "wood" },
-    { "n": "kitchen", "x": 14, "y": 0, "w": 8, "d": 12, "f": "vinyl" },
-    { "n": "bedroom", "x": 0, "y": 12, "w": 12, "d": 11, "f": "carpet" },
-    { "n": "bath", "x": 12, "y": 12, "w": 10, "d": 6, "f": "tile" },
-    { "n": "closet", "x": 12, "y": 18, "w": 10, "d": 5, "f": "carpet" }
+    { "n": "kitchen", "x": 14, "y": 0, "w": 8.5, "d": 12, "f": "vinyl" },
+    { "n": "bedroom", "x": 0, "y": 12, "w": 11.58, "d": 11, "f": "carpet" },
+    { "n": "bath", "x": 11.58, "y": 12, "w": 10.92, "d": 6, "f": "tile" },
+    { "n": "closet", "x": 11.58, "y": 18, "w": 10.92, "d": 5, "f": "carpet" }
   ],
   "open": [
     { "t": "door", "o": "h", "k": 0, "c": 7, "w": 3, "n": "front door" },
     { "t": "opening", "o": "v", "k": 14, "c": 6, "w": 12, "nowall": true, "n": "living to kitchen (no wall)" },
-    { "t": "door", "o": "h", "k": 12, "c": 6, "w": 2.75, "n": "bedroom door" },
+    { "t": "door", "o": "h", "k": 12, "c": 6, "w": 2.67, "n": "bedroom door" },
     { "t": "door", "o": "h", "k": 12, "c": 17, "w": 2.5, "n": "bath door" },
-    { "t": "door", "o": "v", "k": 12, "c": 20.5, "w": 2.5, "n": "closet door" }
+    { "t": "door", "o": "v", "k": 11.58, "c": 20.5, "w": 2.5, "n": "closet door" }
   ]
 }
 \`\`\`
@@ -155,7 +184,7 @@ MY APARTMENT
 
 /* ---------- auto-fix for ai layouts: snap small gaps, move to 0,0, put doors on real walls ---------- */
 function fixLayout(p){
-  const R=p.rooms,fixed=[],q=v=>Math.round(v*4)/4;
+  const R=p.rooms,fixed=[],q=v=>Math.round(v*12)/12;   // to the inch
   R.forEach(r=>{r.x=q(r.x);r.y=q(r.y);r.w=Math.max(1,q(r.w));r.d=Math.max(1,q(r.d))});
   // line up edges that are almost touching: group nearby edge values, move every member onto one shared line
   const snap=axis=>{const a=axis?"y":"x",z=axis?"d":"w",E=[];
@@ -240,13 +269,13 @@ startEl.innerHTML=`
       <button class="stcard" data-go="ai"><span class="stpic">${PIC_AI}</span><b>build walls with ai</b><span>describe or sketch your place. ai draws the walls.</span></button>
       <button class="stcard" data-go="file"><span class="stpic">${PIC_FILE}</span><b>open a saved plan</b><span>load a backup file you saved before.</span></button>
     </div>
-    <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a></p>
+    <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a> · <a href="mailto:feedback@apartmentplanner.org?subject=apartment%20planner%20feedback">send feedback</a></p>
   </div>
   <div class="stnote" aria-hidden="true">don't let your place <br>look like this.
     <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M95 4C100 40 70 60 30 82"/><path d="M44 83.5 30 82 36 69.5"/></svg></div>
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
-    <div class="stg">${Object.entries(TEMPLATES).map(([k,t])=>{const p=t.make();const a=p.rooms.reduce((n,r)=>n+r.w*r.d,0);
+    <div class="stg">${Object.entries(TEMPLATES).map(([k,t])=>{const p=t.make();const a=p.rooms.reduce((n,r)=>n+ISZ(r.w)*ISZ(r.d),0);
       return `<button class="stc tp" data-tpl="${k}"><span class="stm">${planSvg(p)}</span><b>${esc(t.label)}</b><span>${esc(t.sub)}</span><em>${Math.round(a)} sq ft · ${p.rooms.length} room${p.rooms.length>1?"s":""}</em></button>`}).join("")}</div>
   </div>
   <div id="stAi" class="stp" hidden>
@@ -288,7 +317,10 @@ addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
   const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
 new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
-function openStart(){showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
+/* the start screen is see-through, so close every panel and box first or they show behind it */
+function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openSizes(false);openHelp(false);
+  ["shareBox","backupBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});sel=null;renderCard()}
+function openStart(){closeAll();showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
 function closeStart(){if(FRESH)return;startEl.hidden=true}
 function done(n,how){startEl.hidden=true;msg(`${how} — ${n} plan${n>1?"s":""} added to the plan menu`)}
@@ -311,8 +343,8 @@ $("stCopy").onclick=async e=>{const b=e.currentTarget,ok=await copyText(AI_PROMP
 $("stBuild").onclick=()=>{
   try{let note={fixed:0,dropped:0};
     const list=readPlans($("stAns").value).map(p=>{Object.assign(p,{furn:[],art:[],open:p.open.filter(d=>d.t!=="window")});
-      const r=fixLayout(p);note.fixed+=r.fixed;note.dropped+=r.dropped;return p});
-    const n=addPlans(list," (ai)");$("stAns").value="";startEl.hidden=true;if(innerWidth>700)openSizes(true);   // phones: the size table would cover the new walls
+      const r=fixLayout(p);note.fixed+=r.fixed;note.dropped+=r.dropped;if(!p.iw)expandPlan(p);return p});
+    const n=addPlans(list);$("stAns").value="";startEl.hidden=true;if(innerWidth>700)openSizes(true);   // phones: the size table would cover the new walls
     msg(`walls built${note.fixed?` · lined up ${note.fixed} room${note.fixed>1?"s":""}`:""}${note.dropped?` · removed ${note.dropped} door${note.dropped>1?"s":""} not on a wall`:""} · check the sizes`)}
   catch(err){$("stErr").textContent="that didn't load: "+(err.message||"not valid json")+". ask the ai for json only, then paste again.";$("stErr").hidden=false}
 };
@@ -325,9 +357,15 @@ $("plan").onchange=e=>{
   if(e.target.value==="__new"){e.target.value=cur;openStart();return}
   cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
 
+/* the apartment name rides along in backups and share links. it's taken only when yours is still the default
+   (or you have no plans yet), so opening a friend's link never renames your apartment */
+const homeOf=txt=>{try{return String(JSON.parse(txt).home||"")}catch(_){return ""}};
+function takeHome(h){h=String(h||"").trim().slice(0,40);if(!h||h===HOME||!(FRESH||isDefHome(HOME)))return false;
+  HOME=h;try{localStorage.setItem("apt3d-home",HOME)}catch(e){}if(db&&remoteReady)db.doc("meta/home").set({name:HOME}).catch(()=>{});showHome();return true}
+
 /* open file: goes through the same checker, adds copies */
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{if(f.size>1e6)throw 0;done(addPlans(readPlans(await f.text())," (file)"),"file opened")}catch(_){msg("that file did not load")}};
+  try{if(f.size>1e6)throw 0;const txt=await f.text(),list=readPlans(txt);takeHome(homeOf(txt));done(addPlans(list),"file opened")}catch(_){msg("that file did not load")}};
 
 /* room sizes → copy: same helper */
 $("copy").onclick=async e=>{const b=e.currentTarget,ok=await copyText($("js").value);flash(b,ok);if(ok)msg("copied");else{$("js").select();msg(COPYK+" to copy")}};
@@ -358,7 +396,7 @@ async function openFromHash(){
   history.replaceState(null,"",location.pathname+location.search);   // so a reload doesn't add it twice
   try{const txt=await unpackPlan(decodeURIComponent(h[1]));let home="";try{home=String(JSON.parse(txt).home||"").trim().slice(0,40)}catch(_){}
     const list=readPlans(txt),pn=list[0].name;
-    addPlans(list,home?` · ${home}`:" (shared)");startEl.hidden=true;
+    takeHome(home);addPlans(list);startEl.hidden=true;
     msg(`opened "${pn}"${home?` from "${home}"`:""} — your own copy, changes won't affect theirs`);return true}
   catch(e){msg("that share link didn't open — it may be cut off. ask for a fresh link or the backup file.");return false}
 }
@@ -380,7 +418,7 @@ if(!window.claude){
   $("shSend").onclick=()=>{const url=$("shLink").value;if(!/^https?:/.test(url))return;navigator.share({title:plan().name,url}).catch(()=>{})};
   $("shareB").onclick=async()=>{
     if(!$("shareBox").hidden){$("shareBox").hidden=true;return}
-    $("backupBox").hidden=true;$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
+    $("backupBox").hidden=true;openSizes(false);$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
     try{const code=await packPlan(plan()),url=shareURL(code);$("shLink").value=url;
       $("shSend").hidden=!(navigator.share&&TOUCH);
       const ph=(plan().art||[]).some(a=>a.img);
@@ -408,16 +446,23 @@ document.getElementById("stage").appendChild(mh);
 const og=document.createElement("div");og.id="orient";og.setAttribute("aria-hidden","true");
 og.innerHTML=`<div class="cmp"><svg viewBox="-20 -20 40 40"><circle r="18" class="rim"/><g id="needle"><path d="M0-14 4 0H-4Z" class="n"/><path d="M0 14 4 0H-4Z" class="s"/></g><text id="nlab" y="-6" text-anchor="middle">N</text></svg></div>
 <div class="hb2"><svg viewBox="0 0 24 24" class="top" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/></svg><div class="rail"><i id="hdot"></i></div><svg viewBox="0 0 24 24" class="bot" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7m-4-4h8m-6 10 2-6 2 6"/></svg></div>`;
-document.getElementById("stage").appendChild(og);
+document.getElementById("mapdock").prepend(og);   // same dock as the mini map: shows, hides and moves with it
 {const d=new THREE.Vector3(),ogOff=matchMedia("(max-width:700px)");let last="";
  (function tick(){requestAnimationFrame(tick);
-  if(ogOff.matches)return;   // hidden on phones: skip the per-frame work
-  cam.getWorldDirection(d);const head=Math.atan2(d.x,-d.z),tilt=Math.asin(Math.max(-1,Math.min(1,-d.y)));
+  if(ogOff.matches||og.offsetParent===null)return;   // hidden (phones, mini map off): skip the per-frame work
+  cam.getWorldDirection(d);const head=Math.atan2(d.x,-d.z)+((plan().nor||0)*Math.PI/180),tilt=Math.asin(Math.max(-1,Math.min(1,-d.y)));
   const key=head.toFixed(3)+tilt.toFixed(3);if(key===last)return;last=key;
   $("needle").setAttribute("transform",`rotate(${(-head*180/Math.PI).toFixed(1)})`);
   const nx=Math.sin(-head)*-10.5,ny=Math.cos(-head)*-10.5;$("nlab").setAttribute("x",(-nx).toFixed(1));$("nlab").setAttribute("y",(ny+3.5).toFixed(1));
   $("hdot").style.top=`${(100-Math.max(0,Math.min(1,tilt/(Math.PI/2)))*100).toFixed(1)}%`})()}
 
+/* no browser autofill or spelling suggestions in the app's text boxes: old searches from other sites were showing up under
+   the add panel search. boxes made later (the item card, room sizes) get the same when they're first focused */
+{const noAuto=el=>{if(el.dataset.na||/^(range|checkbox|radio|file|color)$/.test(el.type))return;el.dataset.na=1;
+   el.setAttribute("autocomplete","off");el.setAttribute("autocorrect","off");el.setAttribute("autocapitalize","off");el.spellcheck=false;
+   if(!el.name)el.name="apt-"+(el.id||el.dataset.f||el.dataset.d||"field")};   // a name of our own, so the browser has no saved history for it
+ document.querySelectorAll("input,textarea").forEach(noAuto);
+ addEventListener("focusin",e=>{const t=e.target;if(t&&t.matches&&t.matches("input,textarea"))noAuto(t)},true)}
 planUI();
 if(!location.hash.startsWith("#plan=")){if(FRESH)openStart()}else openFromHash();
 if(startEl.hidden){touchTip(2600);try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}   // no start screen (returning visit, share link): still show the finger tip once

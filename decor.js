@@ -2,6 +2,7 @@
    wall shelves, wall clocks and string lights. loads after shapes.js, before main.js.
    everything is a few boxes plus small canvas textures that are made once and reused, so weak machines keep up */
 const RUG_PATS=[["border","border"],["plain","plain"],["stripes","stripes"],["geo","geometric"],["vintage","vintage"],["shag","shag"]];
+const DMAT=new THREE.MeshStandardMaterial({color:new THREE.Color("#f4f1ea").convertSRGBToLinear(),roughness:.9});   // picture mat. runs at load, before main.js, so no lin() here
 const DECOR_RE=/vase|book stack|candle|bowl|picture frame|table lamp|small plant/;
 const isDecor=n=>DECOR_RE.test(String(n||"").toLowerCase());
 /* pillows, throws and curtains pick from these */
@@ -63,7 +64,7 @@ function rugPiece(g,f,L,W,ud){
 }
 
 /* ---------- things that sit on tables, dressers and shelves ---------- */
-const glowMat=()=>new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.8,side:THREE.DoubleSide});
+const glowMat=()=>glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.8,side:THREE.DoubleSide}));
 const SPH=new Map();function sphGeo(r){let s=SPH.get(r);if(!s){s=new THREE.SphereGeometry(r,10,8);KEEPG.add(s);SPH.set(r,s)}return s}
 function ball(par,r,x,y,z,m,ud){const me=new THREE.Mesh(sphGeo(r),m);me.position.set(x,y,z);me.castShadow=true;if(ud)me.userData=ud;par.add(me);return me}
 function decorPiece(g,f,n,L,W,H,ss,ud,i){
@@ -81,7 +82,7 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
     for(let k=0;k<nb;k++){const b=box(g,L*(1-k*.08),bh-.004,W*(1-k*.06),(k%2?.03:-.03),bh*(k+.5),0,mat(BK[(k+i)%BK.length],.7),ud);b.rotation.y=(k%3-1)*.12;
       box(g,L*(1-k*.08)-.04,bh*.7,.01,(k%2?.03:-.03),bh*(k+.5),-ss*(W*(1-k*.06)/2-.002),mat("#f3efe4",.9),ud,true).rotation.y=b.rotation.y}   // page edges
   }else if(/candle/.test(n)){
-    const fl=new THREE.MeshStandardMaterial({color:lin("#ffd27a"),emissive:lin("#ffb347"),emissiveIntensity:1.4});
+    const fl=glowing(new THREE.MeshStandardMaterial({color:lin("#ffd27a"),emissive:lin("#ffb347"),emissiveIntensity:1.4}));
     [[-1,1],[0,.72],[1,.5]].forEach(([q,k])=>{const r=Math.min(W*.42,.1),h=Math.max(.08,(H-.08)*k);cyl(g,r,r,h,q*L/3,h/2,0,M,ud);
       const fm=new THREE.Mesh(sphGeo(.03),fl);fm.scale.set(1,2,1);fm.position.set(q*L/3,h+.05,0);g.add(fm)});
   }else if(/bowl/.test(n)){
@@ -90,9 +91,10 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
     [["#e9883a",0,0],["#9cbf4a",.6,.4],["#c8423a",-.5,.5]].forEach(([c,a,b])=>ball(g,r*.28,a*r*.45,H*.55+r*.15,b*r*.45,mat(c,.5),ud));
   }else if(/picture frame/.test(n)){
     const fh=H*.95,pv=new THREE.Group();pv.position.set(0,0,0);pv.rotation.x=ss*.16;g.add(pv);
-    box(pv,L,fh,.05,0,fh/2,0,M,ud);
-    const ph=new THREE.Mesh(new THREE.PlaneGeometry(L*.72,fh*.72),new THREE.MeshStandardMaterial({map:artTex(i*37+5),roughness:.6}));
-    ph.position.set(0,fh/2,-ss*.03);if(ss>0)ph.rotation.y=Math.PI;ph.userData=ud;pv.add(ph);
+    box(pv,L,fh,.035,0,fh/2,0,M,ud);                                                         // slim frame
+    const face=(w,h,m,z)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);q.position.set(0,fh/2,-ss*z);if(ss>0)q.rotation.y=Math.PI;q.userData=ud;pv.add(q)};
+    face(L*.84,fh*.86,DMAT,.019);                                                              // white mat
+    face(L*.56,fh*.6,new THREE.MeshStandardMaterial({map:artTex(i*37+5),roughness:.6}),.021);  // photo
     box(g,.05,fh*.8,.05,0,fh*.4,ss*.12,M,ud,true).rotation.x=-ss*.3;                        // easel leg
   }else if(/table lamp/.test(n)){
     const base=new THREE.Mesh(sphGeo(.5),M);base.scale.set(W*.42,H*.42,W*.42);base.position.y=H*.24;base.castShadow=true;base.userData=ud;g.add(base);
@@ -104,7 +106,7 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
 
 /* ---------- pillows and a throw on couches and beds ---------- */
 function pillowMat(f,i){const m=mat(f.pc||PILLOW_MIX[i%PILLOW_MIX.length],.95),t=baseTex("fabric");KEEP.add(t);m.map=t;return m}
-function throwMat(f){const m=mat(f.th,.97),t=baseTex("fabric");KEEP.add(t);m.map=t;m.bumpMap=t;m.bumpScale=.015;return m}
+function throwMat(f){const m=mat(f.th,.97),t=baseTex("fabric");KEEP.add(t);m.map=t;return bumpy(m,"fabric",.015)}
 /* blanket laid over one end of the seat, hanging down the front */
 function couchThrow(g,f,L,W,sl,ss,ud,wide){
   const D=wide?3:W,zc=wide?ss*(W/2-1.5):0,m=throwMat(f),tw=Math.min(1.3,L*.32),x=-sl*(L/2-.5-tw/2-.1),front=zc-ss*(D/2-.01);
@@ -120,7 +122,7 @@ function bedThrow(g,f,L,W,sl,top,ud){
 /* ---------- curtains on a window: a rod above it and two panels, on each side that has a room ---------- */
 function drawCurtains(par,o,k,c0,c1,S1,lo,hi,d,ud,cx,cy,addW){
   const rodY=Math.min(S1+.35,CH-.15),top=rodY-.06,len=top-.04,ext=.4,off=HT+.15,cm=mat(d.cu,.95),rm=mat("#2a2b30",.35);rm.metalness=.4;
-  const ft=baseTex("drape");KEEP.add(ft);cm.map=ft;cm.bumpMap=ft;cm.bumpScale=.03;
+  const ft=baseTex("drape");KEEP.add(ft);cm.map=ft;bumpy(cm,"drape",.03,.5);
   const a0=Math.max(lo+.1,c0-ext),a1=Math.min(hi-.1,c1+ext),span=a1-a0,pw=d.cc?span/2+.04:Math.max(.5,Math.min(1.1,span*.17));
   [1,-1].forEach(s=>{if(!roomOnSide(plan(),o,k,(c0+c1)/2,s))return;const pz=k+s*off;
     const put=(a,w,h,y,dep,m)=>{const me=o==="h"?box(par,w,h,dep,a-cx,FLOOR+y,pz-cy,m,ud):box(par,dep,h,w,pz-cx,FLOOR+y,a-cy,m,ud);
@@ -150,7 +152,7 @@ function wallThing(pv,a,ud,on){
     const sag=Math.min(.9,a.w*.1),y=x=>-sag*(1-(2*x/a.w)**2),pts=[];
     for(let k=0;k<=24;k++){const x=-a.w/2+a.w*k/24;pts.push(new THREE.Vector3(x,y(x),.06))}
     const wire=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:on?0x46607e:0x2a2b30}));pv.add(wire);
-    const bm=new THREE.MeshStandardMaterial({color:lin("#fff2cc"),emissive:lin("#ffc864"),emissiveIntensity:1.5}),nb=Math.max(4,Math.round(a.w*2.2));
+    const bm=glowing(new THREE.MeshStandardMaterial({color:lin("#fff2cc"),emissive:lin("#ffc864"),emissiveIntensity:1.5})),nb=Math.max(4,Math.round(a.w*2.2));
     for(let k=0;k<nb;k++){const x=-a.w/2+a.w*(k+.5)/nb;const b=new THREE.Mesh(sphGeo(.06),bm);b.position.set(x,y(x)-.08,.07);b.userData=ud;pv.add(b)}
     const pk=new THREE.Mesh(new THREE.BoxGeometry(a.w,sag+.3,.15),new THREE.MeshBasicMaterial({visible:false}));pk.position.set(0,-sag/2-.05,.08);pk.userData=ud;pv.add(pk);   // easy to tap
     lampMark(pv,0,-sag-.4,.7);
