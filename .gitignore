@@ -9,3 +9,4 @@ plans/
 *-plans.json
 # backup files from the app: "Apartment - Layout - MM-DD-YYYY.json" (and "(1)" copies)
 * - [0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]*.json
+* - [0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]*.png

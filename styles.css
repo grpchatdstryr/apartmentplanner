@@ -83,6 +83,9 @@ body.viewing #vbar{display:flex}
 #help{animation:fadein .15s;position:absolute;inset:0;background:rgba(20,24,30,.32);backdrop-filter:blur(2px);display:grid;place-items:center;z-index:8;padding:16px}
 #help .hp{animation:pop .18s ease-out;background:var(--panel);border-radius:var(--r);padding:18px 20px;width:min(560px,100%);box-shadow:var(--sh);max-height:100%;overflow:auto}
 #help .hh{display:flex;justify-content:space-between;align-items:center}
+#help .hf{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+#help .fbl{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:var(--rb);background:var(--panel);color:var(--ink);font-weight:500;text-decoration:none;white-space:nowrap}
+#help .fbl:hover{border-color:var(--ink)}
 #help h3{margin:0;font:700 22px "Inter Tight",sans-serif}
 #help .hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 24px}
 #help h4{margin:12px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
@@ -206,7 +209,7 @@ body.walking #hint,body.walking #warn,body.walking #sizes,body.walking #labels,b
 body.walking #mode{bottom:calc(76px + var(--sb,0px))}body.walking #sunbar{bottom:calc(76px + var(--sb,0px))}body.walking #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(132px + var(--sb,0px))}
 body.walking #view canvas,body.walking #view.grab canvas{cursor:crosshair}
 body.walking #view.drag canvas{cursor:grabbing}
-body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#mMeas):not(#sunB):not(#undo):not(#redoB):not(#walkB):not(#helpB){display:none!important}
+body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#mMeas):not(#sunB):not(#undo):not(#redoB):not(#walkB):not(#helpB):not(#photoB){display:none!important}
 #pickbar{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:7;max-width:calc(100% - 28px);animation:fadein .2s}
 #view.place canvas{cursor:crosshair}
 @media(max-width:700px),(max-height:500px){header{padding:8px 12px;gap:6px 8px}#status,#hstats{display:none}#sizesB span,#shareB span,#backupB span{display:none}#sizesB,#shareB,#backupB{padding:0 10px}.logo{width:32px;height:32px}header h1{font-size:17px}#plan{min-width:90px}#tools{left:8px;top:8px;max-width:calc(100% - 16px)}}

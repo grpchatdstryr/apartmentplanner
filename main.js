@@ -1402,6 +1402,7 @@ document.addEventListener("keydown",e=>{
   if(WALK&&(/^(w|a|s|d|k|v|m|\?|shift|escape)$/i.test(e.key)||(!sel&&/^arrow/i.test(e.key))))return;
   if(!$("help").hidden){if(e.key==="Escape"||e.key==="?")openHelp(false);return}
   if(e.key==="?"&&!VIEW){openHelp(true);return}
+  if((e.key==="p"||e.key==="P")&&!e.ctrlKey&&!e.metaKey&&!e.altKey){savePhoto();return}
   if(VIEW){if(e.key==="Escape"||e.key==="v"||e.key==="V")setView(false);return}
   if(e.key==="v"||e.key==="V"){setView(true);return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();if(e.shiftKey)redoAct();else undo();return}
@@ -1653,13 +1654,36 @@ $("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(
 /* ---------- backup file: all plans + home name ---------- */
 /* file name: apartment - layout - MM-DD-YYYY.json, e.g. "Single Bedroom Apartment - Current Layout - 12-15-2026.json".
    characters no file system allows are dropped. (.gitignore keeps these out of the repo) */
-function backupName(home,layout,d){const clean=t=>String(t||"").replace(/[\\/:*?"<>|\x00-\x1f]/g," ").replace(/\s+/g," ").trim().replace(/^\.+|\.+$/g,"").slice(0,60).trim(),
+function backupName(home,layout,d,ext=".json"){const clean=t=>String(t||"").replace(/[\\/:*?"<>|\x00-\x1f]/g," ").replace(/\s+/g," ").trim().replace(/^\.+|\.+$/g,"").slice(0,60).trim(),
   p=n=>String(n).padStart(2,"0"),date=`${p(d.getMonth()+1)}-${p(d.getDate())}-${d.getFullYear()}`;
-  return [clean(home)||"apartment",clean(bareName(layout||""))||"",date].filter(Boolean).join(" - ")+".json"}
+  return [clean(home)||"apartment",clean(bareName(layout||""))||"",date].filter(Boolean).join(" - ")+ext}
 $("saveF").onclick=()=>{try{
   const blob=new Blob([JSON.stringify({app:"apt3d",v:1,home:HOME,plans:P},null,1)],{type:"application/json"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download=backupName(HOME,plan().name,new Date());
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("backup file saved")}catch(e){msg("could not save a file here — use copy instead")}};
+/* ---------- save picture: a clean png of the 3d view, named like the backups ----------
+   drawn once at up to 4k with the same camera. tape lines, door warnings, hover and the selection tint are left out,
+   and the page color goes behind it (the 3d canvas itself is see-through) */
+function savePhoto(){
+  const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
+  const keepSel=sel,keepHov=hov,vis=[mGroup.visible,clrGroup.visible];
+  if(keepHov)setHover(null);if(keepSel){sel=null;build()}
+  mGroup.visible=clrGroup.visible=false;
+  const gl=renderer.getContext(),maxS=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)||4096,4096);
+  const pr=Math.max(1,Math.min(3,3840/Math.max(w,h),maxS/Math.max(w,h)));
+  let out=null;
+  try{renderer.setPixelRatio(pr);renderer.shadowMap.needsUpdate=true;renderer.render(scene,cam);
+    const src=renderer.domElement;out=document.createElement("canvas");out.width=src.width;out.height=src.height;
+    const g=out.getContext("2d");g.fillStyle=getComputedStyle(document.body).backgroundColor||"#f3f1ec";g.fillRect(0,0,out.width,out.height);g.drawImage(src,0,0)}
+  catch(e){out=null}
+  renderer.setPixelRatio(lowRes?MOVE_DPR:FULL_DPR);mGroup.visible=vis[0]&&!(VIEW||PREVIEW);clrGroup.visible=vis[1];
+  if(keepSel){sel=keepSel;build()}if(keepHov)setHover(keepHov);try{renderer.render(scene,cam)}catch(e){}reqS();   // draw now: resizing cleared the canvas
+  if(!out){msg("could not save a picture here");return}
+  out.toBlob(b=>{if(!b){msg("could not save a picture here");return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=backupName(HOME,plan().name,new Date(),".png");
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("picture saved")},"image/png");
+}
+$("photoB").onclick=savePhoto;$("vphoto").onclick=savePhoto;
 $("openF").onclick=()=>$("fileI").click();
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const v=JSON.parse(await f.text()),src=v&&v.plans&&typeof v.plans==="object"?v.plans:(v&&Array.isArray(v.rooms)?{x:v}:null);if(!src)throw 0;
