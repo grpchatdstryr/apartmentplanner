@@ -1591,9 +1591,14 @@ $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("js").valu
 $("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined,nor:v.nor,tape:Array.isArray(v.tape)?v.tape:undefined});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
 
 /* ---------- backup file: all plans + home name ---------- */
+/* file name: apartment - layout - MM-DD-YYYY.json, e.g. "Single Bedroom Apartment - Current Layout - 12-15-2026.json".
+   characters no file system allows are dropped. (.gitignore keeps these out of the repo) */
+function backupName(home,layout,d){const clean=t=>String(t||"").replace(/[\\/:*?"<>|\x00-\x1f]/g," ").replace(/\s+/g," ").trim().replace(/^\.+|\.+$/g,"").slice(0,60).trim(),
+  p=n=>String(n).padStart(2,"0"),date=`${p(d.getMonth()+1)}-${p(d.getDate())}-${d.getFullYear()}`;
+  return [clean(home)||"apartment",clean(bareName(layout||""))||"",date].filter(Boolean).join(" - ")+".json"}
 $("saveF").onclick=()=>{try{
   const blob=new Blob([JSON.stringify({app:"apt3d",v:1,home:HOME,plans:P},null,1)],{type:"application/json"}),a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);a.download=(HOME||"apartment").replace(/[^a-z0-9 _-]/gi,"").trim().replace(/\s+/g,"-")+"-plans.json";
+  a.href=URL.createObjectURL(blob);a.download=backupName(HOME,plan().name,new Date());
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("backup file saved")}catch(e){msg("could not save a file here — use copy instead")}};
 $("openF").onclick=()=>$("fileI").click();
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
