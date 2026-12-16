@@ -830,7 +830,7 @@ function setMode(m,keep){
   $("mMeas").classList.toggle("on",MODE==="measure");
   $("mode").hidden=!MODE;view.className=MODE?"place":"grab";
   $("mWalls").classList.toggle("on",MODE==="walls");if(MODE!=="walls"){wallHL(null);wHover=null;cv.style.cursor=""}
-  $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?(MKIND==="laser"?(TOUCH?"tap a spot to see the gap on 4 sides":"click a spot to see the gap to the nearest wall or item on 4 sides · hover to preview"):(TOUCH?"tap two spots · orange = snapped to an edge":"click two spots · orange = snapped to an edge · near-straight lines snap straight")):MODE?`${TOUCH?"tap":"click"} a wall to add a ${MODE}`:"";
+  $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?(MKIND==="wall"?(TOUCH?"tap two spots on a wall · orange = snapped to an edge":"click two spots on a wall · orange = snapped to a corner, door, window or art edge · shift = level or plumb"):MKIND==="laser"?(TOUCH?"tap a spot to see the gap on 4 sides":"click a spot to see the gap to the nearest wall or item on 4 sides · hover to preview"):(TOUCH?"tap two spots · orange = snapped to an edge":"click two spots · orange = snapped to an edge · near-straight lines snap straight")):MODE?`${TOUCH?"tap":"click"} a wall to add a ${MODE}`:"";
   clearBtn();
   if(!MODE)dropGhost();
   drawMeasures();
@@ -934,6 +934,53 @@ function laserAt(fp){
     if(best<200){const B={x:P.x+dx*best,y:P.y+dy*best,snap:true};out.push({a:P,b:B,laser:true})}});
   return out;
 }
+/* wall tape: measure on a wall face (heights, gaps between a door and a picture, sill to ceiling).
+   a wall point keeps the plan spot on the face (x, y), its height off the floor (h), and the line keeps which face (w: o, k, s).
+   the first click picks the face; the second point slides on that same face, so a line never jumps to another wall. */
+const WSNAP=.25;
+function wallFace(o,k,s){return k+s*HT}
+function wallOf(o,k,s){let best=null,bd=.35;WALLS.forEach(W=>{if(W.o!==o)return;const d=Math.abs(W.k-k);if(d<bd){bd=d;best=W}});return best}
+function wallSnaps(w,al,h){   // edges worth snapping to near the pointer: room corners, floor, ceiling, door and window sides and heights, art edges and center
+  const p=plan(),A=[],H=[0,CH],D1=Math.min(6.8,CH-.35),S1=Math.min(6.5,CH-.5),S0=Math.min(3,S1-1),
+    near=(lo,hi,y0,y1)=>{if(al>=lo-1&&al<=hi+1)H.push(y0,y1);if(h>=y0-1&&h<=y1+1)A.push(lo,hi)};   // an item's heights only count beside it, its sides only at its height
+  WALLS.forEach(V=>{if(V.o!==w.o&&w.k>=V.a-HT-.01&&w.k<=V.b+HT+.01)A.push(V.k-HT,V.k+HT)});
+  (p.open||[]).forEach(d=>{if(d.o!==w.o||Math.abs(d.k-w.k)>.3)return;const a=d.c-d.w/2,b=d.c+d.w/2;
+    if(d.t==="door")near(a,b,0,D1);else if(d.t==="window")near(a,b,S0,S1);else A.push(a,b)});
+  (p.art||[]).forEach(a=>{if(a.o!==w.o||Math.abs(a.k-w.k)>.3||(a.side||1)!==w.s)return;near(a.c-a.w/2,a.c+a.w/2,a.y-a.h/2,a.y+a.h/2);if(al>=a.c-a.w/2&&al<=a.c+a.w/2)H.push(a.y)});
+  return{al:A,ht:H}}
+function wallPt(e,from,straight){
+  aim(e);const {cx,cy}=BC;let w,al,h;
+  if(from){w=from.w;const f=wallFace(w.o,w.k,w.s),n=w.o==="h"?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0),
+      pl=new THREE.Plane(n,-(w.o==="h"?f-cy:f-cx)),q=new THREE.Vector3();
+    if(!ray.ray.intersectPlane(pl,q))return null;al=w.o==="h"?q.x+cx:q.z+cy;h=q.y-FLOOR}
+  else{
+    const hit=ray.intersectObjects(group.children,true).find(x=>x.object.isMesh&&x.face&&x.object.material&&x.object.material.visible!==false);
+    if(!hit)return null;const n=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    if(Math.abs(n.y)>.3)return null;   // floor, ceiling or a tabletop
+    const o=Math.abs(n.z)>=Math.abs(n.x)?"h":"v",s=(o==="h"?n.z:n.x)>0?1:-1,px=hit.point.x+cx,py=hit.point.z+cy,perp=o==="h"?py:px;al=o==="h"?px:py;
+    let W=null,bd=.6;WALLS.forEach(V=>{if(V.o!==o||al<V.a-HT-.05||al>V.b+HT+.05)return;const d=(perp-wallFace(o,V.k,s))*s;if(d>-HT-.02&&Math.abs(d)<Math.abs(bd)){bd=d;W=V}});   // the face this hit sits on, set into (door, window glass) or just in front of (art, trim)
+    if(!W)return null;w={o,k:W.k,s};h=hit.point.y-FLOOR}
+  const W=wallOf(w.o,w.k,w.s),lo=W?W.a-HT:-1e4,hi=W?W.b+HT:1e4,S=wallSnaps(w,al,h);
+  const pick=(v,list)=>{let b=null,bd=WSNAP;list.forEach(c=>{const d=Math.abs(c-v);if(d<bd){bd=d;b=c}});return b};
+  let sa=pick(al,S.al),sh=pick(h,S.ht);
+  al=sa!=null?sa:Math.round(al*12)/12;h=sh!=null?sh:Math.round(h*12)/12;
+  if(from){const da=Math.abs(al-from.al),dh=Math.abs(h-from.h);   // within 5° of level or plumb snaps straight; shift forces it
+    if(straight){if(da>=dh){h=from.h;sh=null}else{al=from.al;sa=null}}
+    else if(dh&&dh<=da*.0875){h=from.h;sh=null}else if(da&&da<=dh*.0875){al=from.al;sa=null}}
+  al=Math.min(hi,Math.max(lo,al));h=Math.min(CH,Math.max(0,h));
+  const f=wallFace(w.o,w.k,w.s);
+  return{x:w.o==="h"?al:f,y:w.o==="h"?f:al,h:+h.toFixed(4),al,snap:sa!=null||sh!=null,w}}
+const wAl=(q,w)=>w.o==="h"?q.x:q.y;
+function wallV(q,w,off=.015){const f=wallFace(w.o,w.k,w.s)+w.s*off,{cx,cy}=BC;
+  return w.o==="h"?new THREE.Vector3(wAl(q,w)-cx,FLOOR+(q.h||0),f-cy):new THREE.Vector3(f-cx,FLOOR+(q.h||0),wAl(q,w)-cy)}
+const wallN=w=>w.o==="h"?new THREE.Vector3(0,0,w.s):new THREE.Vector3(w.s,0,0);
+const tLen=L=>L.w?Math.hypot(wAl(L.b,L.w)-wAl(L.a,L.w),(L.b.h||0)-(L.a.h||0)):Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y);
+const sameFace=(a,b)=>a&&b&&a.o===b.o&&Math.abs(a.k-b.k)<.01&&a.s===b.s;
+function wallTapeHit(q){let best=null,bd=.16;   // a click on a wall tape's band, away from its ends
+  pins().concat(mLines).forEach(L=>{if(!sameFace(L.w,q.w))return;const ax=wAl(L.a,L.w),ay=L.a.h||0,dx=wAl(L.b,L.w)-ax,dy=(L.b.h||0)-ay,l2=dx*dx+dy*dy;if(l2<.01)return;
+    const t=((q.al-ax)*dx+(q.h-ay)*dy)/l2,len=Math.sqrt(l2);if(t*len<.3||(1-t)*len<.3)return;
+    const d=Math.hypot(q.al-ax-t*dx,q.h-ay-t*dy);if(d<bd){bd=d;best=L}});return best}
+const wPlain=q=>({x:q.x,y:q.y,h:q.h,snap:q.snap||undefined});
 function setMKind(k){MKIND=k;try{localStorage.setItem("apt3d-mkind",k)}catch(e){}mPend=null;mHover=null;mLaser=null;if(MODE==="measure")setMode("measure",true)}
 function hitAt(e){aim(e);
   const h=ray.intersectObjects(group.children,true).find(x=>x.object.isMesh&&x.object.material&&x.object.material.visible!==false&&x.object.material.type!=="ShadowMaterial");
@@ -942,6 +989,7 @@ function modeMove(e){
   if(MODE==="walls"){wallMove(e);return}
   if(MODE==="measure"){mLastE=e;
     if(MKIND==="laser"){const fp=floorAt(e);mLaser=fp?laserAt(fp):null;drawMeasures();return}
+    if(MKIND==="wall"){if(mPend){const q=wallPt(e,mPend.q,e.shiftKey);if(q){mPend.q2=q;mPend.b=wPlain(q)}}else mHover=wallPt(e);drawMeasures();return}
     const fp=hitAt(e);if(!fp)return;
     if(mPend)mPend.b=measPt(fp,mPend.a,e.shiftKey);else mHover=measPt(fp);
     drawMeasures();return}
@@ -955,6 +1003,10 @@ function modeClick(e){
   if(MODE==="measure"&&MKIND==="laser"){const fp=floorAt(e),hit=fp&&tapeHit(fp);if(hit){tmOpen(hit);return}tmClose();const L=fp?laserAt(fp):[];
     if(!L.length){msg(TOUCH?"tap inside a room":"click inside a room");return}
     mLines.push(...L);mLaser=null;clearBtn();drawMeasures();return}
+  if(MODE==="measure"&&MKIND==="wall"){
+    if(!mPend){const q=wallPt(e);if(!q){tmClose();msg(TOUCH?"tap a wall":"point at a wall");return}const hit=wallTapeHit(q);if(hit){tmOpen(hit);return}tmClose();mPend={a:wPlain(q),b:wPlain(q),w:q.w,q:{...q},q2:q};mHover=null}
+    else{const q=wallPt(e,mPend.q,e.shiftKey)||mPend.q2,L={a:mPend.a,b:wPlain(q),w:{...mPend.w}};if(tLen(L)>.05){mLines.push(L);clearBtn()}mPend=null}
+    drawMeasures();return}
   const fp=hitAt(e);if(!fp)return;
   if(MODE==="measure"){
     if(!mPend){const hit=tapeHit(fp);if(hit){tmOpen(hit);return}tmClose();const p=measPt(fp);mPend={a:p,b:p};mHover=null}
@@ -971,7 +1023,9 @@ const MLINE=new THREE.LineBasicMaterial({color:0x5a4300,depthTest:false,toneMapp
 const MDOT=[[.1,0x2f4a6a],[.13,0xb8400a]].map(([r,c])=>{const g=new THREE.CircleGeometry(r,20),rg=new THREE.CircleGeometry(r+.035,20);g.rotateX(-Math.PI/2);rg.rotateX(-Math.PI/2);
   return{g,rg,m:new THREE.MeshBasicMaterial({color:c,depthTest:false,depthWrite:false,toneMapped:false})}}),
   MRIM=new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false,depthWrite:false,toneMapped:false});
-function mDot(P,sn){const k=MDOT[sn?1:0],d=new THREE.Group(),r=new THREE.Mesh(k.rg,MRIM),c=new THREE.Mesh(k.g,k.m);r.renderOrder=23;c.renderOrder=24;d.add(r,c);d.position.copy(P);return d}
+const MDOTW=[.1,.13].map(r=>({g:new THREE.CircleGeometry(r,20),rg:new THREE.CircleGeometry(r+.035,20)}));   // the same dots, standing up for wall tape
+function mDot(P,sn,w){const k=MDOT[sn?1:0],G=w?MDOTW[sn?1:0]:k,d=new THREE.Group(),r=new THREE.Mesh(G.rg,MRIM),c=new THREE.Mesh(G.g,k.m);r.renderOrder=23;c.renderOrder=24;d.add(r,c);d.position.copy(P);
+  if(w)d.rotation.y=w.o==="h"?(w.s>0?0:Math.PI):(w.s>0?Math.PI/2:-Math.PI/2);return d}
 /* where a line ends on a wall face, the baseboard sits in the way: stop the drawn tape at the baseboard face.
    the number still reads wall face to wall face, so sizes stay true. */
 function bbTrim(p,dx,dy){let t=0;
@@ -984,15 +1038,16 @@ function bbTrim(p,dx,dy){let t=0;
 const MTICK=new THREE.MeshBasicMaterial({color:0x1d1a10,transparent:true,opacity:.72,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   MHOOK=new THREE.MeshBasicMaterial({color:0x8d9198,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   MEDGE=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.14,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
-  TAPEN=new Map(),TAPENG=new THREE.PlaneGeometry(.26,.13);TAPENG.rotateX(-Math.PI/2);KEEPG.add(TAPENG);
+  TAPEN=new Map(),TAPENG=new THREE.PlaneGeometry(.26,.13),TAPENGW=new THREE.PlaneGeometry(.26,.13);TAPENG.rotateX(-Math.PI/2);KEEPG.add(TAPENG);KEEPG.add(TAPENGW);
 function tapeNum(t){let m=TAPEN.get(t);if(m)return m;
   const c=document.createElement("canvas");c.width=96;c.height=48;const g=c.getContext("2d");
   g.font="700 38px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#1d1a10";g.fillText(t,48,26);
   const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);
   m=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});TAPEN.set(t,m);return m}
 /* t0, t1: how much of each end to leave undrawn (the baseboard). ticks still count from A, so inches stay true */
-function mTape(A,B,live,c,t0=0,t1=0){
-  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],edge=[],tick=[],hook=[],out=[];
+/* N: the surface the tape lies on (up for the floor, the wall's face direction for wall tape) */
+function mTape(A,B,live,c,t0=0,t1=0,N=null){
+  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=N?d.clone().cross(N).normalize():new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],edge=[],tick=[],hook=[],out=[];
   if(t0+t1>len-.02)t0=t1=0;const e0=t0,e1=len-t1;
   const quad=(arr,a,b,h0,h1)=>{const q=[a.clone().addScaledVector(n,h0),a.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h0)];[0,1,2,0,2,3].forEach(j=>arr.push(q[j].x,q[j].y,q[j].z))};
   const at=t=>A.clone().addScaledVector(d,t);
@@ -1008,19 +1063,24 @@ function mTape(A,B,live,c,t0=0,t1=0){
   mk(band,tapeMat(c,live),20);mk(edge,MEDGE,19);mk(hook,MHOOK,21);mk(tick,MTICK,21);
   /* foot numbers, read left to right, sitting beside the foot tick */
   const ang=Math.atan2(-d.z,d.x)+(d.x<-1e-6?Math.PI:0),step=len>60?5:1;
-  for(let f=step;f<len-.15;f+=step){if(f>e1-.2)break;const me=new THREE.Mesh(TAPENG,tapeNum(f+""));me.position.copy(at(f+(d.x<-1e-6?-.16:.16))).addScaledVector(n,w*.25);me.rotation.y=ang;me.renderOrder=22;out.push(me)}
+  let q=null,back=d.x<-1e-6;
+  if(N){const rt=N.clone().negate().cross(new THREE.Vector3(0,1,0)),r=Math.abs(d.y)>.7?rt:(d.dot(rt)<0?d.clone().negate():d.clone());   // on a wall numbers read left to right, upright on a plumb tape
+    back=d.dot(r)<0;q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(r,N.clone().cross(r),N))}
+  for(let f=step;f<len-.15;f+=step){if(f>e1-.2)break;const me=new THREE.Mesh(N?TAPENGW:TAPENG,tapeNum(f+""));me.position.copy(at(f+(back?-.16:.16))).addScaledVector(n,w*.25);if(q)me.quaternion.copy(q);else me.rotation.y=ang;me.renderOrder=22;out.push(me)}
   return out}
 function drawMeasures(){
   mGroup.children.slice().forEach(o=>{mGroup.remove(o);if(o.isLine||o.userData.own)o.geometry.dispose()});   // dots share one geometry, lines and tape own theirs
-  if(MODE==="measure"&&MKIND!=="laser"&&!mPend&&mHover)mGroup.add(mDot(new THREE.Vector3(mHover.x-BC.cx,TAPEY,mHover.y-BC.cy),mHover.snap));
+  if(MODE==="measure"&&MKIND!=="laser"&&!mPend&&mHover)mGroup.add(MKIND==="wall"?(mHover.w?mDot(wallV(mHover,mHover.w),mHover.snap,mHover.w):new THREE.Group()):mDot(new THREE.Vector3(mHover.x-BC.cx,TAPEY,mHover.y-BC.cy),mHover.snap));
   const live=mLaser&&MODE==="measure"?mLaser:mPend?[mPend]:[],pin=pins(),all=pin.concat(mLines,live),html=[];MLAB=[];
   if(TM&&!pin.includes(TM)&&!mLines.includes(TM))tmClose();
   all.forEach(L=>{
-    const A=new THREE.Vector3(L.a.x-BC.cx,TAPEY,L.a.y-BC.cy),B=new THREE.Vector3(L.b.x-BC.cx,TAPEY,L.b.y-BC.cy);
-    const dl=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y)||1,ux=(L.b.x-L.a.x)/dl,uy=(L.b.y-L.a.y)/dl;
-    const isLive=live.includes(L);mTape(A,B,isLive,L.c,bbTrim(L.a,ux,uy),bbTrim(L.b,-ux,-uy)).forEach(o=>mGroup.add(o));
-    [[A,L.a],[B,L.b]].forEach(([P,q])=>{if(!(L.laser&&P===B))mGroup.add(mDot(P,q.snap))});
-    const len=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y);if(len<.05)return;
+    const isLive=live.includes(L);let A,B;
+    if(L.w){A=wallV(L.a,L.w);B=wallV(L.b,L.w);mTape(A,B,isLive,L.c,0,0,wallN(L.w)).forEach(o=>mGroup.add(o))}
+    else{A=new THREE.Vector3(L.a.x-BC.cx,TAPEY,L.a.y-BC.cy);B=new THREE.Vector3(L.b.x-BC.cx,TAPEY,L.b.y-BC.cy);
+      const dl=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y)||1,ux=(L.b.x-L.a.x)/dl,uy=(L.b.y-L.a.y)/dl;
+      mTape(A,B,isLive,L.c,bbTrim(L.a,ux,uy),bbTrim(L.b,-ux,-uy)).forEach(o=>mGroup.add(o))}
+    [[A,L.a],[B,L.b]].forEach(([P,q])=>{if(!(L.laser&&P===B))mGroup.add(mDot(P,q.snap,L.w))});
+    const len=tLen(L);if(len<.05)return;
     MLAB.push({p:A.clone().add(B).multiplyScalar(.5),L});
     html.push(`<div class="ml${isLive?" live":""}${L.c&&TCOL[L.c]?" c"+L.c:""}${pin.includes(L)?" pin":""}${L===TM?" on":""}"${isLive?"":` data-i="${MLAB.length-1}" title="tap for pin, color, delete"`}>${pin.includes(L)?PINI:""}${fmtFt(len)}</div>`);
   });
@@ -1037,7 +1097,7 @@ let TM=null,TIPPED=0;
 function clearBtn(){$("mClear").hidden=MODE!=="measure"||!(mLines.length||pins().length)}
 /* a click on the tape band (not on its ends, so you can still start a line at an end) */
 function tapeHit(fp){let best=null,bd=.16;
-  pins().concat(mLines).forEach(L=>{const dx=L.b.x-L.a.x,dy=L.b.y-L.a.y,l2=dx*dx+dy*dy;if(l2<.01)return;
+  pins().concat(mLines).forEach(L=>{if(L.w)return;const dx=L.b.x-L.a.x,dy=L.b.y-L.a.y,l2=dx*dx+dy*dy;if(l2<.01)return;
     const t=((fp.x-L.a.x)*dx+(fp.y-L.a.y)*dy)/l2,len=Math.sqrt(l2);if(t*len<.3||(1-t)*len<.3)return;
     const d=Math.hypot(fp.x-L.a.x-t*dx,fp.y-L.a.y-t*dy);if(d<bd){bd=d;best=L}});return best}
 function tmOpen(L){TM=L;const m=$("tmenu"),p=pins().includes(L);

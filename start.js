@@ -58,9 +58,10 @@ function cleanPlan(p){
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
   const out={name:str(p.name,"Plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};if(p.iw)out.iw=1;{const n=Math.round(num(p.nor,0,359,0)/45)*45%360;if(n)out.nor=n}
-  const pt=q=>{const o={x:num(q.x,-200,200,0),y:num(q.y,-200,200,0)};if(q.snap)o.snap=true;return o};
+  const pt=q=>{const o={x:num(q.x,-200,200,0),y:num(q.y,-200,200,0)};if(q.h!=null&&isFinite(q.h))o.h=num(q.h,0,30,0);if(q.snap)o.snap=true;return o};
+  const face=w=>w&&typeof w==="object"&&(w.o==="h"||w.o==="v")&&(w.s===1||w.s===-1)?{o:w.o,k:num(w.k,-200,200,0),s:w.s}:null;   // wall tape: which wall face it lies on
   const tape=(Array.isArray(p.tape)?p.tape:[]).filter(L=>L&&L.a&&L.b&&typeof L.a==="object"&&typeof L.b==="object").slice(0,100).map(L=>{
-    const o={a:pt(L.a),b:pt(L.b)};if(/^[rbg]$/.test(L.c))o.c=L.c;if(L.laser)o.laser=true;return o}).filter(L=>Math.hypot(L.a.x-L.b.x,L.a.y-L.b.y)>.05);
+    const o={a:pt(L.a),b:pt(L.b)};if(/^[rbg]$/.test(L.c))o.c=L.c;if(L.laser)o.laser=true;const w=face(L.w);if(w)o.w=w;return o}).filter(L=>Math.hypot(L.a.x-L.b.x,L.a.y-L.b.y,(L.a.h||0)-(L.b.h||0))>.05);
   if(tape.length)out.tape=tape;   // pinned tape lines
   return out;
 }
