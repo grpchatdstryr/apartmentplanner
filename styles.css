@@ -484,3 +484,17 @@ body.viewing #tmenu,body.starting #tmenu{display:none!important}
 [data-tip].nt::after{display:none!important}
 /* style tile labels stay on one line inside the tile */
 #card .sty button{min-width:0}#card .sty button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* room sizes: one card per room */
+#sizes .rooms{display:grid;gap:8px;margin:10px 0}
+#sizes .rm{border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;background:var(--g1)}
+#sizes .rt{display:flex;align-items:center;gap:8px}
+#sizes .rt input[type=text]{flex:1;min-width:0;font-weight:600;border-color:transparent;background:transparent;padding-left:2px}
+#sizes .rt input[type=text]:focus{border-color:var(--line);background:var(--field)}
+#sizes .lkb{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--mute);cursor:pointer}
+#sizes .lkb input{width:16px;min-height:16px;margin:0;accent-color:var(--acc)}
+#sizes .rt button{min-height:30px;width:30px;padding:0;color:var(--mute)}
+#sizes .rg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;margin-top:6px}
+#sizes .rg label{display:grid;gap:2px;font-size:12px;color:var(--mute)}
+#sizes .rg input,#sizes .rg select{width:100%;min-height:34px;font-size:14px;color:var(--ink)}
+#sizes .rg input[type=color]{padding:3px}
+#sizes .rg :disabled{opacity:.6}

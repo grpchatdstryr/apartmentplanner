@@ -1485,17 +1485,20 @@ cv.addEventListener("pointerdown",e=>{
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pickCancel){e.stopImmediatePropagation();e.preventDefault();pickCancel()}},true);
 
 /* ---------- room sizes panel ---------- */
-const RF=["n","x","y","w","d","f","c"];
-function rcell(o,f){
-  if(f==="f")return `<td><select data-f="f" aria-label="floor">${FLOORS.map(v=>`<option${floorOf(o)===v?" selected":""}>${v}</option>`).join("")}</select></td>`;
-  const t=f==="n"?"text":f==="c"?"color":"number";
-  return `<td><input type="${t}" data-f="${f}" ${t==="number"?'step="0.5" min="0"':''} value="${esc(f==="w"||f==="d"?ISZ(o[f]):o[f]??"")}" aria-label="${f}"></td>`;
+/* one card per room: full name on top, plain labels below. x / y are from the plan's top-left corner, w / d inside the room */
+const RL=[["x","from left"],["y","from top"],["w","width"],["d","depth"]];
+function rcell(o,f,lab){
+  if(f==="f")return `<label>floor<select data-f="f">${FLOORS.map(v=>`<option${floorOf(o)===v?" selected":""}>${v}</option>`).join("")}</select></label>`;
+  if(f==="c")return `<label>tint<input type="color" data-f="c" value="${esc(o.c??"")}"></label>`;
+  return `<label>${lab}<input type="number" data-f="${f}" step="0.5" min="0" value="${esc(f==="w"||f==="d"?ISZ(o[f]):o[f]??"")}"></label>`;
 }
 function renderSizes(){
   if($("sizes").hidden)return;
   $("rb").innerHTML=plan().rooms.map((o,i)=>{const lk=locked("rooms",o);
-    let cells=RF.map(f=>rcell(o,f)).join("");if(lk)cells=cells.replace(/<(input|select) /g,"<$1 disabled ");
-    return `<tr data-i="${i}">${cells}<td><input type="checkbox" data-f="lock" aria-label="lock room"${lk?" checked":""} style="width:20px;min-height:20px;accent-color:var(--acc)"></td><td>${lk?"":'<button data-del aria-label="delete room">✕</button>'}</td></tr>`}).join("");
+    let cells=`<div class="rt"><input type="text" data-f="n" value="${esc(o.n??"")}" aria-label="room name"><label class="lkb"><input type="checkbox" data-f="lock"${lk?" checked":""}>lock</label>${lk?"":'<button data-del aria-label="delete room" title="delete room">✕</button>'}</div>`
+      +`<div class="rg">${RL.map(([f,l])=>rcell(o,f,l)).join("")}${rcell(o,"f")}${rcell(o,"c")}</div>`;
+    if(lk)cells=cells.replace(/<(input|select) (?!type="checkbox")/g,"<$1 disabled ");
+    return `<div class="rm" data-i="${i}">${cells}</div>`}).join("");
   $("js").value=JSON.stringify(plan(),null,1);
   $("toIn").hidden=!!plan().iw;
 }
@@ -1504,12 +1507,12 @@ $("sizesB").onclick=()=>openSizes($("sizes").hidden);$("sizesX").onclick=()=>ope
 let sTyping=false;
 $("rb").addEventListener("focusin",e=>{if(e.target.dataset.f&&!sTyping){snap();sTyping=true}});
 $("rb").addEventListener("focusout",()=>{sTyping=false});
-function sEdit(e){const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest("tr").dataset.i,o=plan().rooms[i];
+function sEdit(e){const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest("[data-i]").dataset.i,o=plan().rooms[i];
   if(f==="lock"){o.lock=e.target.checked;persist();build();renderCard();renderSizes();return}
   if(locked("rooms",o))return;
   o[f]=(f==="n"||f==="c"||f==="f")?e.target.value:f==="w"||f==="d"?+(Math.max(1,parseFloat(e.target.value)||0)+T).toFixed(4):(parseFloat(e.target.value)||0);persist();buildSoon();$("js").value=JSON.stringify(plan(),null,1)}
 $("rb").addEventListener("input",e=>{if(e.target.type!=="checkbox")sEdit(e)});$("rb").addEventListener("change",e=>{if(e.target.tagName==="SELECT"||e.target.type==="checkbox")sEdit(e)});
-$("rb").addEventListener("click",e=>{if(!e.target.closest("[data-del]"))return;snap();plan().rooms.splice(+e.target.closest("tr").dataset.i,1);sel=null;persist();build();renderCard();renderSizes()});
+$("rb").addEventListener("click",e=>{if(!e.target.closest("[data-del]"))return;snap();plan().rooms.splice(+e.target.closest("[data-i]").dataset.i,1);sel=null;persist();build();renderCard();renderSizes()});
 /* plans from before sizes meant wall to wall: one tap gives every wall its thickness, so each typed size is the inside size */
 $("toIn").querySelector("button").onclick=()=>{if(plan().iw)return;snap();expandPlan(plan());persist();build();renderCard();renderSizes();msg("rooms grew 2.4″ each, so every size is now wall to wall (undo to go back)",4000)};
 $("addR").onclick=()=>{snap();const b=bounds();plan().rooms.push({n:"new room",x:b.x1,y:0,w:10+T,d:10+T,f:"carpet",c:"#d8d2c8",lock:false});persist();build();renderSizes()};
