@@ -1037,7 +1037,7 @@ function doHover(){
 }
 
 /* ---------- mini map ---------- */
-const mini=$("mini"),mdock=$("mapdock"),mctx=mini.getContext("2d");let mGeo=null,miniCol=null;   // miniCol: theme colors, cleared on every build (theme changes rebuild)
+const MINIV=new THREE.Vector3(),mini=$("mini"),mdock=$("mapdock"),mctx=mini.getContext("2d");let mGeo=null,miniCol=null;   // miniCol: theme colors, cleared on every build (theme changes rebuild)
 function drawMini(){
   if(mdock.classList.contains("off")||VIEW||mini.offsetParent===null)return;
   const r=Math.min(devicePixelRatio,2),W=mini.clientWidth,H=mini.clientHeight;
@@ -1055,7 +1055,9 @@ function drawMini(){
   (plan().open||[]).forEach(d=>{if(d.t==="window")return;g.beginPath();if(d.o==="h"){g.moveTo(X(d.c-d.w/2),Y(d.k));g.lineTo(X(d.c+d.w/2),Y(d.k))}else{g.moveTo(X(d.k),Y(d.c-d.w/2));g.lineTo(X(d.k),Y(d.c+d.w/2))}g.stroke()});
   g.strokeStyle="#6fa8dc";g.lineWidth=2.4;
   (plan().open||[]).forEach(d=>{if(d.t!=="window")return;g.beginPath();if(d.o==="h"){g.moveTo(X(d.c-d.w/2),Y(d.k));g.lineTo(X(d.c+d.w/2),Y(d.k))}else{g.moveTo(X(d.k),Y(d.c-d.w/2));g.lineTo(X(d.k),Y(d.c+d.w/2))}g.stroke()});
-  const tx=X(ctl.target.x+BC.cx),ty=Y(ctl.target.z+BC.cy),dx=ctl.target.x-cam.position.x,dz=ctl.target.z-cam.position.z,hl=Math.hypot(dx,dz);
+  /* the dot: where the camera looks (orbit), or where you stand (walk), with a soft cone for the way you face */
+  let tx=X(ctl.target.x+BC.cx),ty=Y(ctl.target.z+BC.cy),dx=ctl.target.x-cam.position.x,dz=ctl.target.z-cam.position.z,hl=Math.hypot(dx,dz);
+  if(WALK&&wk&&wk.p){tx=X(wk.p.x);ty=Y(wk.p.y);cam.getWorldDirection(MINIV);dx=MINIV.x;dz=MINIV.z;hl=Math.hypot(dx,dz)>.05?1:0}
   if(hl>.5){const a=Math.atan2(dz,dx),R=44,sp=.52,gr=g.createRadialGradient(tx,ty,2,tx,ty,R);
     const dk=document.documentElement.dataset.theme==="dark"||(document.documentElement.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),rgb=dk?"163,182,205":"70,96,126";
     gr.addColorStop(0,`rgba(${rgb},.6)`);gr.addColorStop(1,`rgba(${rgb},0)`);
@@ -1065,6 +1067,7 @@ function drawMini(){
 }
 let mDown=false;
 function miniJump(e){if(!mGeo)return;const rc=mini.getBoundingClientRect(),px=(e.clientX-rc.left-mGeo.ox)/mGeo.sc,py=(e.clientY-rc.top-mGeo.oy)/mGeo.sc;
+  if(WALK&&wk){if(roomAt(px,py)&&wkFree(px,py)){wk.glide={x:px,y:py};req()}return}   // walking: a click on the mini map walks you there
   const nx=px-BC.cx,nz=py-BC.cy,d=new THREE.Vector3(nx-ctl.target.x,0,nz-ctl.target.z);ctl.target.add(d);cam.position.add(d);tween=null;req()}
 mini.addEventListener("pointerdown",e=>{mDown=true;mini.setPointerCapture(e.pointerId);miniJump(e)});
 mini.addEventListener("pointermove",e=>{if(mDown)miniJump(e)});
