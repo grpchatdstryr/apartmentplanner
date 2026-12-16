@@ -34,7 +34,7 @@ function cleanPlan(p){
   const rooms=p.rooms.filter(r=>r&&typeof r==="object").slice(0,60).map(r=>{
     const o={n:str(r.n||r.name,"room"),x:num(r.x,-200,200,0),y:num(r.y,-200,200,0),w:num(r.w||r.width,1,200,10),d:num(r.d||r.depth,1,200,10)};
     const f=String(r.f||r.floor||"");if(FLOORS.includes(f))o.f=f;
-    const c=hex(r.c);if(c)o.c=c;const wc=hex(r.wc);if(wc)o.wc=wc;if(r.lock!=null)o.lock=!!r.lock;if(r.u==="ft"||r.u==="in")o.u=r.u;
+    const c=hex(r.c);if(c)o.c=c;const wc=hex(r.wc);if(wc)o.wc=wc;if(r.aw&&typeof r.aw==="object"){const aw={};["N","E","S","W"].forEach(k=>{const v=hex(r.aw[k]);if(v)aw[k]=v});if(Object.keys(aw).length)o.aw=aw}if(r.lock!=null)o.lock=!!r.lock;if(r.u==="ft"||r.u==="in")o.u=r.u;
     return o});
   if(!rooms.length)return null;
   const furn=(Array.isArray(p.furn)?p.furn:[]).filter(f=>f&&typeof f==="object").slice(0,300).map(f=>{

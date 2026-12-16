@@ -540,12 +540,12 @@ function build(){
   }
   /* wall paint: a thin coat on a painted room's own side of each wall piece. rooms without paint add nothing.
      it copies how its wall piece rides the wall slider (and the cuts around doors and windows come for free) */
-  if(p.rooms.some(r=>r.wc)){const pm={};
+  if(p.rooms.some(r=>r.wc||r.aw)){const pm={};
     WR.forEach(r=>[1,-1].forEach(s=>p.rooms.forEach(q=>{
-      if(!q.wc)return;
+      const wc=wallPaint(q,r.o,s);if(!wc)return;
       const edge=r.o==="h"?(s>0?q.y:q.y+q.d):(s>0?q.x:q.x+q.w);if(Math.abs(edge-r.k)>.01)return;   // q sits on side s of this wall
       const a=Math.max(r.a,r.o==="h"?q.x:q.y),b=Math.min(r.b,r.o==="h"?q.x+q.w:q.y+q.d);if(b-a<.02)return;   // ends tuck into the side walls
-      const h=r.y1-r.y0,m=pm[q.wc]||(pm[q.wc]=mat(q.wc,.92)),me=new THREE.Mesh(new THREE.PlaneGeometry(b-a+.006,h),m),off=s*(HT+.004),mid=(a+b)/2;
+      const h=r.y1-r.y0,m=pm[wc]||(pm[wc]=mat(wc,.92)),me=new THREE.Mesh(new THREE.PlaneGeometry(b-a+.006,h),m),off=s*(HT+.004),mid=(a+b)/2;
       if(r.o==="h"){me.position.set(mid-cx,FLOOR+r.y0+h/2,r.k+off-cy);if(s<0)me.rotation.y=Math.PI}
       else{me.position.set(r.k+off-cx,FLOOR+r.y0+h/2,mid-cy);me.rotation.y=s>0?Math.PI/2:-Math.PI/2}
       me.receiveShadow=true;group.add(me);
@@ -1245,7 +1245,14 @@ const FPAL={
 FPAL.decor=[["white","#f1efea"],["sand","#d9c8ad"],["terracotta","#b8735a"],["sage","#8fa58a"],["blush","#e0b9ad"],["dusty blue","#8aa0b8"],["navy","#2f3e5c"],["black","#222326"]];
 FPAL.lamp=[["black","#1f1f22"],["white","#f1efea"],["brass","#b89a5a"],["matte gray","#8a8f96"]];
 /* wall paint. the first one = plain white walls (no paint stored) */
+/* accent walls: a room can paint one or more of its own walls apart from the rest. aw = {N,E,S,W: color},
+   named by where the wall sits on the plan (N = top). WSIDE = which wall the card's paint dots act on right now */
+const SIDES=[["all","all"],["N","top"],["E","right"],["S","bottom"],["W","left"]];let WSIDE="all",WROOM=-1;
+const wallSide=(o,s)=>o==="h"?(s>0?"N":"S"):(s>0?"W":"E");   // the wall of a room that sits on side s of a wall line
+const wallPaint=(q,o,s)=>(q.aw&&q.aw[wallSide(o,s)])||q.wc||null;
 const PAINT=[["white","#fbfaf8"],["warm white","#f3ece0"],["greige","#d8d1c4"],["sage","#b8c4ab"],["dusty blue","#a8b8c8"],["blush","#e6cfc7"],["terracotta","#c8896a"],["navy","#36455c"],["charcoal","#4b4e54"]];
+const curWall=o=>(WSIDE!=="all"&&o.aw&&o.aw[WSIDE])||o.wc||PAINT[0][1];
+function setAccent(o,k,v){v=String(v).toLowerCase();if(v===(o.wc||PAINT[0][1]).toLowerCase()){if(o.aw){delete o.aw[k];if(!Object.keys(o.aw).length)delete o.aw}}else(o.aw=o.aw||{})[k]=v}   // same as the room's walls = no accent
 const FPAL_NAME={decor:"color",fabric:"fabric",lamp:"finish",wood:"wood & finish",appliance:"finish",plant:"leaves",piano:"finish",other:"color"};
 const palOf=o=>{const n=String(o.n||"").toLowerCase();
   if(/^chair$|^chair \d|dining chair|kitchen chair|side chair/.test(n))return "wood";
@@ -1306,11 +1313,13 @@ function renderCard(){
       <div class="turn" title="${TOUCH?"slide to turn it, or type an exact angle":"drag to turn it · hold shift for 15° steps · or type an exact angle"}"><span>turn</span><input type="range" min="0" max="359" step="1" data-t="turn" value="${turnOf(o)}" aria-label="turn"><label class="deg"><input type="number" min="0" max="359" step="1" inputmode="numeric" data-t="turnN" value="${turnOf(o)}" aria-label="angle in degrees">°</label></div>
       <p class="tip">${TOUCH?"drag to move it":"drag to move · arrows nudge 1″ · alt-drag skips snapping"}</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room, brighter at night in time of day. the rest still glow</p>':""}`;
   }else{
+    if(WROOM!==sel.i){WROOM=sel.i;WSIDE="all"}   // another room: paint dots start on all its walls again
     const fk=SWATCH[floorOf(o)]?floorOf(o):"carpet",cur_c=(o.c||"").toLowerCase();
     c.innerHTML=top+`<h4 class="ch">floor</h4><div class="sw">${FLOORS.map(k=>`<button data-a="floor" data-v="${k}" class="${k===fk?"on":""}" style="background-image:url(${thumb(k)});background-color:${esc(k===fk?o.c:SWATCH[k][0][1])}"><span>${k}</span></button>`).join("")}</div>
       <h4 class="ch">color</h4><div class="dots">${SWATCH[fk].map(([nm,hx])=>`<button data-a="tint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===cur_c?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#d8d2c8")}" aria-label="custom color"></label></div>
       <div class="acts one">${B("allfloor","","use this floor everywhere")}</div>
-      <h4 class="ch">walls</h4><div class="dots">${PAINT.map(([nm,hx])=>`<button data-a="paint" data-v="${hx}" title="${nm}" aria-label="${nm} walls" class="dot${hx===(o.wc||PAINT[0][1])?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom wall color"><input type="color" data-f="wc" value="${esc(o.wc||PAINT[0][1])}" aria-label="custom wall color"></label></div>
+      <h4 class="ch">walls</h4><div class="useg wside" role="group" aria-label="which wall to paint" title="pick one wall to give it its own color (an accent wall). top, right, bottom and left are as seen on the plan">${SIDES.map(([k,t])=>`<button data-a="wside" data-v="${k}" class="${WSIDE===k?"on":""}${k!=="all"&&o.aw&&o.aw[k]?" acc":""}">${t}</button>`).join("")}</div>
+      <div class="dots">${PAINT.map(([nm,hx])=>`<button data-a="paint" data-v="${hx}" title="${nm}" aria-label="${nm} ${WSIDE==="all"?"walls":"accent wall"}" class="dot${hx===curWall(o)?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom wall color"><input type="color" data-f="wc" value="${esc(curWall(o))}" aria-label="custom wall color"></label></div>
       <div class="acts one">${B("allpaint","","paint every room this color")}</div>
       <h4 class="ch">room</h4>${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}<label>area<input value="${esc(Math.round(ISZ(o.w)*ISZ(o.d)*10)/10)} sq ft" disabled></label></div>
       ${lk?'<p class="tip">floor, color and paint still change while locked</p>':`<div class="acts one">${B("sizes","","move room…")}</div>`}`;
@@ -1382,7 +1391,7 @@ $("card").addEventListener("pointerdown",e=>{const inp=e.target.closest&&e.targe
 $("card").addEventListener("pointermove",e=>{if(!scrub)return;const steps=Math.round((e.clientX-scrub.x)/4);setDim(scrub.inp,scrub.v+steps/24,scrub.first);scrub.first=false});
 $("card").addEventListener("pointerup",()=>{if(scrub){scrub=null;document.body.style.cursor="";renderCard()}});
 function cardEdit(e){const f=e.target.dataset.f;if(!f||!sel||(selLocked()&&f!=="c"&&f!=="f"&&f!=="wc"))return;const o=plan()[sel.k][sel.i];
-  if(f==="wc"){if(e.target.value.toLowerCase()===PAINT[0][1])delete o.wc;else o.wc=e.target.value;persist();buildSoon();return}
+  if(f==="wc"){if(WSIDE!=="all")setAccent(o,WSIDE,e.target.value);else if(e.target.value.toLowerCase()===PAINT[0][1])delete o.wc;else o.wc=e.target.value;persist();buildSoon();return}
   if(f==="n"&&o.lock===undefined)o.lock=locked(sel.k,o);   // renaming to "sink" or away from it must not flip the lock
   o[f]=(f==="n"||f==="c"||f==="f"||f==="t")?e.target.value:Math.max(0,parseFloat(e.target.value)||0);persist();if(f==="t"){build();renderSizes();renderCard()}else{buildSoon();renderSizes()}}
 $("card").addEventListener("input",cardEdit);
@@ -1416,6 +1425,8 @@ function act(k,a){
   if(k==="artv"){snap();delete plan().art[sel.i].img;plan().art[sel.i].v=Math.floor(Math.random()*1000);persist();build();renderCard();return}
   if(k==="ftint"){snap();plan().furn[sel.i].c=a.dataset.v;persist();build();renderCard();return}
   if(k==="tint"){snap();plan().rooms[sel.i].c=a.dataset.v;persist();build();renderCard();renderSizes();return}
+  if(k==="wside"){WSIDE=a.dataset.v;renderCard();return}
+  if(k==="paint"&&WSIDE!=="all"){snap();setAccent(plan().rooms[sel.i],WSIDE,a.dataset.v);persist();build();renderCard();return}
   if(k==="paint"||k==="allpaint"){snap();const o=plan().rooms[sel.i],v=k==="paint"?a.dataset.v:o.wc;
     (k==="paint"?[o]:plan().rooms).forEach(r=>{if(!v||v===PAINT[0][1])delete r.wc;else r.wc=v});persist();build();renderCard();if(k==="allpaint")msg("every room painted — undo to go back");return}
   if(k==="allfloor"){snap();const o=plan().rooms[sel.i];plan().rooms.forEach(r=>{r.f=floorOf(o);r.c=o.c});persist();build();renderCard();renderSizes();msg("whole apartment changed — undo to go back");return}
