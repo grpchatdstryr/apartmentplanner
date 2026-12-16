@@ -457,7 +457,7 @@ function build(){
     Object.entries(hs).forEach(([k,l])=>merge(l).forEach(([a,b])=>WALLS.push({o:"h",k:+k,a,b})));
     Object.entries(vs).forEach(([k,l])=>merge(l).forEach(([a,b])=>WALLS.push({o:"v",k:+k,a,b})));
     const glass=new THREE.MeshStandardMaterial({color:lin("#9fc4e8"),roughness:.1,metalness:.1,transparent:true,opacity:.45});
-    const piece3=(o,k,a,b,y0,y1,m,ud)=>{if(b-a<.01||y1-y0<.01)return;if(m===wallM)WR.push({o,k,a,b,y0,y1});const len=b-a,mid=(a+b)/2,h=y1-y0;
+    const piece3=(o,k,a,b,y0,y1,m,ud)=>{if(b-a<.01||y1-y0<.01)return;if(m===wallM)WR.push({o,k,a,b,y0,y1});const len=b-a+(m.transparent?0:.006),mid=(a+b)/2,h=y1-y0;   // solid pieces overlap 1/28″ at each end: no hairline cracks where two pieces meet (above doors, beside windows)
       const me=o==="h"?box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);WMESH.push({me,y0,y1,h,cap:m===capM,tr:Math.abs(y1-wh)<.002});if(m===wallM)WR.at(-1).w=WMESH.at(-1)};
     const thin=(o,k,a,b,y0,y1,dep,m,ud)=>{if(b-a<.01||y1-y0<.01)return;const len=b-a,mid=(a+b)/2,h=y1-y0;
       const me=o==="h"?box(group,len,h,dep,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,dep,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);if(m.transparent)me.castShadow=false;WMESH.push({me,y0,y1,h,tr:Math.abs(y1-wh)<.002})};
@@ -500,7 +500,11 @@ function build(){
             if(wh>D1)seg(c0,c1,D1,Math.min(wh,D1+HC),trimM,T*1.5,D1+HC);
             /* raised panels on each leaf + a lever handle pointing toward the hinge */
             const panM=mat(on?"#5a7596":"#e3dfd8",.45),metal=mat("#a9adb3",.25);
-            const panels=(a0,a1)=>{const p=Math.min(.32,(a1-a0)*.16);[[.5,2.75],[3.25,6.35]].forEach(([y0,y1])=>{const full=y1;y1=Math.min(y1,sv);if(y1-y0>.2)seg(a0+p,a1-p,y0,y1,panM,.175,full)})};
+            /* panels are flat faces just off each side of the door: a raised box's paper-thin edges flickered as dashed lines */
+            const panels=(a0,a1)=>{const p=Math.min(.32,(a1-a0)*.16),A=a0+p,B=a1-p,mid=(A+B)/2;[[.5,2.75],[3.25,6.35]].forEach(([y0,y1])=>{const full=y1;y1=Math.min(y1,sv);if(y1-y0<=.2)return;const h=y1-y0,g=new THREE.PlaneGeometry(B-A,h);
+              [1,-1].forEach(sd=>{const me=new THREE.Mesh(g,panM),off=sd*(.07+.004);
+                if(W.o==="h"){me.position.set(mid-cx,FLOOR+y0+h/2,W.k+off-cy);if(sd<0)me.rotation.y=Math.PI}else{me.position.set(W.k+off-cx,FLOOR+y0+h/2,mid-cy);me.rotation.y=sd>0?Math.PI/2:-Math.PI/2}
+                me.receiveShadow=true;me.userData=ud;group.add(me);WMESH.push({me,y0,y1,h,tr:Math.abs(y1-wh)<.002,max:full})})})};
             const lever=(kb,dir)=>{if(sv<=3.2)return;seg(kb-.07,kb+.07,2.95,3.2,metal,.22);seg(dir>0?kb-.05:kb-.32,dir>0?kb+.32:kb+.05,3.04,3.11,metal,.4)};
             if(d.pair){const m=(c0+c1)/2;seg(c0+jw,m-.015,0,sv,doorM,.14);seg(m+.015,c1-jw,0,sv,doorM,.14);
               panels(c0+jw,m-.015);panels(m+.015,c1-jw);lever(m-.18,-1);lever(m+.18,1)}
@@ -526,7 +530,7 @@ function build(){
       if(!q.wc)return;
       const edge=r.o==="h"?(s>0?q.y:q.y+q.d):(s>0?q.x:q.x+q.w);if(Math.abs(edge-r.k)>.01)return;   // q sits on side s of this wall
       const a=Math.max(r.a,r.o==="h"?q.x:q.y),b=Math.min(r.b,r.o==="h"?q.x+q.w:q.y+q.d);if(b-a<.02)return;   // ends tuck into the side walls
-      const h=r.y1-r.y0,m=pm[q.wc]||(pm[q.wc]=mat(q.wc,.92)),me=new THREE.Mesh(new THREE.PlaneGeometry(b-a,h),m),off=s*(HT+.004),mid=(a+b)/2;
+      const h=r.y1-r.y0,m=pm[q.wc]||(pm[q.wc]=mat(q.wc,.92)),me=new THREE.Mesh(new THREE.PlaneGeometry(b-a+.006,h),m),off=s*(HT+.004),mid=(a+b)/2;
       if(r.o==="h"){me.position.set(mid-cx,FLOOR+r.y0+h/2,r.k+off-cy);if(s<0)me.rotation.y=Math.PI}
       else{me.position.set(r.k+off-cx,FLOOR+r.y0+h/2,mid-cy);me.rotation.y=s>0?Math.PI/2:-Math.PI/2}
       me.receiveShadow=true;group.add(me);
