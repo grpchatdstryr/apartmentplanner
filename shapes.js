@@ -64,8 +64,19 @@ function baseTex(kind){
   }else if(kind==="mirror"){const gr=g.createLinearGradient(0,0,N*.4,N);gr.addColorStop(0,"#f1f5f8");gr.addColorStop(.55,"#c9d3db");gr.addColorStop(1,"#aab6c1");g.fillStyle=gr;g.fillRect(0,0,N,N);
     g.globalAlpha=.55;[[.18,.16],[.34,.06],[.62,.12]].forEach(([x,w])=>{const sg=g.createLinearGradient(0,0,N,0);sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(.5,"rgba(255,255,255,.9)");sg.addColorStop(1,"rgba(255,255,255,0)");
       g.save();g.translate(N*x,0);g.transform(1,0,-.45,1,0,0);g.fillStyle="#fff";g.fillRect(0,0,N*w,N);g.restore()});g.globalAlpha=1;
-  }else if(kind==="fabric"){for(let y=0;y<N;y+=4*Q){g.fillStyle=`rgba(0,0,0,${.05+Math.random()*.03})`;g.fillRect(0,y,N,1.4*Q)}
-    for(let x=0;x<N;x+=4*Q){g.fillStyle=`rgba(255,255,255,${.06+Math.random()*.04})`;g.fillRect(x,0,1.4*Q,N)}noise(3000,.05,2)}
+  }else if(kind==="fabric"){
+    /* upholstery weave, one foot across: little squares of three threads, turned every other square (basket weave).
+       each thread is darker at its edges and light along its middle, which the bump map reads as round threads.
+       then slubs (thicker bits of yarn) and a faint heather so it doesn't look printed */
+    const cs=16*Q,th=cs/3;g.fillStyle="rgb(196,196,196)";g.fillRect(0,0,N,N);
+    for(let cy=0;cy<N/cs;cy++)for(let cx=0;cx<N/cs;cx++){const x=cx*cs,y=cy*cs,hz=(cx+cy)%2===0;
+      for(let t=0;t<3;t++){const v=232+Math.random()*16|0,o=t*th;
+        if(hz){g.fillStyle=`rgb(${v-30},${v-30},${v-30})`;g.fillRect(x,y+o,cs,th);g.fillStyle=`rgb(${v-12},${v-12},${v-12})`;g.fillRect(x,y+o+th*.18,cs,th*.64);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y+o+th*.36,cs,th*.28)}
+        else{g.fillStyle=`rgb(${v-30},${v-30},${v-30})`;g.fillRect(x+o,y,th,cs);g.fillStyle=`rgb(${v-12},${v-12},${v-12})`;g.fillRect(x+o+th*.18,y,th*.64,cs);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+o+th*.36,y,th*.28,cs)}}}
+    g.fillStyle="rgba(0,0,0,.12)";for(let i=0;i<=N/cs;i++){g.fillRect(i*cs-.5*Q,0,Q,N);g.fillRect(0,i*cs-.5*Q,N,Q)}   // the gaps between squares
+    for(let i=0;i<260*Q*Q;i++){const lt=Math.random()<.5,hz=Math.random()<.5,L=(10+Math.random()*30)*Q;g.fillStyle=`rgba(${lt?"255,255,255":"0,0,0"},${.05+Math.random()*.07})`;
+      wrap(Math.random()*N,Math.random()*N,L,(x,y)=>hz?g.fillRect(x,y,L,1.6*Q):g.fillRect(x,y,1.6*Q,L))}
+    blotch(18,.02,60,180);noise(2500,.04,1)}
   else if(kind==="drape"){   /* curtain folds: soft light and dark columns, whole waves so it tiles */
     for(let x=0;x<N;x+=Q){const v=224+Math.sin(x/N*Math.PI*8)*24+Math.sin(x/N*Math.PI*22)*5+Math.random()*4|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,0,Q,N)}noise(1500,.04,2)}
   else{blotch(70,.035,40,160);
@@ -108,6 +119,39 @@ function box(parent,w,h,d,x,y,z,m,ud,noShadow){
   let geo=null;if(BOXR>0){const r=Math.min(BOXR,w/2-.005,h/2-.005,d/2-.005);if(r>=.015)geo=rgeo(w,h,d,r)}
   const me=new THREE.Mesh(geo||new THREE.BoxGeometry(w,h,d),m);me.position.set(x,y,z);me.castShadow=!noShadow;me.receiveShadow=true;if(ud)me.userData=ud;parent.add(me);return me;
 }
+/* upholstery: a box with round edges that bulges a little, like a stuffed cushion. made once per size and shared.
+   corners get their own rows of points so the round stays smooth; normals are averaged across face seams (no hard lines).
+   uv is in feet, the same as the rounded boxes, so the weave is the same size everywhere.
+   r = edge radius, crown = how far the top rises in the middle, puff = how far the sides bulge (all in feet) */
+const SGEO=new Map();
+function softGeo(w,h,d,r,crown,puff){
+  r=Math.max(.01,Math.min(r,w/2-.005,h/2-.005,d/2-.005));
+  const key=[w,h,d,r,crown,puff].map(v=>(+v).toFixed(3)).join("|");if(SGEO.has(key))return SGEO.get(key);
+  if(SGEO.size>400){SGEO.forEach(x=>x.dispose());SGEO.clear()}
+  const K=(navigator.deviceMemory||8)<=2?2:3,mid=s=>s>2.5?3:2,   /* weak machines: fewer rows on the round edges */
+  nx=2*K+mid(w),ny=2*K+mid(h),nz=2*K+mid(d),g=new THREE.BoxGeometry(w,h,d,nx,ny,nz),P=g.attributes.position;
+  /* put K rows inside each rounded edge, the rest spread over the flat middle */
+  const remap=(c,half,n)=>{const u=(c+half)/(2*half)*n,m=n-2*K;
+    return u<=K?-half+r*(u/K):u>=n-K?half-r*((n-u)/K):-half+r+(u-K)/m*(2*half-2*r)};
+  const hw=w/2,hh=h/2,hd=d/2,ix=hw-r,iy=hh-r,iz=hd-r,v=new THREE.Vector3(),q=new THREE.Vector3();
+  for(let k=0;k<P.count;k++){
+    v.set(remap(P.getX(k),hw,nx),remap(P.getY(k),hh,ny),remap(P.getZ(k),hd,nz));
+    q.set(Math.max(-ix,Math.min(ix,v.x)),Math.max(-iy,Math.min(iy,v.y)),Math.max(-iz,Math.min(iz,v.z)));
+    v.sub(q);const len=v.length();if(len>1e-6)v.multiplyScalar(r/len);v.add(q);
+    const a=1-(v.x/hw)**2,b=1-(v.y/hh)**2,c=1-(v.z/hd)**2;          // 1 in the middle of a face, 0 at its edges
+    if(v.y>0)v.y+=crown*a*c;v.x+=Math.sign(v.x)*puff*b*c;v.z+=Math.sign(v.z)*puff*a*b;
+    P.setXYZ(k,v.x,v.y,v.z)}
+  g.computeVertexNormals();
+  const N=g.attributes.normal,UV=g.attributes.uv,acc=new Map(),id=k=>P.getX(k).toFixed(4)+","+P.getY(k).toFixed(4)+","+P.getZ(k).toFixed(4);
+  for(let k=0;k<P.count;k++){const t=id(k),a=acc.get(t)||[0,0,0];a[0]+=N.getX(k);a[1]+=N.getY(k);a[2]+=N.getZ(k);acc.set(t,a)}
+  for(let k=0;k<P.count;k++){const a=acc.get(id(k)),l=Math.hypot(a[0],a[1],a[2])||1;N.setXYZ(k,a[0]/l,a[1]/l,a[2]/l);
+    const ax=Math.abs(N.getX(k)),ay=Math.abs(N.getY(k)),az=Math.abs(N.getZ(k));   // project the weave from the face it mostly faces
+    if(ay>=ax&&ay>=az)UV.setXY(k,P.getX(k),P.getZ(k));else if(ax>=az)UV.setXY(k,P.getZ(k),P.getY(k));else UV.setXY(k,P.getX(k),P.getY(k))}
+  KEEPG.add(g);SGEO.set(key,g);return g;
+}
+const fab=m=>{const t=baseTex("fabric");KEEP.add(t);m.map=m.bumpMap=t;m.bumpScale=.012;return m};   // the upholstery weave on a fabric material
+function plush(parent,w,h,d,x,y,z,m,ud,r=.13,crown=0,puff=0){
+  const me=new THREE.Mesh(softGeo(w,h,d,r,crown,puff),m);me.position.set(x,y,z);me.castShadow=me.receiveShadow=true;if(ud)me.userData=ud;parent.add(me);return me}
 // cylinders repeat a lot (legs, knobs, lamp parts) and rebuild on every change: share one geometry per size
 const CGEO=new Map();
 function cylGeo(rt,rb,h){const key=rt.toFixed(3)+"|"+rb.toFixed(3)+"|"+h.toFixed(3);let g=CGEO.get(key);
@@ -504,38 +548,38 @@ function piece(f,i){
     [-1,1].forEach(q=>box(g,.11,H-sy,.11,q*(L/2-.09),sy+(H-sy)/2,bz,lm,ud));
     box(g,L-.06,.32,.09,0,H-.2,bz,M,ud);box(g,L-.2,.09,.07,0,sy+(H-sy)*.42,bz,M,ud);
   }else if(famOf(n)==="couch"&&styleOf(f,"couch")==="chaise"&&W>4){
-    const D=3,z0=ss*(W/2-D/2),cm=mat(tint(f.c,.06),.97),bs=mat(shade(f.c,.12),.95),ft=.16,fm=mat("#5a4636",.55),bh=Math.max(.4,H-1.45);
-    box(g,L-.5,.75-ft,D-.08,sl*.25,(ft+.85)/2,z0,bs,ud);                                       // seat base along the back
-    box(g,D-.08,.75-ft,W-D+.04,sl*(L/2-D/2),(ft+.85)/2,-ss*(D/2-.02),bs,ud);                  // chaise base, reaching into the room
-    box(g,L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud);                               // back
-    box(g,.5,1.9-ft,D,-sl*(L/2-.25),(1.94+ft)/2,z0,M,ud);                                      // the one arm
+    const D=3,z0=ss*(W/2-D/2),cm=fab(mat(tint(f.c,.06),.97)),bs=fab(mat(shade(f.c,.12),.95)),ft=.16,fm=mat("#5a4636",.55),bh=Math.max(.4,H-1.45);
+    plush(g,L-.5,.75-ft,D-.08,sl*.25,(ft+.85)/2,z0,bs,ud,.1);                                       // seat base along the back
+    plush(g,D-.08,.75-ft,W-D+.04,sl*(L/2-D/2),(ft+.85)/2,-ss*(D/2-.02),bs,ud,.1);                  // chaise base, reaching into the room
+    plush(g,L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud,.1);                               // back
+    plush(g,.5,1.9-ft,D,-sl*(L/2-.25),(1.94+ft)/2,z0,M,ud,.2);                                      // the one arm
     [[-sl*(L/2-.25),ss*(W/2-.25)],[-sl*(L/2-.25),ss*(W/2-D+.25)],[sl*(L/2-.25),ss*(W/2-.25)],[sl*(L/2-.25),-ss*(W/2-.25)],[sl*(L/2-D+.25),-ss*(W/2-.25)]]
       .forEach(([x,z])=>cyl(g,.06,.045,ft+.06,x,(ft+.06)/2,z,fm,ud));
     const mw=L-.5-D,cn=Math.max(1,Math.round(mw/2.4)),cw=mw/cn;
-    for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));box(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud);if(H>1.9)box(g,cw-.05,bh,.34,x,1.2+bh/2,ss*(W/2-.5),cm,ud)}
-    box(g,D-.2,.42,W-.72,sl*(L/2-D/2),1.0,-ss*.31,cm,ud);                                     // long chaise cushion
-    if(H>1.9)box(g,D-.2,bh,.34,sl*(L/2-D/2),1.2+bh/2,ss*(W/2-.5),cm,ud);
+    for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));plush(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud,.13,.05,.015);if(H>1.9)plush(g,cw-.05,bh,.34,x,1.2+bh/2,ss*(W/2-.5),cm,ud,.12,.03,.035)}
+    box(g,D-.2,.42,W-.72,sl*(L/2-D/2),1.0,-ss*.31,cm,ud,.13,.05,.015);                                     // long chaise cushion
+    if(H>1.9)plush(g,D-.2,bh,.34,sl*(L/2-D/2),1.2+bh/2,ss*(W/2-.5),cm,ud,.12,.03,.035);
     if(H>1.9&&f.pl!==0){const pm=pillowMat(f,i);
-      [[-sl*(L/2-1.15),.1],[sl*(L/2-.75),-.1]].forEach(([x,rz])=>{const p=box(g,.9,.85,.25,x,1.58,ss*(W/2-.8),pm,ud);p.rotation.x=ss*.3;p.rotation.z=rz})}
+      [[-sl*(L/2-1.15),.1],[sl*(L/2-.75),-.1]].forEach(([x,rz])=>{const p=plush(g,.9,.85,.2,x,1.58,ss*(W/2-.8),pm,ud,.09,.02,.06);p.rotation.x=ss*.3;p.rotation.z=rz})}
   }else if(famOf(n)==="couch"&&styleOf(f,"couch")==="sectional"&&W>4){
-    const D=3,z0=ss*(W/2-D/2),cm=mat(tint(f.c,.06),.97),bs=mat(shade(f.c,.12),.95);
-    box(g,L-.5,.75,D-.08,-sl*.25,.425,z0,bs,ud);box(g,L-.04,H-.05,.32,0,(H-.05)/2+.05,ss*(W/2-.16),M,ud);
-    box(g,D-.5,.75,W-D,sl*(L/2-D/2-.25),.425,-ss*D/2,bs,ud);
-    box(g,.5,1.9,D,-sl*(L/2-.25),.97,z0,M,ud);box(g,.5,1.9,W,sl*(L/2-.25),.97,0,M,ud);
-    const iL=L-1,cn=3,cw=(iL-D+.5)/cn;for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));box(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud);box(g,cw-.05,Math.max(.4,H-1.45),.34,x,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud)}
-    box(g,D-.6,.42,W-.5,sl*(L/2-D/2-.25),1.0,-ss*.1,cm,ud);
+    const D=3,z0=ss*(W/2-D/2),cm=fab(mat(tint(f.c,.06),.97)),bs=fab(mat(shade(f.c,.12),.95));
+    plush(g,L-.5,.75,D-.08,-sl*.25,.425,z0,bs,ud,.1);plush(g,L-.04,H-.05,.32,0,(H-.05)/2+.05,ss*(W/2-.16),M,ud,.1);
+    plush(g,D-.5,.75,W-D,sl*(L/2-D/2-.25),.425,-ss*D/2,bs,ud,.1);
+    plush(g,.5,1.9,D,-sl*(L/2-.25),.97,z0,M,ud,.2);plush(g,.5,1.9,W,sl*(L/2-.25),.97,0,M,ud,.2);
+    const iL=L-1,cn=3,cw=(iL-D+.5)/cn;for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));plush(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud,.13,.05,.015);plush(g,cw-.05,Math.max(.4,H-1.45),.34,x,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud)}
+    box(g,D-.6,.42,W-.5,sl*(L/2-D/2-.25),1.0,-ss*.1,cm,ud,.13,.05,.015);
   }else if(/couch|sofa|loveseat|chair/.test(n)){
-    const arm=/arm|couch|sofa|loveseat/.test(n)?.5:0,iL=arm?L-arm*2+.02:L,cn=iL>4.2?3:iL>2.8?2:1,cw=(iL-.06)/cn,cm=mat(tint(f.c,.06),.97);
+    const arm=/arm|couch|sofa|loveseat/.test(n)?.5:0,iL=arm?L-arm*2+.02:L,cn=iL>4.2?3:iL>2.8?2:1,cw=(iL-.06)/cn,cm=fab(mat(tint(f.c,.06),.97));
     const ft=H>2.2&&W>1.8?.18:0;                                                           // short wooden feet lift the body
-    box(g,iL,.75-ft,W-.08,0,(ft+.05+.8)/2,0,mat(shade(f.c,.12),.95),ud);
-    box(g,arm?iL:L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud);
+    plush(g,iL,.75-ft,W-.08,0,(ft+.05+.8)/2,0,fab(mat(shade(f.c,.12),.95)),ud,.1);
+    plush(g,arm?iL:L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud,.1);
     if(ft){const fm=mat("#5a4636",.55);[[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>cyl(g,.06,.045,ft+.06,a*(L/2-.25),(ft+.06)/2,c*(W/2-.25),fm,ud))}
     if(arm&&H>1.9&&f.pl!==0){const pm=pillowMat(f,i);
-      (iL>2.6?[-1,1]:[0]).forEach(q=>{const p=box(g,.9,.85,.25,q*(iL/2-.6),1.58,ss*(W/2-.8),pm,ud);p.rotation.x=ss*.3;p.rotation.z=-q*.1})}   // throw pillows leaning on the back
+      (iL>2.6?[-1,1]:[0]).forEach(q=>{const p=plush(g,.9,.85,.2,q*(iL/2-.6),1.58,ss*(W/2-.8),pm,ud,.09,.02,.06);p.rotation.x=ss*.3;p.rotation.z=-q*.1})}   // throw pillows leaning on the back
     for(let k=0;k<cn;k++){const cx0=-iL/2+.03+cw*(k+.5);
-      box(g,cw-.05,.42,W-.72,cx0,1.0,-ss*.26,cm,ud);
-      if(H>1.9)box(g,cw-.05,Math.max(.4,H-1.45),.34,cx0,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud)}
-    if(arm)[-1,1].forEach(s=>box(g,arm,1.9-ft,W,s*(L/2-arm/2),(1.94+ft)/2,0,M,ud));
+      plush(g,cw-.05,.42,W-.72,cx0,1.0,-ss*.26,cm,ud,.13,.05,.015);
+      if(H>1.9)plush(g,cw-.05,Math.max(.4,H-1.45),.34,cx0,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud,.12,.03,.035)}
+    if(arm)[-1,1].forEach(s=>plush(g,arm,1.9-ft,W,s*(L/2-arm/2),(1.94+ft)/2,0,M,ud,.2));
   }else if(famOf(n)==="desk"){
     const st=styleOf(f,"desk"),metal=mat("#2b2d31",.35),lm=mat(shade(f.c,.18),.45),tt=.12,fr=-ss;
     if(st==="standing"){box(g,L,tt,W,0,H-tt/2,0,M,ud);[-1,1].forEach(q=>{box(g,.16,H-tt-.1,.16,q*(L/2-.45),(H-tt)/2,0,metal,ud);box(g,.2,.08,W-.1,q*(L/2-.45),.04,0,metal,ud)});
