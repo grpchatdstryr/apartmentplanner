@@ -86,8 +86,8 @@ function addPlans(list,suffix){
   if(PREVIEW){PREVIEW=null;cam.clearViewOffset();cam.updateProjectionMatrix();if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}}
   if(FRESH){P={};FRESH=false}
   let first=null;
-  list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:(p.name+(suffix||"")).slice(0,40)}));first=first||id});
-  cur=first;sel=null;hist=[];redo=[];
+  list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:bareName(p.name)}));first=first||id});
+  cur=first;tidyPlans();sel=null;hist=[];redo=[];   // no "(file)" tags; a plan you already have isn't added twice
   planUI();persist();persistLocal();build();frame(false);renderCard();renderSizes();
   return list.length;
 }

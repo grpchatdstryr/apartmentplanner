@@ -117,6 +117,16 @@ if(!Object.keys(P).length){
   P={a:Object.assign({name:"Plan A"},fixPlan(old&&Array.isArray(old.rooms)?old:expandPlan(fixPlan(clone(LISTING)))))};cur="a";
 }
 Object.values(P).forEach(fixPlan);
+/* plan names: no stacked "(file)" / "(shared)" tags, no two names the same, and no two plans with the same name and the exact same layout.
+   the older plan wins, so a re-imported copy just points back at the one you have. returns the ids it dropped */
+const bareName=n=>String(n||"plan").replace(/(\s*\((file|shared|ai|copy)\))+\s*$/i,"").trim().slice(0,40)||"plan";
+const stab=v=>Array.isArray(v)?"["+v.map(stab).join()+"]":v&&typeof v==="object"?"{"+Object.keys(v).filter(k=>v[k]!==undefined&&k!=="name").sort().map(k=>JSON.stringify(k)+":"+stab(v[k])).join()+"}":JSON.stringify(v);
+function tidyPlans(){const seen=new Map(),used=new Set(),gone=[];
+  Object.keys(P).forEach(id=>{const p=P[id],sg=bareName(p.name)+"|"+stab(p);   // same name and same layout: a copy made by importing twice, not one you made with duplicate
+    if(seen.has(sg)){gone.push(id);if(cur===id)cur=seen.get(sg);delete P[id];return}seen.set(sg,id);
+    let n=bareName(p.name),k=2;const b=n.slice(0,36);while(used.has(n))n=b+" "+k++;p.name=n;used.add(n)});
+  return gone}
+tidyPlans();
 if(!P[cur])cur=Object.keys(P)[0];
 let PREVIEW=null;   // a scene shown behind the start screen, never saved
 const plan=()=>PREVIEW||P[cur];
@@ -186,7 +196,7 @@ function persist(){
         next[id]=fixPlan({name:String(v.name||"plan"),rooms:clone(v.rooms||[]),furn:clone(v.furn||[]),open:Array.isArray(v.open)?clone(v.open):undefined,art:Array.isArray(v.art)?clone(v.art):undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined,nor:v.nor,tape:Array.isArray(v.tape)?clone(v.tape):undefined})});
       if((dirty||drag)&&P[cur])next[cur]=P[cur];
       Object.keys(P).forEach(id=>{if(!next[id]&&dirty&&id===cur)next[id]=P[id]});
-      P=next;if(!P[cur]){cur=Object.keys(P)[0];sel=null}
+      P=next;tidyPlans().forEach(id=>{if(!dirty)db.doc("plans/"+id).delete().catch(()=>{})});if(!P[cur]){cur=Object.keys(P)[0];sel=null}
       if(FRESH){FRESH=false;const st=$("start");if(st)st.hidden=true}
       if(!dirty)status("saved · shareable","ok");
       saveLocal();
@@ -211,16 +221,17 @@ showHome();
 /* ---------- plan picker ---------- */
 function planUI(){
   $("plan").innerHTML=Object.entries(P).map(([id,p])=>`<option value="${esc(id)}"${id===cur?" selected":""}>${esc(p.name)}</option>`).join("");
+  $("plan").title=`plan: ${plan().name}. pick another layout of this apartment`;
 }
 $("plan").onchange=e=>{cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
 function persistLocal(){clearTimeout(localT);localT=null;saveLocal()}
 $("newP").onclick=()=>{
   const id="p"+Date.now().toString(36),n=Object.keys(P).length;
-  P[id]=clone(plan());P[id].name="Plan "+String.fromCharCode(65+n%26);cur=id;sel=null;hist=[];redo=[];
+  P[id]=clone(plan());P[id].name=plan().name+" copy";{const used=new Set(Object.values(P).filter(q=>q!==P[id]).map(q=>q.name));let k=2;while(used.has(P[id].name))P[id].name=plan().name.slice(0,30)+" copy "+k++}cur=id;sel=null;hist=[];redo=[];
   planUI();persist();build();msg(`made "${P[id].name}" — a copy you can change`);
 };
 $("renP").onclick=()=>{const i=$("pname");i.value=plan().name;i.hidden=false;$("plan").hidden=true;i.focus();i.select()};
-function endRename(ok){const i=$("pname");if(i.hidden)return;if(ok&&i.value.trim()){plan().name=i.value.trim().slice(0,40);persist()}i.hidden=true;$("plan").hidden=false;planUI()}
+function endRename(ok){const i=$("pname");if(i.hidden)return;if(ok&&i.value.trim()){plan().name=i.value.trim().slice(0,40);tidyPlans();persist()}i.hidden=true;$("plan").hidden=false;planUI()}
 $("pname").addEventListener("keydown",e=>{if(e.key==="Enter")endRename(true);if(e.key==="Escape")endRename(false)});
 $("pname").addEventListener("blur",()=>endRename(true));
 let delArm=0;
@@ -1530,9 +1541,9 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
   try{const v=JSON.parse(await f.text()),src=v&&v.plans&&typeof v.plans==="object"?v.plans:(v&&Array.isArray(v.rooms)?{x:v}:null);if(!src)throw 0;
     let first=null,n=0;
     Object.values(src).forEach(p=>{if(!p||!Array.isArray(p.rooms))return;const id="f"+Date.now().toString(36)+n;
-      P[id]=fixPlan({name:String(p.name||"plan").slice(0,34)+" (file)",rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch,iw:p.iw?1:undefined,nor:p.nor,tape:Array.isArray(p.tape)?clone(p.tape):undefined});
+      P[id]=fixPlan({name:bareName(p.name),rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch,iw:p.iw?1:undefined,nor:p.nor,tape:Array.isArray(p.tape)?clone(p.tape):undefined});
       first=first||id;n++;cur=id;persist()});
-    if(!n)throw 0;cur=first;sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
+    if(!n)throw 0;cur=first;tidyPlans();sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
     msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};
 
 $("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;$("shareBox").hidden=true;if(!$("backupBox").hidden)openSizes(false)};
