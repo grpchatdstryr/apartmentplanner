@@ -53,7 +53,7 @@ function cleanPlan(p){
   const FR=FRAMES.map(f=>f[0]);
   const art=(Array.isArray(p.art)?p.art:[]).filter(a=>a&&typeof a==="object"&&/^(h|v)$/.test(a.o)).slice(0,80).map(a=>{
     const o={n:str(a.n,"art"),o:a.o,k:num(a.k,-200,200,0),c:num(a.c,-200,200,0),w:num(a.w,.2,20,2),h:num(a.h,.2,20,2),y:num(a.y,0,12,5),side:a.side<0?-1:1,frame:FR.includes(a.frame)?a.frame:FR[0]};
-    if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock!=null)o.lock=!!a.lock;
+    if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock!=null)o.lock=!!a.lock;if(a.nomat===true)o.nomat=true;if(typeof a.mt==="number"&&isFinite(a.mt))o.mt=num(a.mt,1/24,5,.25);
     if(/^(shelf|clock|lights)$/.test(a.t))o.t=a.t;const col=hex(a.col);if(col)o.col=col;
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
@@ -438,10 +438,10 @@ document.getElementById("stage").appendChild(mh);
 const og=document.createElement("div");og.id="orient";og.setAttribute("aria-hidden","true");
 og.innerHTML=`<div class="cmp"><svg viewBox="-20 -20 40 40"><circle r="18" class="rim"/><g id="needle"><path d="M0-14 4 0H-4Z" class="n"/><path d="M0 14 4 0H-4Z" class="s"/></g><text id="nlab" y="-6" text-anchor="middle">N</text></svg></div>
 <div class="hb2"><svg viewBox="0 0 24 24" class="top" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/></svg><div class="rail"><i id="hdot"></i></div><svg viewBox="0 0 24 24" class="bot" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7m-4-4h8m-6 10 2-6 2 6"/></svg></div>`;
-document.getElementById("stage").appendChild(og);
+document.getElementById("mapdock").prepend(og);   // same dock as the mini map: shows, hides and moves with it
 {const d=new THREE.Vector3(),ogOff=matchMedia("(max-width:700px)");let last="";
  (function tick(){requestAnimationFrame(tick);
-  if(ogOff.matches)return;   // hidden on phones: skip the per-frame work
+  if(ogOff.matches||og.offsetParent===null)return;   // hidden (phones, mini map off): skip the per-frame work
   cam.getWorldDirection(d);const head=Math.atan2(d.x,-d.z)+((plan().nor||0)*Math.PI/180),tilt=Math.asin(Math.max(-1,Math.min(1,-d.y)));
   const key=head.toFixed(3)+tilt.toFixed(3);if(key===last)return;last=key;
   $("needle").setAttribute("transform",`rotate(${(-head*180/Math.PI).toFixed(1)})`);

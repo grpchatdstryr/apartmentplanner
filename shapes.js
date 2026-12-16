@@ -154,6 +154,8 @@ function drawAllArt(){
   clearG(artGroup);const wh=parseFloat($("wh").value);
   (plan().art||[]).forEach((a,i)=>drawArt(a,i,wh));reqS();
 }
+/* white border width in ft: off, the width typed on the card, or a size that fits the picture. never so wide the picture vanishes */
+function matW(a){if(a.nomat)return 0;const auto=Math.min(.42,Math.max(.12,Math.min(a.w,a.h)*.14));return Math.max(0,Math.min(a.mt!=null?a.mt:auto,(Math.min(a.w,a.h)-.2)/2))}
 const GLASSM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.08,metalness:.1,transparent:true,opacity:.07,depthWrite:false});   // faint picture glass
 function drawArt(a,i,wh){
   const {cx,cy}=BC,ud={k:"art",i},on=!VIEW&&!!(sel&&sel.k==="art"&&sel.i===i),ghost=wh<a.y+a.h/2;
@@ -169,9 +171,9 @@ function drawArt(a,i,wh){
   bar(a.w+fw*2,fw,0,a.h/2+fw/2);bar(a.w+fw*2,fw,0,-a.h/2-fw/2);bar(fw,a.h,-a.w/2-fw/2,0);bar(fw,a.h,a.w/2+fw/2,0);
   const back=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),new THREE.MeshStandardMaterial({color:lin("#f4f1ea"),roughness:.9}));back.position.z=.03;back.userData=ud;back.renderOrder=1;pv.add(back);
   const isMir=/mirror/.test(a.n||"");
-  /* gallery mat: the picture sits inset on a wide off-white mat, with a thin dark line where the mat is cut */
-  const mt=isMir?0:Math.min(.42,Math.max(.12,Math.min(a.w,a.h)*.14)),pw=Math.max(.2,a.w-mt*2),ph=Math.max(.2,a.h-mt*2);
-  if(!isMir){const cut=new THREE.Mesh(new THREE.PlaneGeometry(pw+.035,ph+.035),new THREE.MeshStandardMaterial({color:lin("#cfc9bd"),roughness:.9}));cut.position.z=.035;cut.userData=ud;cut.renderOrder=2;pv.add(cut)}
+  /* gallery mat (white border, on unless the card turns it off): the picture sits inset on a wide off-white mat, with a thin dark line where the mat is cut */
+  const mt=isMir?0:matW(a),pw=Math.max(.2,a.w-mt*2),ph=Math.max(.2,a.h-mt*2);
+  if(!isMir&&mt){const cut=new THREE.Mesh(new THREE.PlaneGeometry(pw+.035,ph+.035),new THREE.MeshStandardMaterial({color:lin("#cfc9bd"),roughness:.9}));cut.position.z=.035;cut.userData=ud;cut.renderOrder=2;pv.add(cut)}
   const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;
   if(!isMir){const gl=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),GLASSM);gl.position.z=dep-.012;gl.userData=ud;gl.renderOrder=4;gl.castShadow=false;pv.add(gl)}pv.add(pic);}
   if(ghost)pv.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.35;o.material.depthWrite=false;o.castShadow=false}});

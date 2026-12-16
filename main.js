@@ -895,44 +895,71 @@ function modeClick(e){
   const m=MODE;setMode(MODE);build();renderCard();msg(`${m} added — drag it along the wall, flip it on its card`);
 }
 const fmtFt=v=>{const inch=Math.round(v*12),f=Math.floor(inch/12),i=inch%12;return `${f}′ ${i}″`};
-const MDOT=[[.11,0x2f4a6a],[.15,0xb8400a]].map(([r,c])=>({g:new THREE.SphereGeometry(r,14,10),m:new THREE.MeshBasicMaterial({color:c,depthTest:false})})),MLINE=new THREE.LineBasicMaterial({color:0x5a4300,depthTest:false,toneMapped:false});
-function mDot(P,sn){const k=MDOT[sn?1:0],d=new THREE.Mesh(k.g,k.m);d.position.copy(P);d.renderOrder=21;return d}
-/* measure lines look like a real tape measure: yellow tape, a small metal hook at the start,
-   black inch ticks along one edge (longer at 6 in), a full tick and a number at every foot.
-   ticks are one merged mesh, numbers are tiny shared planes with cached textures, so it stays cheap. */
+const MLINE=new THREE.LineBasicMaterial({color:0x5a4300,depthTest:false,toneMapped:false}),
+  TAPEY=FLOOR+.03,BBP=.025;   // tape lies on the floor, just above the grid. BBP: how far the baseboard sticks out past the wall face
+/* end dots are flat markers on the floor (a white rim, then the color), so nothing floats */
+const MDOT=[[.1,0x2f4a6a],[.13,0xb8400a]].map(([r,c])=>{const g=new THREE.CircleGeometry(r,20),rg=new THREE.CircleGeometry(r+.035,20);g.rotateX(-Math.PI/2);rg.rotateX(-Math.PI/2);
+  return{g,rg,m:new THREE.MeshBasicMaterial({color:c,depthTest:false,depthWrite:false,toneMapped:false})}}),
+  MRIM=new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false,depthWrite:false,toneMapped:false});
+function mDot(P,sn){const k=MDOT[sn?1:0],d=new THREE.Group(),r=new THREE.Mesh(k.rg,MRIM),c=new THREE.Mesh(k.g,k.m);r.renderOrder=23;c.renderOrder=24;d.add(r,c);d.position.copy(P);return d}
+/* where a line ends on a wall face, the baseboard sits in the way: stop the drawn tape at the baseboard face.
+   the number still reads wall face to wall face, so sizes stay true. */
+function bbTrim(p,dx,dy){let t=0;
+  WALLS.forEach(W=>{const v=W.o==="v",f=v?p.x:p.y,al=v?p.y:p.x,dn=v?dx:dy;if(al<W.a-.01||al>W.b+.01)return;
+    [W.k-HT,W.k+HT].forEach(face=>{if(Math.abs(f-face)<.01&&(face-W.k)*dn>0&&Math.abs(dn)>.05)t=Math.max(t,BBP/Math.abs(dn))})});
+  return Math.min(t,.3)}
+/* measure lines look like a real tape measure lying on the floor: a yellow steel blade with a soft curve
+   (lighter middle, darker rims), a dark outline so it reads on any floor, a metal hook with a little lip at the start,
+   black inch ticks on both edges (longer at 6 in), a full tick and a number at every foot.
+   one small shared texture, ticks are one merged mesh, numbers are tiny shared planes with cached textures, so it stays cheap. */
 const MTICK=new THREE.MeshBasicMaterial({color:0x1d1a10,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   MHOOK=new THREE.MeshBasicMaterial({color:0x8d9198,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
+  MLIP=new THREE.MeshBasicMaterial({color:0x5f646b,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
+  MEDGE=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   TAPEN=new Map(),TAPENG=new THREE.PlaneGeometry(.26,.13);TAPENG.rotateX(-Math.PI/2);KEEPG.add(TAPENG);
+/* blade shading: gray scale, the tape color tints it. across the blade: dark rim, bright curve, soft fall off; along it: faint steel grain */
+const TAPETX=(()=>{const c=document.createElement("canvas");c.width=64;c.height=32;const g=c.getContext("2d");if(!g||!g.createLinearGradient)return null;
+  const gr=g.createLinearGradient(0,0,0,32);[[0,.6],[.08,.86],[.3,1],[.42,.97],[.75,.9],[.93,.8],[1,.55]].forEach(([o,v])=>{const k=Math.round(v*255);gr.addColorStop(o,`rgb(${k},${k},${k})`)});
+  g.fillStyle=gr;g.fillRect(0,0,64,32);g.globalAlpha=.05;for(let x=0;x<64;x+=2){g.fillStyle=x%4?"#fff":"#000";g.fillRect(x,0,1,32)}
+  const tx=new THREE.CanvasTexture(c);tx.wrapS=THREE.RepeatWrapping;tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);return tx})();
 function tapeNum(t){let m=TAPEN.get(t);if(m)return m;
   const c=document.createElement("canvas");c.width=96;c.height=48;const g=c.getContext("2d");
-  g.font="700 38px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#1d1a10";g.fillText(t,48,26);
+  g.font="800 38px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#1d1a10";g.fillText(t,48,26);
   const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);
   m=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});TAPEN.set(t,m);return m}
-function mTape(A,B,live,c){
-  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],tick=[],hook=[],out=[];
+/* t0, t1: how much of each end to leave undrawn (the baseboard). ticks still count from A, so inches stay true */
+function mTape(A,B,live,c,t0=0,t1=0){
+  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],uv=[],edge=[],tick=[],hook=[],lip=[],out=[];
+  if(t0+t1>len-.02)t0=t1=0;const e0=t0,e1=len-t1;
   const quad=(arr,a,b,h0,h1)=>{const q=[a.clone().addScaledVector(n,h0),a.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h0)];[0,1,2,0,2,3].forEach(j=>arr.push(q[j].x,q[j].y,q[j].z))};
   const at=t=>A.clone().addScaledVector(d,t);
-  quad(band,A,B,-w,w);
-  quad(hook,at(-.04),at(.03),-w-.03,w+.03);                                     // metal hook at the start
-  quad(tick,at(len-.012),at(len+.012),-w,w);                                    // end mark
+  quad(band,at(e0),at(e1),-w,w);[[e0,0],[e0,1],[e1,1],[e0,0],[e1,1],[e1,0]].forEach(([u,v])=>uv.push(u,v));
+  quad(edge,at(e0-.015),at(e1+.015),-w-.022,w+.022);                            // outline, so the tape reads on light and dark floors
+  quad(hook,at(e0),at(e0+.07),-w-.02,w+.02);                                    // metal hook at the start
+  {const a=at(e0),b=at(e0+.012);[[a,b]].forEach(([p,q])=>{const up=new THREE.Vector3(0,.05,0);   // the hook's little lip, standing up against the baseboard
+    const P=[p.clone().addScaledVector(n,-w-.02),p.clone().addScaledVector(n,w+.02)],U=P.map(v=>v.clone().add(up));
+    [P[0],P[1],U[1],P[0],U[1],U[0]].forEach(v=>lip.push(v.x,v.y,v.z))})}
+  quad(tick,at(e1-.012),at(e1+.012),-w,w);                                      // end mark
   const inch=len<=40;                                                           // very long tapes skip inch ticks (too small to see anyway)
-  for(let i=1;i<len*12-.01;i++){const ft=!(i%12),half=!(i%6);if(!ft&&!inch)continue;
-    const t=i/12,hw=ft?.012:.006,h=ft?2*w:half?.12:.07;quad(tick,at(t-hw),at(t+hw),-w,-w+h)}
-  const mk=(arr,m,ro)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));
-    const me=new THREE.Mesh(g,m);me.renderOrder=ro;me.userData.own=true;out.push(me)};
-  mk(band,tapeMat(c,live),20);mk(hook,MHOOK,21);mk(tick,MTICK,21);
+  for(let i=1;i<len*12-.01;i++){const ft=!(i%12),half=!(i%6),t=i/12;if(!ft&&!inch)continue;if(t<e0+.04||t>e1-.04)continue;
+    const hw=ft?.012:.006,h=ft?2*w:half?.12:.07;quad(tick,at(t-hw),at(t+hw),-w,-w+h);
+    if(!ft)quad(tick,at(t-hw),at(t+hw),w-h*.6,w)}                               // shorter ticks on the far edge too, like a real blade
+  const mk=(arr,m,ro,u)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));
+    if(u)g.setAttribute("uv",new THREE.Float32BufferAttribute(u,2));const me=new THREE.Mesh(g,m);me.renderOrder=ro;me.userData.own=true;out.push(me)};
+  mk(band,tapeMat(c,live),20,uv);mk(edge,MEDGE,19);mk(hook,MHOOK,21);mk(lip,MLIP,21);mk(tick,MTICK,21);
   /* foot numbers, read left to right, sitting beside the foot tick */
   const ang=Math.atan2(-d.z,d.x)+(d.x<-1e-6?Math.PI:0),step=len>60?5:1;
-  for(let f=step;f<len-.15;f+=step){const me=new THREE.Mesh(TAPENG,tapeNum(f+""));me.position.copy(at(f+(d.x<-1e-6?-.16:.16))).addScaledVector(n,w*.25);me.rotation.y=ang;me.renderOrder=22;out.push(me)}
+  for(let f=step;f<len-.15;f+=step){if(f>e1-.2)break;const me=new THREE.Mesh(TAPENG,tapeNum(f+""));me.position.copy(at(f+(d.x<-1e-6?-.16:.16))).addScaledVector(n,w*.25);me.rotation.y=ang;me.renderOrder=22;out.push(me)}
   return out}
 function drawMeasures(){
   mGroup.children.slice().forEach(o=>{mGroup.remove(o);if(o.isLine||o.userData.own)o.geometry.dispose()});   // dots share one geometry, lines and tape own theirs
-  if(MODE==="measure"&&MKIND!=="laser"&&!mPend&&mHover)mGroup.add(mDot(new THREE.Vector3(mHover.x-BC.cx,FLOOR+.25,mHover.y-BC.cy),mHover.snap));
+  if(MODE==="measure"&&MKIND!=="laser"&&!mPend&&mHover)mGroup.add(mDot(new THREE.Vector3(mHover.x-BC.cx,TAPEY,mHover.y-BC.cy),mHover.snap));
   const live=mLaser&&MODE==="measure"?mLaser:mPend?[mPend]:[],pin=pins(),all=pin.concat(mLines,live),html=[];MLAB=[];
   if(TM&&!pin.includes(TM)&&!mLines.includes(TM))tmClose();
   all.forEach(L=>{
-    const A=new THREE.Vector3(L.a.x-BC.cx,FLOOR+.25,L.a.y-BC.cy),B=new THREE.Vector3(L.b.x-BC.cx,FLOOR+.25,L.b.y-BC.cy);
-    const isLive=live.includes(L);mTape(A,B,isLive,L.c).forEach(o=>mGroup.add(o));
+    const A=new THREE.Vector3(L.a.x-BC.cx,TAPEY,L.a.y-BC.cy),B=new THREE.Vector3(L.b.x-BC.cx,TAPEY,L.b.y-BC.cy);
+    const dl=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y)||1,ux=(L.b.x-L.a.x)/dl,uy=(L.b.y-L.a.y)/dl;
+    const isLive=live.includes(L);mTape(A,B,isLive,L.c,bbTrim(L.a,ux,uy),bbTrim(L.b,-ux,-uy)).forEach(o=>mGroup.add(o));
     [[A,L.a],[B,L.b]].forEach(([P,q])=>{if(!(L.laser&&P===B))mGroup.add(mDot(P,q.snap))});
     const len=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y);if(len<.05)return;
     MLAB.push({p:A.clone().add(B).multiplyScalar(.5),L});
@@ -945,7 +972,7 @@ let MLAB=[];
    unpinned lines are scratch: they go when you leave measure mode. pinned lines are saved with the plan
    (plan.tape), so they come back on reopen, in backups and in share links. */
 const TCOL={y:0xf5c518,r:0xe5484d,b:0x3e8ed0,g:0x30a46c},TMAT={},PINI='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z"/></svg>';
-function tapeMat(c,live){c=TCOL[c]?c:"y";const k=c+(live?"l":"");return TMAT[k]||(TMAT[k]=new THREE.MeshBasicMaterial({color:TCOL[c],transparent:!!live,opacity:live?.8:1,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}))}
+function tapeMat(c,live){c=TCOL[c]?c:"y";const k=c+(live?"l":"");return TMAT[k]||(TMAT[k]=new THREE.MeshBasicMaterial({color:TCOL[c],map:TAPETX,transparent:!!live,opacity:live?.8:1,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}))}
 const pins=()=>plan().tape||[];
 let TM=null,TIPPED=0;
 function clearBtn(){$("mClear").hidden=MODE!=="measure"||!(mLines.length||pins().length)}
@@ -1010,9 +1037,9 @@ function doHover(){
 }
 
 /* ---------- mini map ---------- */
-const mini=$("mini"),mctx=mini.getContext("2d");let mGeo=null,miniCol=null;   // miniCol: theme colors, cleared on every build (theme changes rebuild)
+const mini=$("mini"),mdock=$("mapdock"),mctx=mini.getContext("2d");let mGeo=null,miniCol=null;   // miniCol: theme colors, cleared on every build (theme changes rebuild)
 function drawMini(){
-  if(mini.classList.contains("off")||VIEW||mini.offsetParent===null)return;
+  if(mdock.classList.contains("off")||VIEW||mini.offsetParent===null)return;
   const r=Math.min(devicePixelRatio,2),W=mini.clientWidth,H=mini.clientHeight;
   if(mini.width!==W*r){mini.width=W*r;mini.height=H*r}
   const g=mctx,b=bounds(),pw=b.x1-b.x0,pd=b.y1-b.y0,pad=12,sc=Math.min((W-pad*2)/pw,(H-pad*2)/pd),ox=(W-pw*sc)/2-b.x0*sc,oy=(H-pd*sc)/2-b.y0*sc;
@@ -1042,7 +1069,8 @@ function miniJump(e){if(!mGeo)return;const rc=mini.getBoundingClientRect(),px=(e
 mini.addEventListener("pointerdown",e=>{mDown=true;mini.setPointerCapture(e.pointerId);miniJump(e)});
 mini.addEventListener("pointermove",e=>{if(mDown)miniJump(e)});
 mini.addEventListener("pointerup",()=>{mDown=false});
-$("mapB").onclick=()=>{const off=mini.classList.toggle("off");$("mapB").classList.toggle("on",!off);req()};
+$("mapB").onclick=()=>{const off=mdock.classList.toggle("off");   // the whole dock: mini map, compass, height bar
+  $("mapB").classList.toggle("on",!off);req()};
 
 /* ---------- shortcuts sheet ---------- */
 function openHelp(on){$("help").hidden=!on;$("helpB").classList.toggle("on",on)}
@@ -1092,15 +1120,19 @@ function renderCard(){
   const unitSeg=`<div class="useg" role="group" aria-label="units"><button data-a="unit" data-v="ft" class="${U==="ft"?"on":""}">ft · in</button><button data-a="unit" data-v="in" class="${U==="in"?"on":""}">in</button></div>`;
   const lockBtn="";
   const KEYS={rot:"R",dup:"D",del:"⌫"};
-  const B=(a,icon,label,cls)=>`<button data-a="${a}" class="ab ${cls||""}">${icon}<span>${label}</span>${KEYS[a]?`<em>${KEYS[a]}</em>`:""}</button>`;
-  const I={rot:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>`,dup:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>`,del:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`};
+  const B=(a,icon,label,cls,tip)=>`<button data-a="${a}" class="ab ${cls||""}"${tip?` title="${tip}"`:""}>${icon}<span>${label}</span>${KEYS[a]?`<em>${KEYS[a]}</em>`:""}</button>`;
+  const I={rot:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>`,dup:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>`,del:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`,
+    newp:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.3L20 15"/><path d="M20 20v-5h-5"/></svg>`,
+    up:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>`,
+    flip:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7l-5 5 5 5z"/><path d="M16 7l5 5-5 5z"/></svg>`,
+    x:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>`};   // card action icons: short label + icon, like rotate / duplicate / delete
   const top=`<div class="top"><input data-f="n" value="${esc(o.n||o.t||"")}" aria-label="name"${dis}><button class="lk${lk?" on":""}" data-a="lock" aria-pressed="${lk}" aria-label="${lk?"unlock":"lock"}" title="${lk?"locked · tap to unlock (L)":"lock in place (L)"}">${lk?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>`}</button><button class="x" data-a="close" aria-label="close">✕</button></div>${lk?'<p class="lkn">locked in place — tap the padlock to change it</p>':""}`;
   if(sel.k==="art"&&o.t){
     const dotsOf=(a2,list,cur)=>`<div class="dots">${list.map(([nm,hx])=>`<button data-a="${a2}" data-v="${a2==="frame"?nm:hx}" title="${nm}" aria-label="${nm}" class="dot${(a2==="frame"?nm:hx)===cur?" on":""}" style="background:${hx}"></button>`).join("")}</div>`;
     c.innerHTML=top+`${unitSeg}<div class="grid">${num("w",o.t==="clock"?"size":"width")}${num("y",o.t==="clock"?"center height":"height")}</div>
       ${o.t==="shelf"?`<h4 class="ch">wood & finish</h4>${dotsOf("scol",FPAL.wood,o.col||"#b88a5a")}`:""}
       ${o.t==="clock"?`<h4 class="ch">rim</h4>${dotsOf("frame",FRAMES,o.frame||"black")}`:""}
-      ${lk?"":`<div class="acts">${B("aflip","","other side")}${B("del",I.del,"delete","bad")}</div>`}
+      ${lk?"":`<div class="acts">${B("aflip",I.flip,"flip","","hang it on the other side of the wall")}${B("del",I.del,"delete","bad")}</div>`}
       <p class="tip">${o.t==="shelf"?"vases, books, candles and the rest sit on it · drag to slide or raise it":o.t==="lights"?"drag to slide or raise them · up to 4 lamps light up the room":"drag to slide or raise it"}</p>`;
     c.hidden=false;return;
   }
@@ -1108,8 +1140,9 @@ function renderCard(){
     const al=alignedTo(o);
     c.innerHTML=top+`${unitSeg}<div class="grid">${num("w","width")}${num("h","height")}${num("y","center height")}</div>
       <h4 class="ch">frame</h4><div class="dots">${FRAMES.map(([nm,hx])=>`<button data-a="frame" data-v="${nm}" title="${nm}" aria-label="${nm} frame" class="dot${(o.frame||"black")===nm?" on":""}" style="background:${hx}"></button>`).join("")}</div>
+      ${/mirror/.test(o.n||"")?"":`<h4 class="ch">white border</h4><div class="useg" role="group" aria-label="white border between frame and picture"><button data-a="mat" data-v="1" class="${o.nomat?"":"on"}">border</button><button data-a="mat" data-v="0" class="${o.nomat?"on":""}">no border</button></div>${o.nomat?"":`<div class="grid">${num("mt","border width")}</div>`}`}
       <p class="tip" style="color:${al.length?"var(--acc)":"var(--mute)"}">${al.length?"centered on "+esc(al.join(" and ")):"slide it along the wall — it snaps to the center of furniture or the wall"}</p>
-      <div class="acts">${B("artv","","new picture")}${B("artimg","",plan().art[sel.i].img?"change photo":"use my photo")}${plan().art[sel.i].img?B("artimgx","","remove photo"):""}${lk?"":B("aflip","","other side")+B("del",I.del,"delete","bad")}</div>
+      <div class="acts">${B("artv",I.newp,"new art","","show a different picture")}${B("artimg",I.up,plan().art[sel.i].img?"replace":"upload","","use my own photo")}${plan().art[sel.i].img?B("artimgx",I.x,"remove","","remove my photo"):""}${lk?"":B("aflip",I.flip,"flip","","hang it on the other side of the wall")+B("del",I.del,"delete","bad")}</div>
       <p class="tip">eye level is about 5 ft to the center</p>`;
     c.hidden=false;return;
   }
@@ -1162,11 +1195,12 @@ function parseLen(str,u){
   return null;
 }
 /* room width/depth on the card are inside sizes: stored value = shown + T */
-const dOff=f=>sel&&sel.k==="rooms"&&(f==="w"||f==="d")?T:0,dv=(o,f)=>+((o[f]||0)-dOff(f)).toFixed(4);
+const dOff=f=>sel&&sel.k==="rooms"&&(f==="w"||f==="d")?T:0,dv=(o,f)=>f==="mt"?+matW(o).toFixed(4):+((o[f]||0)-dOff(f)).toFixed(4);
 function setDim(inp,v,undo){if(!sel||selLocked())return;const o=plan()[sel.k][sel.i],f=inp.dataset.d;
   v=Math.max(sel.k==="rooms"?1:1/24,Math.min(60,v));if(undo)snap();o[f]=+(v+dOff(f)).toFixed(4);
   if(sel.k==="furn"&&(f==="w"||f==="d"))snapItem(o,o.x,o.y);
   if(sel.k==="art")o.y=Math.max(o.h/2+.25,Math.min(CH-o.h/2-.1,o.y));
+  if(f==="mt")o.mt=+Math.min(o.mt,Math.max(1/24,(Math.min(o.w,o.h)-.2)/2)).toFixed(4);   // border leaves room for the picture
   inp.value=fmtLen(dv(o,f),unitOf(o));persist();buildSoon();renderSizes()}
 $("card").addEventListener("keydown",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp)return;
   if(e.key==="Enter"){e.preventDefault();inp.blur()}
@@ -1210,6 +1244,7 @@ function act(k,a){
   if(k==="curc"){snap();const d=plan().open[sel.i];if(d.cc)delete d.cc;else d.cc=true;persist();build();renderCard();return}
   if(k==="scol"){snap();plan().art[sel.i].col=a.dataset.v;persist();build();renderCard();return}
   if(k==="frame"){snap();plan().art[sel.i].frame=a.dataset.v;persist();build();renderCard();return}
+  if(k==="mat"){const ar=plan().art[sel.i],off=a.dataset.v==="0";if(!!ar.nomat===off)return;snap();if(off)ar.nomat=true;else delete ar.nomat;persist();build();renderCard();return}   // white border on or off (only "off" is saved)
   if(k==="aflip"){const a=plan().art[sel.i];if(!roomOnSide(plan(),a.o,a.k,a.c,-a.side)){msg("no room on the other side — that's outside");return}
     snap();a.side=-a.side;persist();build();renderCard();return}
   if(k==="artimg"){pickPhoto(sel.i);return}
