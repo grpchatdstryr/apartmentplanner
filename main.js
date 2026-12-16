@@ -476,7 +476,7 @@ function build(){
   ST={on:false,bad:false};
   const W0=b.x1-b.x0+2,D0=b.y1-b.y0+2;
   box(group,W0,.88,D0,0,-.46,0,mat(dark?"#3a3c42":"#f2f0ec",.9),null,true);
-  const wallM=mat("#fbfaf8",.92),capM=mat("#3a3936",.65),baseM=mat("#ece8e0",.55);
+  const wallM=wallTex(mat("#fbfaf8",.92)),capM=mat("#3a3936",.65),baseM=mat("#ece8e0",.55);
   labels=[];
   p.rooms.forEach((r,i)=>{
     const on=sel&&sel.k==="rooms"&&sel.i===i,ud={k:"rooms",i},x=r.x-cx+r.w/2,z=r.y-cy+r.d/2;
@@ -496,7 +496,7 @@ function build(){
     Object.entries(vs).forEach(([k,l])=>merge(l).forEach(([a,b])=>WALLS.push({o:"v",k:+k,a,b})));
     const glass=new THREE.MeshStandardMaterial({color:lin("#9fc4e8"),roughness:.1,metalness:.1,transparent:true,opacity:.45});
     const piece3=(o,k,a,b,y0,y1,m,ud)=>{if(b-a<.01||y1-y0<.01)return;if(m===wallM)WR.push({o,k,a,b,y0,y1});const len=b-a+(m.transparent?0:.006),mid=(a+b)/2,h=y1-y0;   // solid pieces overlap 1/28″ at each end: no hairline cracks where two pieces meet (above doors, beside windows)
-      const me=o==="h"?box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);WMESH.push({me,y0,y1,h,cap:m===capM,tr:Math.abs(y1-wh)<.002});if(m===wallM)WR.at(-1).w=WMESH.at(-1)};
+      const me=o==="h"?box(group,len,h,T,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,T,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);if(m===wallM)feetUV(me,len,h);WMESH.push({me,y0,y1,h,cap:m===capM,tr:Math.abs(y1-wh)<.002});if(m===wallM)WR.at(-1).w=WMESH.at(-1)};
     const thin=(o,k,a,b,y0,y1,dep,m,ud)=>{if(b-a<.01||y1-y0<.01)return;const len=b-a,mid=(a+b)/2,h=y1-y0;
       const me=o==="h"?box(group,len,h,dep,mid-cx,FLOOR+y0+h/2,k-cy,m,ud):box(group,dep,h,len,k-cx,FLOOR+y0+h/2,mid-cy,m,ud);if(m.transparent)me.castShadow=false;WMESH.push({me,y0,y1,h,tr:Math.abs(y1-wh)<.002})};
     const frameLines=(o,k,a,b,y0,y1,on,mull)=>{
@@ -568,10 +568,10 @@ function build(){
       const wc=wallPaint(q,r.o,s);if(!wc)return;
       const edge=r.o==="h"?(s>0?q.y:q.y+q.d):(s>0?q.x:q.x+q.w);if(Math.abs(edge-r.k)>.01)return;   // q sits on side s of this wall
       const a=Math.max(r.a,r.o==="h"?q.x:q.y),b=Math.min(r.b,r.o==="h"?q.x+q.w:q.y+q.d);if(b-a<.02)return;   // ends tuck into the side walls
-      const h=r.y1-r.y0,m=pm[wc]||(pm[wc]=mat(wc,.92)),me=new THREE.Mesh(new THREE.PlaneGeometry(b-a+.006,h),m),off=s*(HT+.004),mid=(a+b)/2;
+      const h=r.y1-r.y0,m=pm[wc]||(pm[wc]=wallTex(mat(wc,.92))),me=new THREE.Mesh(new THREE.PlaneGeometry(b-a+.006,h),m),off=s*(HT+.004),mid=(a+b)/2;
       if(r.o==="h"){me.position.set(mid-cx,FLOOR+r.y0+h/2,r.k+off-cy);if(s<0)me.rotation.y=Math.PI}
       else{me.position.set(r.k+off-cx,FLOOR+r.y0+h/2,mid-cy);me.rotation.y=s>0?Math.PI/2:-Math.PI/2}
-      me.receiveShadow=true;group.add(me);
+      feetUV(me,b-a,h);me.receiveShadow=true;group.add(me);
       const w=r.w||{};WMESH.push({me,y0:r.y0,y1:r.y1,h,tr:w.tr,max:w.max,vis:w.vis})})))}
   furnObjs=[];
   p.furn.forEach((f,i)=>{

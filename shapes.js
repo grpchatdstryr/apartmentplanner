@@ -7,7 +7,7 @@ const texCache={};
 function baseTex(kind){
   if(texCache[kind])return texCache[kind];
   /* weak machines (2 GB or less, chrome tells us) get half-size textures: a quarter of the memory, same look from normal distance */
-  const N=(navigator.deviceMemory||8)<=2?512:1024,Q=N/512,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
+  const N=((navigator.deviceMemory||8)<=2?512:1024)/(kind==="plaster"?2:1),Q=N/512,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
   /* everything here repeats across the floor, so anything that crosses an edge is drawn again on the other side (no seams) */
   const wrap=(x,y,s,fn)=>{for(const ox of[0,-N,N])for(const oy of[0,-N,N])if(x+ox<N&&x+ox+s>0&&y+oy<N&&y+oy+s>0)fn(x+ox,y+oy)};
   const noise=(n,a,s)=>{n*=Q*Q;s*=Q;for(let i=0;i<n;i++){g.fillStyle=`rgba(${Math.random()<.5?"0,0,0":"255,255,255"},${Math.random()*a})`;wrap(Math.random()*N,Math.random()*N,s,(x,y)=>g.fillRect(x,y,s,s))}};
@@ -20,14 +20,16 @@ function baseTex(kind){
   const seams=(rows,a)=>{const h=N/rows;for(let r=0;r<rows;r++){g.fillStyle=`rgba(0,0,0,${a})`;g.fillRect(0,r*h,N,1.4*Q);g.fillStyle="rgba(255,255,255,.18)";g.fillRect(0,r*h+1.4*Q,N,Q)}};
   g.fillStyle="#fff";g.fillRect(0,0,N,N);
   if(kind==="wood"){
-    boards(8,.45,.95,(x,y,L,h)=>{const v=216+Math.random()*34|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
+    boards(8,.55,1,(x,y,L,h)=>{const v=222+Math.random()*26|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
+      /* a soft light-to-dark sweep along each board, like real planks cut from different parts of the tree */
+      const sw=g.createLinearGradient(x,0,x+L,0),sa=.03+Math.random()*.05;sw.addColorStop(0,`rgba(0,0,0,${sa})`);sw.addColorStop(.5,"rgba(0,0,0,0)");sw.addColorStop(1,`rgba(255,255,255,${sa})`);g.fillStyle=sw;g.fillRect(x,y,L,h);
       /* grain: long wavy lines along the board, a few darker ones, and the odd knot with rings bent around it */
-      for(let k=0;k<26;k++){const dark=Math.random()<.2;g.strokeStyle=`rgba(${dark?"70,45,25":"0,0,0"},${dark?.06+Math.random()*.08:.025+Math.random()*.05})`;g.lineWidth=(.4+Math.random()*(dark?1.6:1))*Q;
+      for(let k=0;k<40;k++){const dark=Math.random()<.2;g.strokeStyle=`rgba(${dark?"70,45,25":"0,0,0"},${dark?.06+Math.random()*.08:.025+Math.random()*.05})`;g.lineWidth=(.35+Math.random()*(dark?1.3:.8))*Q;
         const yy=y+Math.random()*h,w=(Math.random()-.5)*h*.35;g.beginPath();g.moveTo(x,yy);g.bezierCurveTo(x+L*.33,yy+w,x+L*.66,yy-w,x+L,yy+w*.4);g.stroke()}
       if(Math.random()<.3){const kx=x+L*(.15+Math.random()*.7),ky=y+h*(.3+Math.random()*.4);g.fillStyle="rgba(70,40,20,.22)";g.beginPath();g.ellipse(kx,ky,6*Q,2.6*Q,0,0,7);g.fill();
         g.strokeStyle="rgba(70,40,20,.08)";g.lineWidth=Q;for(let r=1;r<4;r++){g.beginPath();g.ellipse(kx,ky,(6+r*7)*Q,(2.6+r*2.2)*Q,0,0,7);g.stroke()}}
-      g.fillStyle="rgba(0,0,0,.28)";g.fillRect(x,y,1.6*Q,h);g.fillStyle="rgba(255,255,255,.15)";g.fillRect(x+1.6*Q,y,Q,h)});
-    seams(8,.3);
+      g.fillStyle="rgba(0,0,0,.17)";g.fillRect(x,y,1.3*Q,h);g.fillStyle="rgba(255,255,255,.12)";g.fillRect(x+1.3*Q,y,Q,h)});   // end joints: a fine line, not a groove
+    seams(8,.2);
   }else if(kind==="tile"){
     /* 4x4 tiles: each a slightly different shade, soft bevel on the edges, grout lines between */
     const T=N/4,gr=3*Q;for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=244+Math.random()*9|0,x=i*T,y=j*T;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,T,T);
@@ -58,8 +60,8 @@ function baseTex(kind){
     g.strokeStyle="rgba(0,0,0,.16)";g.lineWidth=2*Q;for(let i=0;i<=2;i++){g.beginPath();g.moveTo(i*N/2,0);g.lineTo(i*N/2,N);g.moveTo(0,i*N/2);g.lineTo(N,i*N/2);g.stroke()}
   }else if(kind==="concrete"){noise(5000,.06,4);noise(300,.04,30);blotch(30,.045,60,160)}
   else if(kind==="grain"){
-    for(let y=0;y<N;y+=Q){const v=228+Math.sin(y*.018)*10+Math.random()*8|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,N,Q)}
-    g.lineCap="round";for(let k=0;k<140;k++){g.strokeStyle=`rgba(70,45,20,${.04+Math.random()*.09})`;g.lineWidth=(.5+Math.random()*1.8)*Q;g.beginPath();
+    for(let y=0;y<N;y+=Q){const v=230+Math.sin(y*.018/Q)*4+Math.sin(y*.071/Q)*2+Math.random()*6|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,N,Q)}
+    g.lineCap="round";for(let k=0;k<200;k++){g.strokeStyle=`rgba(70,45,20,${.03+Math.random()*.08})`;g.lineWidth=(.4+Math.random()*1.4)*Q;g.beginPath();
       let x=-20,y=Math.random()*N;g.moveTo(x,y);while(x<N+20){const nx=x+60+Math.random()*80;g.quadraticCurveTo(x+30,y+(Math.random()-.5)*10,nx,y+(Math.random()-.5)*6);x=nx}g.stroke()}
     for(let k=0;k<5;k++){const x=Math.random()*N,y=Math.random()*N;for(let r=1;r<7;r++){g.strokeStyle=`rgba(70,45,20,${.06})`;g.lineWidth=Q;g.beginPath();g.ellipse(x,y,r*9*Q,r*2.6*Q,0,0,7);g.stroke()}}
   }else if(kind==="mirror"){const gr=g.createLinearGradient(0,0,N*.4,N);gr.addColorStop(0,"#f1f5f8");gr.addColorStop(.55,"#c9d3db");gr.addColorStop(1,"#aab6c1");g.fillStyle=gr;g.fillRect(0,0,N,N);
@@ -78,6 +80,8 @@ function baseTex(kind){
     for(let i=0;i<260*Q*Q;i++){const lt=Math.random()<.5,hz=Math.random()<.5,L=(10+Math.random()*30)*Q;g.fillStyle=`rgba(${lt?"255,255,255":"0,0,0"},${.05+Math.random()*.07})`;
       wrap(Math.random()*N,Math.random()*N,L,(x,y)=>hz?g.fillRect(x,y,L,1.6*Q):g.fillRect(x,y,1.6*Q,L))}
     blotch(18,.02,60,180);noise(2500,.04,1)}
+  else if(kind==="plaster"){   /* painted wall: eggshell. faint clouds from the roller and a fine tooth. half size, 4 ft across */
+    g.fillStyle="rgb(250,250,250)";g.fillRect(0,0,N,N);blotch(40,.016,30,110);noise(9000,.045,1);noise(1200,.03,2)}
   else if(kind==="drape"){   /* curtain folds: soft light and dark columns, whole waves so it tiles */
     for(let x=0;x<N;x+=Q){const v=224+Math.sin(x/N*Math.PI*8)*24+Math.sin(x/N*Math.PI*22)*5+Math.random()*4|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,0,Q,N)}noise(1500,.04,2)}
   else{blotch(70,.035,40,160);
@@ -92,9 +96,13 @@ function baseTex(kind){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=ANISO;
   return texCache[kind]=t;
 }
+/* walls get the eggshell map too: UVs in feet/4 (set where each wall piece is made) so it never stretches.
+   bump only a hair: you see it where light grazes the wall, not head on */
+const wallTex=m=>{const t=baseTex("plaster");KEEP.add(t);m.map=t;m.bumpMap=t;m.bumpScale=.004;return m};
+const feetUV=(me,u,v)=>{const uv=me.geometry.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*u/4,uv.getY(k)*v/4);return me};
 function floorMat(r,on){
   const t=baseTex(floorOf(r));KEEP.add(t);const f=floorOf(r);
-  return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:f==="carpet"?.25:f==="concrete"?.15:.35,color:lin(r.c),roughness:f==="marble"?.22:f==="tile"?.35:/wood|chevron|vinyl/.test(f)?.55:f==="concrete"?.85:.95,emissive:on?ACC:0,emissiveIntensity:on?.25:0});
+  return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:f==="carpet"?.25:f==="concrete"?.15:f==="wood"?.22:.35,color:lin(r.c),roughness:f==="marble"?.22:f==="tile"?.35:/wood|chevron|vinyl/.test(f)?.55:f==="concrete"?.85:.95,emissive:on?ACC:0,emissiveIntensity:on?.25:0});
 }
 function keysTex(){
   if(texCache.keys)return texCache.keys;
