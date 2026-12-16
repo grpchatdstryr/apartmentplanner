@@ -88,7 +88,7 @@ body.viewing #vbar{display:flex}
 #help h4{margin:12px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
 #help p{margin:6px 0;font-size:14px}
 kbd{display:inline-block;min-width:22px;padding:1px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--field);font:600 12px Inter,sans-serif;text-align:center;margin-right:6px}
-body.viewing #mapdock,body.viewing #hint,body.viewing #card,body.viewing #warn,body.viewing #add,body.viewing #mode,body.viewing #sizes,body.viewing #shareBox,body.viewing #mlabels,body.viewing #msg{display:none!important}
+body.viewing #mapdock,body.viewing #hint,body.viewing #card,body.viewing #warn,body.viewing #add,body.viewing #mode,body.viewing #sizes,body.viewing #shareBox,body.viewing #mlabels,body.viewing #clabels,body.viewing #msg{display:none!important}
 body.viewing #view canvas{cursor:grab}
 body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{display:none!important}
 #tools{position:absolute;left:14px;top:14px;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 28px);z-index:2}
@@ -464,7 +464,7 @@ body.starting #sunbar,body.viewing #sunbar{display:none!important}
 /* tape lines: tap a size to pin, recolor or delete it */
 .ml[data-i]{pointer-events:auto;cursor:pointer}
 .ml svg{width:12px;height:12px;flex:none}
-.ml.cr{--tc:#e5484d}.ml.cb{--tc:#3e8ed0}.ml.cg{--tc:#30a46c}
+.ml.cr{--tc:#e5484d}.ml.cb{--tc:#3e8ed0}.ml.cg{--tc:#30a46c}.ml.cy{--tc:#f0a030}
 .ml.on{outline:2px solid var(--acc);outline-offset:2px}
 #tmenu{position:absolute;left:0;top:0;z-index:4;display:flex;align-items:center;gap:6px;padding:6px;background:var(--glass);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);animation:pop .15s ease-out}
 #tmenu[hidden]{display:none}

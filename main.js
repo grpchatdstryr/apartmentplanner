@@ -358,6 +358,60 @@ function contacts(){
 }
 function glowFadeOut(){if(gGroup.children.length)fadeT=performance.now()}
 function swingBlocked(d){const sw=swingRect(d);return plan().furn.some(f=>!isRug(f)&&!isMount(f)&&Math.min(f.x+f.w,sw.x1)-Math.max(f.x,sw.x0)>.3&&Math.min(f.y+f.d,sw.y1)-Math.max(f.y,sw.y0)>.3)}
+/* ---------- door clearance + tight walkways ----------
+   flat 2D checks, drawn only while a piece is being dragged:
+   each door keeps its swing (a quarter circle) plus a 30″ strip on the other side clear,
+   and any walkway between the dragged piece and a neighbor that's under 30″ gets shaded with its width */
+const CLR_IN=2.5,CLR_MIN=.5;   // under 30″ is tight; under 6″ reads as pushed together, not a walkway
+let clrGroup=new THREE.Group(),CLAB=[],clrKey="";scene.add(clrGroup);
+const clrMat=k=>new THREE.MeshBasicMaterial({color:k,transparent:true,opacity:k===0xe5484d?.3:.12,depthWrite:false,side:THREE.DoubleSide});
+const CLR_OK=clrMat(0x46607e),CLR_HIT=clrMat(0xe5484d),CLR_GAP=new THREE.MeshBasicMaterial({color:0xf0a030,transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide});
+const blocks=f=>!isRug(f)&&!isTop(f)&&!isMount(f);
+function doorZones(d){
+  const s=d.s||1,h=d.o==="h",ax=h?[1,0]:[0,1],nm=h?[0,1]:[1,0],z=[];
+  const leaves=d.pair?[{c:d.c-d.w/4,w:d.w/2,hg:-1},{c:d.c+d.w/4,w:d.w/2,hg:1}]:[{c:d.c,w:d.w,hg:d.hg||1}];
+  leaves.forEach(L=>z.push({fan:true,H:h?[L.c+L.hg*L.w/2,d.k]:[d.k,L.c+L.hg*L.w/2],u:[-L.hg*ax[0],-L.hg*ax[1]],v:[s*nm[0],s*nm[1]],r:L.w}));
+  const n0=d.k-s*HT,n1=d.k-s*(HT+CLR_IN),a=d.c-d.w/2,b=d.c+d.w/2,lo=Math.min(n0,n1),hi=Math.max(n0,n1);   // walk-in strip: the side the door doesn't swing to
+  const r=h?{x0:a,x1:b,y0:lo,y1:hi}:{x0:lo,x1:hi,y0:a,y1:b};
+  if(roomAt((r.x0+r.x1)/2,(r.y0+r.y1)/2))z.push({r});   // skip it when that side is outside the apartment
+  return z}
+function zoneHit(z,f,e=.1){
+  let q=z.r;
+  if(z.fan){const p=[z.H[0]+(z.u[0]+z.v[0])*z.r,z.H[1]+(z.u[1]+z.v[1])*z.r];q={x0:Math.min(z.H[0],p[0]),x1:Math.max(z.H[0],p[0]),y0:Math.min(z.H[1],p[1]),y1:Math.max(z.H[1],p[1])}}
+  const x0=Math.max(f.x,q.x0),x1=Math.min(f.x+f.w,q.x1),y0=Math.max(f.y,q.y0),y1=Math.min(f.y+f.d,q.y1);
+  if(x1-x0<e||y1-y0<e)return false;
+  if(!z.fan)return true;
+  const dx=Math.max(x0-z.H[0],0,z.H[0]-x1),dy=Math.max(y0-z.H[1],0,z.H[1]-y1);   // nearest point of the overlap to the hinge
+  return Math.hypot(dx,dy)<z.r-e}
+function gapsFor(i){   // walkways under 30″ between piece i and its neighbors in the same room, with nothing else in between
+  const p=plan(),f=p.furn[i],out=[];if(!f||!blocks(f))return out;
+  const rm=roomAt(f.x+f.w/2,f.y+f.d/2);if(!rm)return out;
+  p.furn.forEach((g,j)=>{if(j===i||!blocks(g)||tuck(f,g)||roomAt(g.x+g.w/2,g.y+g.d/2)!==rm)return;
+    const oy0=Math.max(f.y,g.y),oy1=Math.min(f.y+f.d,g.y+g.d),ox0=Math.max(f.x,g.x),ox1=Math.min(f.x+f.w,g.x+g.w);
+    let r=null;
+    if(oy1-oy0>.3){const a=g.x>=f.x+f.w?f.x+f.w:g.x+g.w,b=g.x>=f.x+f.w?g.x:f.x;if(b-a>=CLR_MIN&&b-a<CLR_IN)r={x0:a,x1:b,y0:oy0,y1:oy1,gap:b-a}}
+    else if(ox1-ox0>.3){const a=g.y>=f.y+f.d?f.y+f.d:g.y+g.d,b=g.y>=f.y+f.d?g.y:f.y;if(b-a>=CLR_MIN&&b-a<CLR_IN)r={x0:ox0,x1:ox1,y0:a,y1:b,gap:b-a}}
+    if(!r)return;
+    if(p.furn.some((k,m)=>m!==i&&m!==j&&blocks(k)&&Math.min(k.x+k.w,r.x1)-Math.max(k.x,r.x0)>.05&&Math.min(k.y+k.d,r.y1)-Math.max(k.y,r.y0)>.05))return;
+    out.push(r)});
+  return out}
+function clrClear(){clrGroup.children.slice().forEach(o=>{clrGroup.remove(o);o.geometry.dispose()});clrKey="";CLAB=[];$("clabels").innerHTML="";needs=true}
+function clrDraw(i){
+  const p=plan(),f=p.furn[i];if(!f||!blocks(f)){if(clrGroup.children.length)clrClear();return}
+  const {cx,cy}=BC,key=cur+"|"+JSON.stringify(p.open||[]);
+  if(key!==clrKey){clrClear();clrKey=key;   // door zones: built once per drag, then only their color changes
+    (p.open||[]).forEach(d=>{if(d.t!=="door")return;doorZones(d).forEach(z=>{let geo;
+      if(z.fan){const pts=[new THREE.Vector2(z.H[0]-cx,-(z.H[1]-cy))];
+        for(let k=0;k<=16;k++){const t=k/16*Math.PI/2,dx=z.u[0]*Math.cos(t)+z.v[0]*Math.sin(t),dy=z.u[1]*Math.cos(t)+z.v[1]*Math.sin(t);pts.push(new THREE.Vector2(z.H[0]+dx*z.r-cx,-(z.H[1]+dy*z.r-cy)))}
+        geo=new THREE.ShapeGeometry(new THREE.Shape(pts))}
+      else{geo=new THREE.PlaneGeometry(z.r.x1-z.r.x0,z.r.y1-z.r.y0);geo.translate((z.r.x0+z.r.x1)/2-cx,-((z.r.y0+z.r.y1)/2-cy),0)}
+      const m=new THREE.Mesh(geo,CLR_OK);m.rotation.x=-Math.PI/2;m.position.y=FLOOR+.025;m.renderOrder=3;m.userData.z=z;clrGroup.add(m)})})}
+  clrGroup.children.slice().forEach(o=>{if(o.userData.z)o.material=zoneHit(o.userData.z,f)?CLR_HIT:CLR_OK;else{clrGroup.remove(o);o.geometry.dispose()}});
+  CLAB=gapsFor(i).map(r=>{const geo=new THREE.PlaneGeometry(r.x1-r.x0,r.y1-r.y0),m=new THREE.Mesh(geo,CLR_GAP);
+    m.rotation.x=-Math.PI/2;m.position.set((r.x0+r.x1)/2-cx,FLOOR+.03,(r.y0+r.y1)/2-cy);m.renderOrder=3;clrGroup.add(m);
+    return{p:new THREE.Vector3((r.x0+r.x1)/2-cx,FLOOR+.05,(r.y0+r.y1)/2-cy),t:fmtLen(r.gap,"in")}});
+  $("clabels").innerHTML=CLAB.map(l=>`<div class="ml cy">${esc(l.t)}</div>`).join("");CLAB.forEach((l,k)=>l.el=$("clabels").children[k]);
+  needs=true}
 function bounds(){
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   plan().rooms.forEach(r=>{x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.w);y1=Math.max(y1,r.y+r.d)});
@@ -729,7 +783,7 @@ cv.addEventListener("pointermove",e=>{
   else if(e.shiftKey){const [ax,ay]=wallClamp(f,Math.round(fp.x-drag.ox),Math.round(fp.y-drag.oy));f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}   // shift = whole feet
   else snapItem(f,fp.x-drag.ox,fp.y-drag.oy);
   if(f.x===x0&&f.y===y0)return;   // same snapped spot: no new contact shadows, no shadow map redraw
-  drag.moved=true;moveObj(drag.i);
+  drag.moved=true;moveObj(drag.i);clrDraw(drag.i);
 });
 cv.addEventListener("pointerup",e=>{
   if(!e.isPrimary)return;
@@ -1457,8 +1511,8 @@ function sdMove(e){
     try{sdrag.el.releasePointerCapture(e.pointerId)}catch(_){}
     snap();const f=clone(CATALOG[sdrag.k]);f.lock=false;plan().furn.push(f);   // a fridge or tub you add yourself starts unlocked; only the starting layout's fixtures come locked
     sdrag.i=plan().furn.length-1;
-    snapItem(f,fp.x-f.w/2,fp.y-f.d/2);sel={k:"furn",i:sdrag.i};build();view.className="drag";
-  }else{const f=plan().furn[sdrag.i],x0=f.x,y0=f.y;snapItem(f,fp.x-f.w/2,fp.y-f.d/2);if(f.x!==x0||f.y!==y0)moveObj(sdrag.i)}
+    snapItem(f,fp.x-f.w/2,fp.y-f.d/2);sel={k:"furn",i:sdrag.i};build();view.className="drag";clrDraw(sdrag.i);
+  }else{const f=plan().furn[sdrag.i],x0=f.x,y0=f.y;snapItem(f,fp.x-f.w/2,fp.y-f.d/2);if(f.x!==x0||f.y!==y0){moveObj(sdrag.i);clrDraw(sdrag.i)}}
 }
 window.addEventListener("pointermove",e=>{if(!sdrag||(!sdrag.sticky&&e.pointerId!==sdrag.id))return;sdMove(e)},{passive:true});
 window.addEventListener("pointerup",e=>{
@@ -1578,6 +1632,7 @@ const v=new THREE.Vector3();
   if(hovPend)doHover();
   if(lifts.length&&stepLifts())needs=true;
   if(glides.length||spins.length){stepMotion(now,dt);needs=true;renderer.shadowMap.needsUpdate=true}
+  if(clrGroup.children.length&&!(drag&&!drag.open&&!drag.art)&&!(sdrag&&sdrag.i>=0&&sdrag.art===null))clrClear();   // drag over: warnings go away
   if(!(camMoved||needs||tween||fadeT))return;
   needs=false;
   if(fadeT){const k=1-(performance.now()-fadeT)/450;
@@ -1590,6 +1645,7 @@ const v=new THREE.Vector3();
       if(tf===l.tf)continue;l.tf=tf;   // camera still (dragging furniture etc.): no style writes
       if(!tf){l.el.style.display="none";continue}
       l.el.style.display="";l.el.style.transform=tf}}
+  for(const l of CLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
   if(MLAB.length){
     for(const l of MLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";
       l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-140%)`;
