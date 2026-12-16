@@ -1,5 +1,6 @@
 /* lamps only mark where light goes; main.js lights the first few from a reused pool
    (new lights = every material recompiles = stutter, and each light costs every pixel) */
+const glowing=m=>{m.userData.glow=m.emissiveIntensity;return m};   // lamp shades, bulbs, flames: brighter when the room is dark
 function lampMark(g,x,y,z){const m=new THREE.Object3D();m.position.set(x,y,z);m.userData.lamp=1;g.add(m)}
 // furniture shapes, textures, materials, wall art. loads before main.js
 const texCache={};
@@ -502,13 +503,13 @@ function piece(f,i){
     const sh=new THREE.Mesh(sphGeo(.5),M);sh.scale.set(L,H*2,W);sh.castShadow=true;sh.userData=ud;g.add(sh);
     box(g,.025,.03,W*.16,0,H*.96,-ss*W*.2,mat("#15161a",.5),ud,true);
   }else if(/desk lamp/.test(n)){
-    const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.9});
+    const glow=glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.9}));
     cyl(g,W*.38,W*.42,.06,0,.03,0,M,ud);
     const arm=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,H*.8,8),M);arm.position.set(0,H*.4,ss*.12);arm.rotation.x=ss*.3;arm.userData=ud;arm.castShadow=true;g.add(arm);
     const head=new THREE.Mesh(new THREE.CylinderGeometry(.05,.18,.24,16,1,true),M);head.material.side=THREE.DoubleSide;head.position.set(0,H*.78,-ss*.05);head.userData=ud;g.add(head);
-    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),glow);bulb.position.set(0,H*.72,-ss*.05);g.add(bulb);
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),glow);bulb.position.set(0,H*.72,-ss*.05);g.add(bulb);lampMark(g,0,H*.68,-ss*.05);
   }else if(/floor lamp|lamp/.test(n)&&(f.s==="arc"||f.s==="tripod")){
-    const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide}),metal=mat(f.c,.3);
+    const glow=glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide})),metal=mat(f.c,.3);
     if(f.s==="arc"){const R=Math.min(2.4,H*.45);cyl(g,.45,.5,.12,-sl*.0,.06,0,mat("#2a2b30",.4),ud);cyl(g,.035,.035,H-R,0,(H-R)/2,0,metal,ud);
       const cv=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,H-R,0),new THREE.Vector3(0,H+.15,0),new THREE.Vector3(sl*R,H,0)),arc=new THREE.Mesh(new THREE.TubeGeometry(cv,24,.035,8,false),metal);arc.userData=ud;arc.castShadow=true;g.add(arc);
       const sh=new THREE.Mesh(new THREE.SphereGeometry(.45,20,10,0,Math.PI*2,0,Math.PI/2),glow);sh.position.set(sl*R,H-.3,0);sh.userData=ud;g.add(sh);
@@ -518,7 +519,7 @@ function piece(f,i){
       const sh=new THREE.Mesh(new THREE.CylinderGeometry(W*.4,W*.4,.9,24,1,true),glow);sh.position.y=H-.5;sh.userData=ud;g.add(sh);
       lampMark(g,0,H-.6,0)}
   }else if(/floor lamp|lamp/.test(n)){
-    const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide});
+    const glow=glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide}));
     cyl(g,W*.35,W*.38,.08,0,.04,0,M,ud);cyl(g,.04,.04,H-1,0,(H-1)/2+.08,0,M,ud);
     const sh=new THREE.Mesh(new THREE.CylinderGeometry(W*.3,W*.42,1,24,1,true),glow);sh.position.y=H-.55;sh.userData=ud;g.add(sh);
     lampMark(g,0,H-.6,0);

@@ -64,7 +64,7 @@ function rugPiece(g,f,L,W,ud){
 }
 
 /* ---------- things that sit on tables, dressers and shelves ---------- */
-const glowMat=()=>new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.8,side:THREE.DoubleSide});
+const glowMat=()=>glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.8,side:THREE.DoubleSide}));
 const SPH=new Map();function sphGeo(r){let s=SPH.get(r);if(!s){s=new THREE.SphereGeometry(r,10,8);KEEPG.add(s);SPH.set(r,s)}return s}
 function ball(par,r,x,y,z,m,ud){const me=new THREE.Mesh(sphGeo(r),m);me.position.set(x,y,z);me.castShadow=true;if(ud)me.userData=ud;par.add(me);return me}
 function decorPiece(g,f,n,L,W,H,ss,ud,i){
@@ -82,7 +82,7 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
     for(let k=0;k<nb;k++){const b=box(g,L*(1-k*.08),bh-.004,W*(1-k*.06),(k%2?.03:-.03),bh*(k+.5),0,mat(BK[(k+i)%BK.length],.7),ud);b.rotation.y=(k%3-1)*.12;
       box(g,L*(1-k*.08)-.04,bh*.7,.01,(k%2?.03:-.03),bh*(k+.5),-ss*(W*(1-k*.06)/2-.002),mat("#f3efe4",.9),ud,true).rotation.y=b.rotation.y}   // page edges
   }else if(/candle/.test(n)){
-    const fl=new THREE.MeshStandardMaterial({color:lin("#ffd27a"),emissive:lin("#ffb347"),emissiveIntensity:1.4});
+    const fl=glowing(new THREE.MeshStandardMaterial({color:lin("#ffd27a"),emissive:lin("#ffb347"),emissiveIntensity:1.4}));
     [[-1,1],[0,.72],[1,.5]].forEach(([q,k])=>{const r=Math.min(W*.42,.1),h=Math.max(.08,(H-.08)*k);cyl(g,r,r,h,q*L/3,h/2,0,M,ud);
       const fm=new THREE.Mesh(sphGeo(.03),fl);fm.scale.set(1,2,1);fm.position.set(q*L/3,h+.05,0);g.add(fm)});
   }else if(/bowl/.test(n)){
@@ -152,7 +152,7 @@ function wallThing(pv,a,ud,on){
     const sag=Math.min(.9,a.w*.1),y=x=>-sag*(1-(2*x/a.w)**2),pts=[];
     for(let k=0;k<=24;k++){const x=-a.w/2+a.w*k/24;pts.push(new THREE.Vector3(x,y(x),.06))}
     const wire=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:on?0x46607e:0x2a2b30}));pv.add(wire);
-    const bm=new THREE.MeshStandardMaterial({color:lin("#fff2cc"),emissive:lin("#ffc864"),emissiveIntensity:1.5}),nb=Math.max(4,Math.round(a.w*2.2));
+    const bm=glowing(new THREE.MeshStandardMaterial({color:lin("#fff2cc"),emissive:lin("#ffc864"),emissiveIntensity:1.5})),nb=Math.max(4,Math.round(a.w*2.2));
     for(let k=0;k<nb;k++){const x=-a.w/2+a.w*(k+.5)/nb;const b=new THREE.Mesh(sphGeo(.06),bm);b.position.set(x,y(x)-.08,.07);b.userData=ud;pv.add(b)}
     const pk=new THREE.Mesh(new THREE.BoxGeometry(a.w,sag+.3,.15),new THREE.MeshBasicMaterial({visible:false}));pk.position.set(0,-sag/2-.05,.08);pk.userData=ud;pv.add(pk);   // easy to tap
     lampMark(pv,0,-sag-.4,.7);

@@ -35,6 +35,7 @@ function sunApply() {
   sun.color.setRGB(1, .96 - .16 * low, .9 - .32 * low);                          // warmer when low
   hemi.intensity = .16 + (.14 + .15 * Math.min(1, up / .5)) * dusk;
   hemi.color.setHex(0x8ea4c8).lerp(SUN_WHITE, dusk);                              // night: dim and blue
+  DARK = 1 - Math.max(0, Math.min(1, (Math.sin(el) + .05) / .2)); lampLevel();    // lamps come up from late afternoon light to full at night
   const hh = Math.floor(SUN.hour), mm = Math.round((SUN.hour - hh) * 60);
   $("sunT").textContent = `${(hh + 11) % 12 + 1}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}${el <= 0 ? " · dark" : ""}`;
   reqS();
@@ -63,7 +64,7 @@ function sunOn(on) {
     build(); sunApply();
     msg("time of day · set which way the top of your plan faces, then slide the time");
   } else {
-    $("wh").value = SUN.wh; SUN = null;
+    $("wh").value = SUN.wh; SUN = null; DARK = 0;
     sun.position.copy(SUN_HOME.pos); sun.color.setHex(SUN_HOME.col); sun.intensity = SUN_HOME.int;
     hemi.intensity = SUN_HOME.hemi; hemi.color.setHex(SUN_HOME.sky);
     $("sunbar").hidden = true; $("sunB").classList.remove("on");

@@ -429,10 +429,13 @@ function bounds(){
   plan().rooms.forEach(r=>{x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.w);y1=Math.max(y1,r.y+r.d)});
   return isFinite(x0)?{x0,y0,x1,y1}:{x0:0,y0:0,x1:10,y1:10};
 }
-const LAMPS=[];
-function lightLamps(){group.updateMatrixWorld(true);const pts=[];group.traverse(o=>{if(o.userData.lamp&&pts.length<4)pts.push(o.getWorldPosition(new THREE.Vector3()))});
+/* lamps: the first 4 light the room from a reused pool. DARK (0 day to 1 night, set by the time of day view) turns them
+   and every shade, bulb and flame up at night. only numbers change: no new lights, no shader rebuilds */
+const LAMPS=[];let GLOWS=[],DARK=0;
+function lightLamps(){group.updateMatrixWorld(true);const pts=[],gm=new Set();group.traverse(o=>{if(o.userData.lamp&&pts.length<4)pts.push(o.getWorldPosition(new THREE.Vector3()));if(o.material&&o.material.userData&&o.material.userData.glow!=null)gm.add(o.material)});
   while(LAMPS.length<pts.length){const l=new THREE.PointLight(0xffd39a,0,16,2);LAMPS.push(l);scene.add(l)}  // pool only grows: no recompiles after
-  LAMPS.forEach((l,i)=>{if(pts[i]){l.position.copy(pts[i]);l.intensity=.55}else l.intensity=0})}
+  LAMPS.forEach((l,i)=>{if(pts[i])l.position.copy(pts[i]);l.userData.on=!!pts[i]});GLOWS=[...gm];lampLevel()}
+function lampLevel(){LAMPS.forEach(l=>{l.intensity=l.userData.on?.55+.85*DARK:0;l.distance=16-4*DARK});GLOWS.forEach(m=>{m.emissiveIntensity=m.userData.glow*(1+.9*DARK)})}
 /* many edits a frame (typing a name, scrolling a size, dragging the color picker): rebuild once, on the next frame */
 let buildRaf=0;
 function buildSoon(){if(!buildRaf)buildRaf=requestAnimationFrame(()=>{buildRaf=0;build()})}
@@ -1301,7 +1304,7 @@ function renderCard(){
       ${styleRow(o)}<h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>${decorRows(o)}
       ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"copy","","duplicate · key D")}${B("del",I.del,"delete","bad")}</div>
       <div class="turn" title="${TOUCH?"slide to turn it, or type an exact angle":"drag to turn it · hold shift for 15° steps · or type an exact angle"}"><span>turn</span><input type="range" min="0" max="359" step="1" data-t="turn" value="${turnOf(o)}" aria-label="turn"><label class="deg"><input type="number" min="0" max="359" step="1" inputmode="numeric" data-t="turnN" value="${turnOf(o)}" aria-label="angle in degrees">°</label></div>
-      <p class="tip">${TOUCH?"drag to move it":"drag to move · arrows nudge 1″ · alt-drag skips snapping"}</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room. the rest still glow</p>':""}`;
+      <p class="tip">${TOUCH?"drag to move it":"drag to move · arrows nudge 1″ · alt-drag skips snapping"}</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room, brighter at night in time of day. the rest still glow</p>':""}`;
   }else{
     const fk=SWATCH[floorOf(o)]?floorOf(o):"carpet",cur_c=(o.c||"").toLowerCase();
     c.innerHTML=top+`<h4 class="ch">floor</h4><div class="sw">${FLOORS.map(k=>`<button data-a="floor" data-v="${k}" class="${k===fk?"on":""}" style="background-image:url(${thumb(k)});background-color:${esc(k===fk?o.c:SWATCH[k][0][1])}"><span>${k}</span></button>`).join("")}</div>
