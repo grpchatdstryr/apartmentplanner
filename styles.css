@@ -469,3 +469,7 @@ body.starting #sunbar,body.viewing #sunbar{display:none!important}
 #tmenu .tc button.on{border-color:var(--ink)}
 #tmenu [data-c=y]{background:#f5c518}#tmenu [data-c=r]{background:#e5484d}#tmenu [data-c=b]{background:#3e8ed0}#tmenu [data-c=g]{background:#30a46c}
 body.walking #tmenu,body.viewing #tmenu,body.starting #tmenu{display:none!important}
+/* add panel open: the toolbar sits above it, so its tooltips show over the panel, not cut off behind it.
+   the add button's own tooltip would land on the panel's title, so it stays off while the panel is open */
+#stage.adding #tools{z-index:6}
+#stage.adding #addB::after{display:none!important}

@@ -1,4 +1,4 @@
-// sun view: pick which way the top of the plan faces, a season and a time, and watch daylight come in through the windows.
+// time of day (was "sun view"): pick which way the top of the plan faces, a season and a time, and watch daylight come in through the windows.
 // cheap on purpose: it moves the one sun light the scene already has (no new lights), and the shadow map only redraws
 // when the time or direction changes. while it's on, each room gets an invisible ceiling that only blocks light,
 // so sun reaches the floor through windows and doors, not over the top of the walls.
@@ -57,7 +57,7 @@ function sunOn(on) {
     $("sunH").value = SUN.hour; $("sunS").value = SUN.season; $("sunN").value = SUN_DIRS[Math.round(((plan().nor || 0) % 360) / 45) % 8];
     $("sunbar").hidden = false; $("sunB").classList.add("on");
     build(); sunApply();
-    msg("sun view · set which way the top of your plan faces, then slide the time");
+    msg("time of day · set which way the top of your plan faces, then slide the time");
   } else {
     $("wh").value = SUN.wh; SUN = null;
     sun.position.copy(SUN_HOME.pos); sun.color.setHex(SUN_HOME.col); sun.intensity = SUN_HOME.int;

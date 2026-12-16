@@ -76,7 +76,7 @@ const fixPlan=p=>{p.rooms=p.rooms||[];p.furn=p.furn||[];if(!(p.ch>=6&&p.ch<=20))
   p.art.forEach(a=>{if(!roomOnSide(p,a.o,a.k,a.c,a.side)&&roomOnSide(p,a.o,a.k,a.c,-a.side))a.side=-a.side});
   if((p.ov||1)<3){p.open=p.open.filter(d=>d.t!=="window");p.ov=3}
   if(p.ov<4){p.open.forEach(d=>{if(/no wall/.test(d.n||""))d.nowall=true});p.ov=4}
-  {const n=Math.round(+p.nor/45)*45%360;if(n>0)p.nor=n;else delete p.nor}   // which way the top of the plan faces, for the sun view
+  {const n=Math.round(+p.nor/45)*45%360;if(n>0)p.nor=n;else delete p.nor}   // which way the top of the plan faces, for the time of day view
   {const ok=q=>q&&isFinite(q.x)&&isFinite(q.y);const t=Array.isArray(p.tape)?p.tape.filter(L=>L&&ok(L.a)&&ok(L.b)).slice(0,100):[];if(t.length)p.tape=t;else delete p.tape}   // pinned tape lines
   return p};
 /* room sizes are INSIDE sizes, wall face to wall face. walls are T thick and sit centered on room edges,
@@ -1358,7 +1358,7 @@ $("q").addEventListener("input",()=>{const q=$("q").value.trim().toLowerCase();
 /* the add panel floats just under the toolbar (which can wrap to two rows), so nothing else moves */
 function addTop(){const st=$("stage").getBoundingClientRect(),tb=$("tools").getBoundingClientRect();$("stage").style.setProperty("--addtop",Math.round(tb.bottom-st.top+8)+"px")}
 addEventListener("resize",()=>{if(!$("add").hidden)addTop()});
-function openAdd(on){if(on)addTop();$("add").hidden=!on;$("addB").classList.toggle("on",on);if(on)setTimeout(()=>{if(innerWidth>760&&!TOUCH)$("q").focus()},50)}
+function openAdd(on){if(on)addTop();$("add").hidden=!on;$("stage").classList.toggle("adding",on);$("addB").classList.toggle("on",on);if(on)setTimeout(()=>{if(innerWidth>760&&!TOUCH)$("q").focus()},50)}
 $("addB").onclick=()=>{if(VIEW){setView(false);openAdd(true);msg("back to editing — drag things in")}else openAdd($("add").hidden)};$("addX").onclick=()=>openAdd(false);
 $("items").addEventListener("click",e=>{const st=e.target.closest(".it.st");if(!st)return;openAdd(false);if(MODE!==st.dataset.mode)setMode(st.dataset.mode)});
 /* photo for wall art: crop to the frame's shape, shrink to 512 px, store as a small jpeg */

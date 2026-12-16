@@ -19,7 +19,7 @@ python3 -m http.server 8000
 | `main.js` | plans, rooms, furniture, saving, ui |
 | `shapes.js` | 3d furniture models |
 | `walk.js` | first-person walk mode |
-| `sun.js` | sun view: daylight through the windows by time and season |
+| `sun.js` | time of day: light through the windows by time and season |
 | `start.js` | start screen: templates, open file, set up with ai |
 | `fonts/` | inter + inter tight (variable woff2, sil open font license), hosted here so the page makes no google request |
 | `vendor/` | three.js r128 + orbit controls, copied in so the site needs no cdn |
