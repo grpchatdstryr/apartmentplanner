@@ -57,7 +57,7 @@ function cleanPlan(p){
     if(/^(shelf|clock|lights)$/.test(a.t))o.t=a.t;const col=hex(a.col);if(col)o.col=col;
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
     return o});
-  const out={name:str(p.name,"Plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};if(p.iw)out.iw=1;return out;
+  const out={name:str(p.name,"Plan"),rooms,furn,open,art,ov:4,ch:num(p.ch,6,20,8)};if(p.iw)out.iw=1;{const n=Math.round(num(p.nor,0,359,0)/45)*45%360;if(n)out.nor=n}return out;
 }
 /* accepts: a backup file {plans:{...}}, a plan list [..], or one plan {rooms:[..]}. returns clean plans. */
 function readPlans(text){
@@ -311,7 +311,7 @@ function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!
   const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
 new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 /* the start screen is see-through, so close every panel and box first or they show behind it */
-function closeAll(){if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openSizes(false);openHelp(false);
+function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openSizes(false);openHelp(false);
   ["shareBox","backupBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});sel=null;renderCard()}
 function openStart(){closeAll();showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
@@ -437,7 +437,7 @@ document.getElementById("stage").appendChild(og);
 {const d=new THREE.Vector3(),ogOff=matchMedia("(max-width:700px)");let last="";
  (function tick(){requestAnimationFrame(tick);
   if(ogOff.matches)return;   // hidden on phones: skip the per-frame work
-  cam.getWorldDirection(d);const head=Math.atan2(d.x,-d.z),tilt=Math.asin(Math.max(-1,Math.min(1,-d.y)));
+  cam.getWorldDirection(d);const head=Math.atan2(d.x,-d.z)+((plan().nor||0)*Math.PI/180),tilt=Math.asin(Math.max(-1,Math.min(1,-d.y)));
   const key=head.toFixed(3)+tilt.toFixed(3);if(key===last)return;last=key;
   $("needle").setAttribute("transform",`rotate(${(-head*180/Math.PI).toFixed(1)})`);
   const nx=Math.sin(-head)*-10.5,ny=Math.cos(-head)*-10.5;$("nlab").setAttribute("x",(-nx).toFixed(1));$("nlab").setAttribute("y",(ny+3.5).toFixed(1));

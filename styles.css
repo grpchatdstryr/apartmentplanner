@@ -441,3 +441,16 @@ body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #b
 
 /* room name tags: smaller on phones so they don't pile up */
 @media(max-width:700px){.lb{font-size:11.5px;padding:3px 8px;border-radius:7px}.lb small{font-size:10px}}
+
+/* sun view bar */
+#sunbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--tip);color:#fff;border-radius:999px;padding:6px 8px 6px 8px;font-size:13.5px;box-shadow:var(--sh);z-index:6;width:max-content;max-width:calc(100% - 28px);animation:fadein .2s}
+#sunbar[hidden]{display:none}
+#sunbar button{min-height:34px;min-width:34px;background:var(--panel);color:var(--ink);border:0;border-radius:999px}
+#sunbar input[type=range]{width:min(220px,40vw);accent-color:#f5c518}
+#sunbar b{font-variant-numeric:tabular-nums;min-width:62px}
+#sunbar select{min-height:32px;border-radius:999px;border:0;padding:0 8px;background:rgba(255,255,255,.14);color:#fff}
+#sunbar select option{color:#111}
+#sunbar .sunn{display:flex;align-items:center;gap:6px;opacity:.9}
+#stage:has(#mode:not([hidden])) #sunbar{bottom:76px}
+body.starting #sunbar,body.viewing #sunbar{display:none!important}
+@media(max-width:700px){#sunbar{border-radius:16px}#sunbar .sunn{font-size:12px}}
