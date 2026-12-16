@@ -153,7 +153,7 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #card .cust input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 #card{max-height:calc(100% - 40px);overflow-y:auto}
 /* add: a floating panel under the toolbar, like the item card on the right. the toolbar never moves */
-#add{position:absolute;left:14px;top:var(--addtop,72px);width:min(330px,calc(100% - 28px));max-height:calc(100% - var(--addtop,72px) - 14px);background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);z-index:5;display:flex;flex-direction:column;padding:12px 14px 0;overflow:hidden}
+#add{position:absolute;left:14px;top:var(--addtop,72px);width:min(330px,calc(100% - 28px));max-height:calc(100% - var(--addtop,72px) - 14px);background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);z-index:6;display:flex;flex-direction:column;padding:12px 14px 0;overflow:hidden}   /* z 6: above the mouse-help icon and the overlap warning in the corner */
 #add .ahd #addX{min-height:34px;padding:0 10px;color:var(--mute)}
 #items{min-height:0}
 #add .ahd{display:flex;justify-content:space-between;align-items:center}
