@@ -282,18 +282,30 @@ const ACC=lin("#7690b4"),BAD=lin("#e5484d");
 let DOOR_HIT=new Set();
 function swingRect(d){const a=d.c-d.w/2,b=d.c+d.w/2,s=d.s||1,r=(d.pair?d.w/2:d.w)*.85,n0=s>0?d.k:d.k-r,n1=s>0?d.k+r:d.k;
   return d.o==="h"?{x0:a,x1:b,y0:n0,y1:n1}:{x0:n0,x1:n1,y0:a,y1:b}}
+/* free turn: f.a is an extra turn in degrees (-45 to 45, clockwise seen from above) on top of the quarter turn the back side f.b gives.
+   f.x,f.y,f.w,f.d stay the piece's own box. ext(f) is the box a turned piece covers on the floor, which is exact against
+   walls and safe for doors; two pieces with a turn are tested corner to corner (separating axes), so they can stand close */
+const tilt=f=>f.a?f.a*Math.PI/180:0;
+function ext(f){if(!f.a)return f;const t=tilt(f),c=Math.abs(Math.cos(t)),s=Math.abs(Math.sin(t)),w=f.w*c+f.d*s,d=f.w*s+f.d*c;return{...f,x:f.x+f.w/2-w/2,y:f.y+f.d/2-d/2,w,d,a:0}}   // same piece, as the straight box it covers
+function corners(f){const t=tilt(f),c=Math.cos(t),s=Math.sin(t),cx=f.x+f.w/2,cy=f.y+f.d/2;
+  return[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const x=a*f.w/2,y=b*f.d/2;return[cx+x*c-y*s,cy+x*s+y*c]})}
+function overlapBy(f,g){   // how deep two pieces overlap (the smallest push that would part them); 0 or less = apart
+  if(!f.a&&!g.a)return Math.min(Math.min(f.x+f.w,g.x+g.w)-Math.max(f.x,g.x),Math.min(f.y+f.d,g.y+g.d)-Math.max(f.y,g.y));
+  const A=corners(f),B=corners(g);let m=Infinity;
+  for(const P of[A,B])for(let i=0;i<2;i++){const ax=P[i+1][0]-P[i][0],ay=P[i+1][1]-P[i][1],l=Math.hypot(ax,ay)||1,nx=ax/l,ny=ay/l;
+    const a=A.map(q=>q[0]*nx+q[1]*ny),b=B.map(q=>q[0]*nx+q[1]*ny);m=Math.min(m,Math.min(Math.max(...a),Math.max(...b))-Math.max(Math.min(...a),Math.min(...b)))}
+  return m}
 function clashes(){
   DOOR_HIT=new Set();
   const p=plan(),bad=new Set(),pad=.3;
   p.furn.forEach((f,i)=>{
     if(isRug(f)||isTop(f)||isMount(f))return;
-    const rm=roomAt(f.x+f.w/2,f.y+f.d/2);
-    if(!rm||f.x<rm.x+HT-pad||f.y<rm.y+HT-pad||f.x+f.w>rm.x+rm.w-HT+pad||f.y+f.d>rm.y+rm.d-HT+pad)bad.add(i);
+    const rm=roomAt(f.x+f.w/2,f.y+f.d/2),e=ext(f);
+    if(!rm||e.x<rm.x+HT-pad||e.y<rm.y+HT-pad||e.x+e.w>rm.x+rm.w-HT+pad||e.y+e.d>rm.y+rm.d-HT+pad)bad.add(i);
     p.furn.forEach((g,j)=>{if(j<=i||isRug(g)||isTop(g)||isMount(g)||tuck(f,g))return;
-      const ox=Math.min(f.x+f.w,g.x+g.w)-Math.max(f.x,g.x),oy=Math.min(f.y+f.d,g.y+g.d)-Math.max(f.y,g.y);
-      if(ox>.15&&oy>.15){bad.add(i);bad.add(j)}});
+      if(overlapBy(f,g)>.15){bad.add(i);bad.add(j)}});
     (p.open||[]).forEach(d=>{if(d.t!=="door")return;const sw=swingRect(d);
-      const ox=Math.min(f.x+f.w,sw.x1)-Math.max(f.x,sw.x0),oy=Math.min(f.y+f.d,sw.y1)-Math.max(f.y,sw.y0);
+      const ox=Math.min(e.x+e.w,sw.x1)-Math.max(e.x,sw.x0),oy=Math.min(e.y+e.d,sw.y1)-Math.max(e.y,sw.y0);
       if(ox>.3&&oy>.3){bad.add(i);DOOR_HIT.add(i)}});
   });
   return bad;
@@ -357,7 +369,7 @@ function contacts(){
   });
 }
 function glowFadeOut(){if(gGroup.children.length)fadeT=performance.now()}
-function swingBlocked(d){const sw=swingRect(d);return plan().furn.some(f=>!isRug(f)&&!isMount(f)&&Math.min(f.x+f.w,sw.x1)-Math.max(f.x,sw.x0)>.3&&Math.min(f.y+f.d,sw.y1)-Math.max(f.y,sw.y0)>.3)}
+function swingBlocked(d){const sw=swingRect(d);return plan().furn.map(ext).some(f=>!isRug(f)&&!isMount(f)&&Math.min(f.x+f.w,sw.x1)-Math.max(f.x,sw.x0)>.3&&Math.min(f.y+f.d,sw.y1)-Math.max(f.y,sw.y0)>.3)}
 /* ---------- door clearance + tight walkways ----------
    flat 2D checks, drawn only while a piece is being dragged:
    each door keeps its swing (a quarter circle) plus a 30″ strip on the other side clear,
@@ -376,7 +388,7 @@ function doorZones(d){
   if(roomAt((r.x0+r.x1)/2,(r.y0+r.y1)/2))z.push({r});   // skip it when that side is outside the apartment
   return z}
 function zoneHit(z,f,e=.1){
-  let q=z.r;
+  f=ext(f);let q=z.r;
   if(z.fan){const p=[z.H[0]+(z.u[0]+z.v[0])*z.r,z.H[1]+(z.u[1]+z.v[1])*z.r];q={x0:Math.min(z.H[0],p[0]),x1:Math.max(z.H[0],p[0]),y0:Math.min(z.H[1],p[1]),y1:Math.max(z.H[1],p[1])}}
   const x0=Math.max(f.x,q.x0),x1=Math.min(f.x+f.w,q.x1),y0=Math.max(f.y,q.y0),y1=Math.min(f.y+f.d,q.y1);
   if(x1-x0<e||y1-y0<e)return false;
@@ -384,15 +396,15 @@ function zoneHit(z,f,e=.1){
   const dx=Math.max(x0-z.H[0],0,z.H[0]-x1),dy=Math.max(y0-z.H[1],0,z.H[1]-y1);   // nearest point of the overlap to the hinge
   return Math.hypot(dx,dy)<z.r-e}
 function gapsFor(i){   // walkways under 30″ between piece i and its neighbors in the same room, with nothing else in between
-  const p=plan(),f=p.furn[i],out=[];if(!f||!blocks(f))return out;
+  const p=plan(),f=p.furn[i],out=[];if(!f||!blocks(f)||f.a)return out;   // turned pieces: no straight walkway to measure
   const rm=roomAt(f.x+f.w/2,f.y+f.d/2);if(!rm)return out;
-  p.furn.forEach((g,j)=>{if(j===i||!blocks(g)||tuck(f,g)||roomAt(g.x+g.w/2,g.y+g.d/2)!==rm)return;
+  p.furn.forEach((g,j)=>{if(j===i||!blocks(g)||g.a||tuck(f,g)||roomAt(g.x+g.w/2,g.y+g.d/2)!==rm)return;
     const oy0=Math.max(f.y,g.y),oy1=Math.min(f.y+f.d,g.y+g.d),ox0=Math.max(f.x,g.x),ox1=Math.min(f.x+f.w,g.x+g.w);
     let r=null;
     if(oy1-oy0>.3){const a=g.x>=f.x+f.w?f.x+f.w:g.x+g.w,b=g.x>=f.x+f.w?g.x:f.x;if(b-a>=CLR_MIN&&b-a<CLR_IN)r={x0:a,x1:b,y0:oy0,y1:oy1,gap:b-a}}
     else if(ox1-ox0>.3){const a=g.y>=f.y+f.d?f.y+f.d:g.y+g.d,b=g.y>=f.y+f.d?g.y:f.y;if(b-a>=CLR_MIN&&b-a<CLR_IN)r={x0:ox0,x1:ox1,y0:a,y1:b,gap:b-a}}
     if(!r)return;
-    if(p.furn.some((k,m)=>m!==i&&m!==j&&blocks(k)&&Math.min(k.x+k.w,r.x1)-Math.max(k.x,r.x0)>.05&&Math.min(k.y+k.d,r.y1)-Math.max(k.y,r.y0)>.05))return;
+    if(p.furn.map(ext).some((k,m)=>m!==i&&m!==j&&blocks(k)&&Math.min(k.x+k.w,r.x1)-Math.max(k.x,r.x0)>.05&&Math.min(k.y+k.d,r.y1)-Math.max(k.y,r.y0)>.05))return;
     out.push(r)});
   return out}
 function clrClear(){clrGroup.children.slice().forEach(o=>{clrGroup.remove(o);o.geometry.dispose()});clrKey="";CLAB=[];$("clabels").innerHTML="";needs=true}
@@ -540,7 +552,7 @@ function build(){
     ST={on:!VIEW&&!!(sel&&sel.k==="furn"&&sel.i===i),bad:!VIEW&&BAD_SET.has(i)};
     if(isTop(f))f.e=surfaceUnder(f);
     const nn=String(f.n).toLowerCase();BOXR=/crib|coat rack|cat tree|treadmill|bar cart|shoe rack/.test(nn)?0:/bed|couch|sofa|loveseat|chair|bean|pillow|ottoman/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
-    const g=piece(f,i);BOXR=0;g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);group.add(g);furnObjs[i]=g;
+    const g=piece(f,i);BOXR=0;g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);if(f.a)g.rotation.y=-tilt(f);group.add(g);furnObjs[i]=g;
   });
   ST={on:false,bad:false};
   artGroup=new THREE.Group();group.add(artGroup);drawAllArt();
@@ -678,6 +690,7 @@ function aim(e){const r=renderer.domElement.getBoundingClientRect();pt.set((e.cl
 function floorAt(e){aim(e);return ray.ray.intersectPlane(floorPlane,hitV)?{x:hitV.x+BC.cx,y:hitV.z+BC.cy}:null}
 function solidWall(o,k,a,b){return !(plan().open||[]).some(op=>op.t==="opening"&&op.o===o&&Math.abs(op.k-k)<.3&&op.c-op.w/2<=a+.05&&op.c+op.w/2>=b-.05)}
 function wallClamp(f,x,y){
+  if(f.a){const e=ext({...f,x,y}),c=ext(f),[nx,ny]=wallClamp({...c,a:0},e.x,e.y);return[x+nx-e.x,y+ny-e.y]}   // turned: keep the box it covers inside
   if(isTop(f)||isRug(f))return[x,y];const rm=roomAt(x+f.w/2,y+f.d/2)||roomAt(f.x+f.w/2,f.y+f.d/2);if(!rm)return[x,y];
   const out=!roomAt(x+f.w/2,y+f.d/2);
   const L=rm.x+HT,R=rm.x+rm.w-HT,Tp=rm.y+HT,B=rm.y+rm.d-HT;
@@ -687,11 +700,16 @@ function wallClamp(f,x,y){
 }
 function snapItem(f,x,y){
   x=Math.round(x*4)/4;y=Math.round(y*4)/4;
+  if(f.a){   /* turned piece: its covered box snaps to walls; it doesn't slide against neighbors (overlaps still get flagged) */
+    const e=ext({...f,x,y}),rm=roomAt(x+f.w/2,y+f.d/2);
+    if(rm&&!isTop(f)&&!isRug(f)){const L=rm.x+HT,R=rm.x+rm.w-HT,Tp=rm.y+HT,B=rm.y+rm.d-HT;
+      if(Math.abs(e.x-L)<.6)x+=L-e.x;else if(Math.abs(e.x+e.w-R)<.6)x+=R-e.x-e.w;if(Math.abs(e.y-Tp)<.6)y+=Tp-e.y;else if(Math.abs(e.y+e.d-B)<.6)y+=B-e.y-e.d}
+    [x,y]=wallClamp(f,x,y);f.x=+x.toFixed(2);f.y=+y.toFixed(2);return}
   const rm=roomAt(x+f.w/2,y+f.d/2);
   if(rm){const L=rm.x+HT,R=rm.x+rm.w-HT,Tp=rm.y+HT,B=rm.y+rm.d-HT;
     if(Math.abs(x-L)<.6)x=L;if(Math.abs(x+f.w-R)<.6)x=R-f.w;if(Math.abs(y-Tp)<.6)y=Tp;if(Math.abs(y+f.d-B)<.6)y=B-f.d}
   if(!isTop(f)&&!isRug(f)&&!isMount(f)){
-    const others=plan().furn.filter(g=>g!==f&&!isTop(g)&&!isRug(g)&&!isMount(g)&&!tuck(f,g));
+    const others=plan().furn.filter(g=>g!==f&&!g.a&&!isTop(g)&&!isRug(g)&&!isMount(g)&&!tuck(f,g));
     const ov=g=>[Math.min(x+f.w,g.x+g.w)-Math.max(x,g.x),Math.min(y+f.d,g.y+g.d)-Math.max(y,g.y)];
     others.forEach(g=>{const [ox,oy]=ov(g);
       if(oy>.2){if(Math.abs(x+f.w-g.x)<.4)x=g.x-f.w;else if(Math.abs(x-(g.x+g.w))<.4)x=g.x+g.w}
@@ -1166,8 +1184,9 @@ function drawMini(){
   g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
   plan().rooms.forEach(q=>{g.fillStyle=q.c||"#ddd";g.globalAlpha=.55;g.fillRect(X(q.x),Y(q.y),q.w*sc,q.d*sc)});
   g.globalAlpha=1;
-  plan().furn.forEach((f,i)=>{if(isTop(f))return;g.fillStyle=f.c||"#888";g.globalAlpha=isRug(f)?.35:.95;g.fillRect(X(f.x),Y(f.y),f.w*sc,f.d*sc);
-    if(sel&&sel.k==="furn"&&sel.i===i){g.globalAlpha=1;g.strokeStyle="#46607e";g.lineWidth=2;g.strokeRect(X(f.x)-1,Y(f.y)-1,f.w*sc+2,f.d*sc+2)}});
+  plan().furn.forEach((f,i)=>{if(isTop(f))return;g.fillStyle=f.c||"#888";g.globalAlpha=isRug(f)?.35:.95;
+    g.save();g.translate(X(f.x+f.w/2),Y(f.y+f.d/2));if(f.a)g.rotate(tilt(f));g.fillRect(-f.w*sc/2,-f.d*sc/2,f.w*sc,f.d*sc);   // turned pieces draw turned
+    if(sel&&sel.k==="furn"&&sel.i===i){g.globalAlpha=1;g.strokeStyle="#46607e";g.lineWidth=2;g.strokeRect(-f.w*sc/2-1,-f.d*sc/2-1,f.w*sc+2,f.d*sc+2)}g.restore()});
   g.globalAlpha=1;g.strokeStyle=miniCol.ink;g.lineWidth=1.6;
   WALLS.forEach(w=>{g.beginPath();if(w.o==="h"){g.moveTo(X(w.a),Y(w.k));g.lineTo(X(w.b),Y(w.k))}else{g.moveTo(X(w.k),Y(w.a));g.lineTo(X(w.k),Y(w.b))}g.stroke()});
   g.strokeStyle=miniCol.bg;g.lineWidth=2.4;
@@ -1281,6 +1300,7 @@ function renderCard(){
       ${BAD_SET.has(sel.i)?'<p class="bad">overlaps something or pokes through a wall</p>':""}
       ${styleRow(o)}<h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>${decorRows(o)}
       ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"copy","","duplicate · key D")}${B("del",I.del,"delete","bad")}</div>
+      <div class="turn" title="${TOUCH?"slide to turn it, or type an exact angle":"drag to turn it · hold shift for 15° steps · or type an exact angle"}"><span>turn</span><input type="range" min="0" max="359" step="1" data-t="turn" value="${turnOf(o)}" aria-label="turn"><label class="deg"><input type="number" min="0" max="359" step="1" inputmode="numeric" data-t="turnN" value="${turnOf(o)}" aria-label="angle in degrees">°</label></div>
       <p class="tip">${TOUCH?"drag to move it":"drag to move · arrows nudge 1″ · alt-drag skips snapping"}</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room. the rest still glow</p>':""}`;
   }else{
     const fk=SWATCH[floorOf(o)]?floorOf(o):"carpet",cur_c=(o.c||"").toLowerCase();
@@ -1298,6 +1318,25 @@ function rotateSel(){if(!sel||sel.k!=="furn"||selLocked()){if(selLocked())msg("i
   const NX={N:"E",E:"S",S:"W",W:"N"};f.b=NX[f.b||autoB(f)];[f.w,f.d]=[f.d,f.w];snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard();
   /* the new piece starts where the old one stood, a quarter turn back, then turns into place (n→e→s→w is clockwise from above) */
   const o=furnObjs[sel.i];if(o&&!CALM){const nx=o.position.x,nz=o.position.z;o.position.x=cx-BC.cx;o.position.z=cy-BC.cy;glideTo(o,nx,nz);spinIn(o,Math.PI/2,220)}}
+/* ---------- turn to any angle ----------
+   the angle you see (0-359, clockwise from above) = the quarter turn from the back side (f.b) + the extra turn f.a (-45 to 45).
+   while the slider moves only the 3d piece turns (no rebuild); letting go saves it, snaps it to the walls and rechecks overlaps */
+const QDEG={N:0,E:90,S:180,W:270},QB=["N","E","S","W"];
+const turnOf=f=>Math.round(((QDEG[f.b||autoB(f)]||0)+(f.a||0)+360)%360);
+let SHIFT=false;addEventListener("keydown",e=>{if(e.key==="Shift")SHIFT=true});addEventListener("keyup",e=>{if(e.key==="Shift")SHIFT=false});addEventListener("blur",()=>{SHIFT=false});
+function setTurn(i,T){const f=plan().furn[i];if(!f)return;T=((Math.round(T)%360)+360)%360;
+  const q0=QB.indexOf(f.b||autoB(f)),q=Math.round(T/90)%4,a=T-q*90>180?T-q*90-360:T-q*90,cx=f.x+f.w/2,cy=f.y+f.d/2;
+  if((q-q0+4)%2)[f.w,f.d]=[f.d,f.w];f.b=QB[q];if(Math.abs(a)>.01)f.a=a;else delete f.a;
+  snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard()}
+let turnLive=null;
+$("card").addEventListener("input",e=>{const t=e.target.dataset.t;if(t!=="turn"||!sel||sel.k!=="furn"||selLocked())return;const f=plan().furn[sel.i],o=furnObjs[sel.i];
+  let T=+e.target.value;if(SHIFT)T=Math.round(T/15)*15%360;e.target.value=T;
+  if(!turnLive){snap();turnLive={T0:turnOf(f),r0:o?o.rotation.y:0}}
+  if(o){o.rotation.y=turnLive.r0-(T-turnLive.T0)*Math.PI/180;reqS()}
+  const n=$("card").querySelector('[data-t="turnN"]');if(n)n.value=T});
+$("card").addEventListener("change",e=>{const t=e.target.dataset.t;if(!t||!sel||sel.k!=="furn"||selLocked())return;
+  if(t==="turnN"){const v=parseFloat(e.target.value);if(!isFinite(v)){renderCard();return}snap()}
+  turnLive=null;setTurn(sel.i,parseFloat(e.target.value)||0)});
 function deleteSel(){if(!sel)return;if(selLocked()){msg("it's locked — unlock it first");return}snap();plan()[sel.k].splice(sel.i,1);sel=null;persist();build();renderCard();renderSizes()}
 let cardTyping=false;
 $("card").addEventListener("focusin",e=>{if(e.target.dataset.f&&!cardTyping){snap();cardTyping=true}});

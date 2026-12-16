@@ -42,6 +42,7 @@ function cleanPlan(p){
     ["b","u"].forEach(k=>{if(typeof f[k]==="string")o[k]=f[k].slice(0,4)});if(typeof f.s==="string"&&/^[a-z0-9]{1,16}$/.test(f.s))o.s=f.s;
     if(f.e!=null)o.e=num(f.e,0,12,0);if(f.lock!=null)o.lock=!!f.lock;
     if(RUG_PATS.some(p=>p[0]===f.pat))o.pat=f.pat;const pc=hex(f.pc),th=hex(f.th);if(pc)o.pc=pc;if(th)o.th=th;if(f.pl===0)o.pl=0;
+    if(typeof f.a==="number"&&isFinite(f.a)){const t=Math.round(num(f.a,-45,45,0)*10)/10;if(t)o.a=t}
     return o});
   const open=(Array.isArray(p.open)?p.open:[]).filter(d=>d&&/^(door|window|opening)$/.test(d.t)&&/^(h|v)$/.test(d.o)).slice(0,80).map(d=>{
     const o={t:d.t,o:d.o,k:num(d.k,-200,200,0),c:num(d.c,-200,200,0),w:num(d.w,.5,40,3),n:str(d.n,d.t)};

@@ -142,6 +142,10 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #card input:disabled,#card select:disabled{opacity:.55;cursor:not-allowed}
 #card .bad{color:var(--bad);font-size:13px;margin:0 0 8px}
 #card .tip{font-size:12px;color:var(--mute);margin:8px 0 0}
+#card .turn{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--mute)}
+#card .turn input[type=range]{flex:1;min-width:0;accent-color:var(--acc);height:28px}
+#card .turn .deg{display:flex;align-items:center;gap:2px;color:var(--ink)}
+#card .turn .deg input{width:58px;min-height:34px;padding:0 6px;text-align:right}
 #card .dim{font-variant-numeric:tabular-nums;font-weight:600;cursor:text}
 #card .dim:focus{border-color:var(--acc);background:var(--panel)}
 .useg{display:inline-flex;gap:2px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:2px;margin-top:10px}
