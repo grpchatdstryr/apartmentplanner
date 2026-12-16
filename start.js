@@ -82,7 +82,7 @@ function readPlans(text){
   return out;
 }
 /* adds plans as new copies. on a fresh first visit it swaps out the untouched starter plan. */
-function addPlans(list,suffix){
+function addPlans(list){
   if(PREVIEW){PREVIEW=null;cam.clearViewOffset();cam.updateProjectionMatrix();if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}}
   if(FRESH){P={};FRESH=false}
   let first=null;
@@ -342,7 +342,7 @@ $("stBuild").onclick=()=>{
   try{let note={fixed:0,dropped:0};
     const list=readPlans($("stAns").value).map(p=>{Object.assign(p,{furn:[],art:[],open:p.open.filter(d=>d.t!=="window")});
       const r=fixLayout(p);note.fixed+=r.fixed;note.dropped+=r.dropped;if(!p.iw)expandPlan(p);return p});
-    const n=addPlans(list," (ai)");$("stAns").value="";startEl.hidden=true;if(innerWidth>700)openSizes(true);   // phones: the size table would cover the new walls
+    const n=addPlans(list);$("stAns").value="";startEl.hidden=true;if(innerWidth>700)openSizes(true);   // phones: the size table would cover the new walls
     msg(`walls built${note.fixed?` · lined up ${note.fixed} room${note.fixed>1?"s":""}`:""}${note.dropped?` · removed ${note.dropped} door${note.dropped>1?"s":""} not on a wall`:""} · check the sizes`)}
   catch(err){$("stErr").textContent="that didn't load: "+(err.message||"not valid json")+". ask the ai for json only, then paste again.";$("stErr").hidden=false}
 };
@@ -355,9 +355,15 @@ $("plan").onchange=e=>{
   if(e.target.value==="__new"){e.target.value=cur;openStart();return}
   cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
 
+/* the apartment name rides along in backups and share links. it's taken only when yours is still the default
+   (or you have no plans yet), so opening a friend's link never renames your apartment */
+const homeOf=txt=>{try{return String(JSON.parse(txt).home||"")}catch(_){return ""}};
+function takeHome(h){h=String(h||"").trim().slice(0,40);if(!h||h===HOME||!(FRESH||HOME==="My apartment"))return false;
+  HOME=h;try{localStorage.setItem("apt3d-home",HOME)}catch(e){}if(db&&remoteReady)db.doc("meta/home").set({name:HOME}).catch(()=>{});showHome();return true}
+
 /* open file: goes through the same checker, adds copies */
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{if(f.size>1e6)throw 0;done(addPlans(readPlans(await f.text())," (file)"),"file opened")}catch(_){msg("that file did not load")}};
+  try{if(f.size>1e6)throw 0;const txt=await f.text(),list=readPlans(txt);takeHome(homeOf(txt));done(addPlans(list),"file opened")}catch(_){msg("that file did not load")}};
 
 /* room sizes → copy: same helper */
 $("copy").onclick=async e=>{const b=e.currentTarget,ok=await copyText($("js").value);flash(b,ok);if(ok)msg("copied");else{$("js").select();msg(COPYK+" to copy")}};
@@ -388,7 +394,7 @@ async function openFromHash(){
   history.replaceState(null,"",location.pathname+location.search);   // so a reload doesn't add it twice
   try{const txt=await unpackPlan(decodeURIComponent(h[1]));let home="";try{home=String(JSON.parse(txt).home||"").trim().slice(0,40)}catch(_){}
     const list=readPlans(txt),pn=list[0].name;
-    addPlans(list,home?` · ${home}`:" (shared)");startEl.hidden=true;
+    takeHome(home);addPlans(list);startEl.hidden=true;
     msg(`opened "${pn}"${home?` from "${home}"`:""} — your own copy, changes won't affect theirs`);return true}
   catch(e){msg("that share link didn't open — it may be cut off. ask for a fresh link or the backup file.");return false}
 }
