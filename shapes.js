@@ -98,10 +98,28 @@ function baseTex(kind){
 }
 /* walls get the eggshell map too: UVs in feet/4 (set where each wall piece is made) so it never stretches.
    bump only a hair: you see it where light grazes the wall, not head on */
-const wallTex=m=>{const t=baseTex("plaster");KEEP.add(t);m.map=t;m.bumpMap=t;m.bumpScale=.004;return m};
+/* the bumpy look, cheaper: a normal map made once from each texture. a bump map reads its texture 3 times for every
+   pixel on screen, a normal map once: same raised grain and seams, about a third less frame time in a test room.
+   RS = how strong the bump was for that texture's main use (bump scale × feet per texture), so the look stays the same */
+const RS={plaster:.001,fabric:.02,grain:.006,drape:.015},NTEX={};
+function normTex(kind){
+  if(NTEX[kind])return NTEX[kind];
+  const src=baseTex(kind).image,W=src.width,H=src.height,d=src.getContext("2d").getImageData(0,0,W,H).data,G=RS[kind]*W/2;
+  const od=new Uint8Array(W*H*4);
+  for(let y=0;y<H;y++){const yu=((y+H-1)%H)*W,yd=((y+1)%H)*W,yc=y*W;
+    for(let x=0;x<W;x++){const xl=(x+W-1)%W,xr=(x+1)%W;
+      const nx=-(d[(yc+xr)*4]-d[(yc+xl)*4])/255*G,ny=(d[(yd+x)*4]-d[(yu+x)*4])/255*G,l=1/Math.sqrt(nx*nx+ny*ny+1),i=(yc+x)*4;
+      od[i]=(nx*l*.5+.5)*255;od[i+1]=(ny*l*.5+.5)*255;od[i+2]=(l*.5+.5)*255;od[i+3]=255}}
+  const t=new THREE.DataTexture(od,W,H,THREE.RGBAFormat);t.flipY=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANISO;   // straight from the numbers: no second canvas
+  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;KEEP.add(t);
+  return NTEX[kind]=t}
+/* scale and feet-per-texture are what the bump map used, so a stronger bump on the same texture stays stronger */
+function bumpy(m,kind,scale,uvPerFt=1){m.normalMap=normTex(kind);const k=scale*uvPerFt/RS[kind];m.normalScale.set(k,k);m.bumpMap=null;return m}
+const wallTex=m=>{const t=baseTex("plaster");KEEP.add(t);m.map=t;return bumpy(m,"plaster",.004,.25)};
 const feetUV=(me,u,v)=>{const uv=me.geometry.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*u/4,uv.getY(k)*v/4);return me};
 function floorMat(r,on){
   const t=baseTex(floorOf(r));KEEP.add(t);const f=floorOf(r);
+  /* floors keep a real bump map: its crisp board seams don't survive as a normal map, and the floor is the look */
   return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:f==="carpet"?.25:f==="concrete"?.15:f==="wood"?.22:.35,color:lin(r.c),roughness:f==="marble"?.22:f==="tile"?.35:/wood|chevron|vinyl/.test(f)?.55:f==="concrete"?.85:.95});
 }
 function keysTex(){
@@ -180,7 +198,7 @@ function softGeo(w,h,d,r,crown,puff){
     if(ay>=ax&&ay>=az)UV.setXY(k,P.getX(k),P.getZ(k));else if(ax>=az)UV.setXY(k,P.getZ(k),P.getY(k));else UV.setXY(k,P.getX(k),P.getY(k))}
   KEEPG.add(g);SGEO.set(key,g);return g;
 }
-const fab=m=>{const t=baseTex("fabric");KEEP.add(t);m.map=m.bumpMap=t;m.bumpScale=.012;return m};   // the upholstery weave on a fabric material
+const fab=m=>{const t=baseTex("fabric");KEEP.add(t);m.map=t;return bumpy(m,"fabric",.012)};   // the upholstery weave on a fabric material
 function plush(parent,w,h,d,x,y,z,m,ud,r=.13,crown=0,puff=0){
   const me=new THREE.Mesh(softGeo(w,h,d,r,crown,puff),m);me.position.set(x,y,z);me.castShadow=me.receiveShadow=true;if(ud)me.userData=ud;parent.add(me);return me}
 // cylinders repeat a lot (legs, knobs, lamp parts) and rebuild on every change: share one geometry per size
@@ -332,8 +350,8 @@ function piece(f,i){
   let sl,ss;
   if(!rot){ss=b==="S"?1:-1;sl=b==="E"?1:-1}else{ss=b==="E"?1:-1;sl=b==="N"?1:-1}
   const pk=palOf(f),M=mat(f.c,pk==="fabric"?.95:pk==="wood"?.5:pk==="appliance"?.35:.7),soft=mat(tint(f.c,.82),.95);
-  if(pk==="fabric"&&!/rug/.test(n)){const ft=baseTex("fabric");KEEP.add(ft);M.map=ft;soft.map=ft;M.bumpMap=soft.bumpMap=ft;M.bumpScale=soft.bumpScale=.012}
-  if(pk==="wood"){const wt=baseTex("grain");KEEP.add(wt);M.map=wt;M.bumpMap=wt;M.bumpScale=.006}
+  if(pk==="fabric"&&!/rug/.test(n)){const ft=baseTex("fabric");KEEP.add(ft);M.map=ft;soft.map=ft;bumpy(M,"fabric",.012);bumpy(soft,"fabric",.012)}
+  if(pk==="wood"){const wt=baseTex("grain");KEEP.add(wt);M.map=wt;bumpy(M,"grain",.006)}
   if(pk==="appliance"){M.roughness=.28;M.metalness=.08}
   if(/rug/.test(n))rugPiece(g,f,L,W,ud);
   else if(isDecor(n)&&!/plant/.test(n))decorPiece(g,f,n,L,W,H,ss,ud,i);

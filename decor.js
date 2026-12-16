@@ -106,7 +106,7 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
 
 /* ---------- pillows and a throw on couches and beds ---------- */
 function pillowMat(f,i){const m=mat(f.pc||PILLOW_MIX[i%PILLOW_MIX.length],.95),t=baseTex("fabric");KEEP.add(t);m.map=t;return m}
-function throwMat(f){const m=mat(f.th,.97),t=baseTex("fabric");KEEP.add(t);m.map=t;m.bumpMap=t;m.bumpScale=.015;return m}
+function throwMat(f){const m=mat(f.th,.97),t=baseTex("fabric");KEEP.add(t);m.map=t;return bumpy(m,"fabric",.015)}
 /* blanket laid over one end of the seat, hanging down the front */
 function couchThrow(g,f,L,W,sl,ss,ud,wide){
   const D=wide?3:W,zc=wide?ss*(W/2-1.5):0,m=throwMat(f),tw=Math.min(1.3,L*.32),x=-sl*(L/2-.5-tw/2-.1),front=zc-ss*(D/2-.01);
@@ -122,7 +122,7 @@ function bedThrow(g,f,L,W,sl,top,ud){
 /* ---------- curtains on a window: a rod above it and two panels, on each side that has a room ---------- */
 function drawCurtains(par,o,k,c0,c1,S1,lo,hi,d,ud,cx,cy,addW){
   const rodY=Math.min(S1+.35,CH-.15),top=rodY-.06,len=top-.04,ext=.4,off=HT+.15,cm=mat(d.cu,.95),rm=mat("#2a2b30",.35);rm.metalness=.4;
-  const ft=baseTex("drape");KEEP.add(ft);cm.map=ft;cm.bumpMap=ft;cm.bumpScale=.03;
+  const ft=baseTex("drape");KEEP.add(ft);cm.map=ft;bumpy(cm,"drape",.03,.5);
   const a0=Math.max(lo+.1,c0-ext),a1=Math.min(hi-.1,c1+ext),span=a1-a0,pw=d.cc?span/2+.04:Math.max(.5,Math.min(1.1,span*.17));
   [1,-1].forEach(s=>{if(!roomOnSide(plan(),o,k,(c0+c1)/2,s))return;const pz=k+s*off;
     const put=(a,w,h,y,dep,m)=>{const me=o==="h"?box(par,w,h,dep,a-cx,FLOOR+y,pz-cy,m,ud):box(par,dep,h,w,pz-cx,FLOOR+y,a-cy,m,ud);
