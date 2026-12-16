@@ -254,7 +254,7 @@ body.viewing #backupBox{display:none!important}
 @media (prefers-reduced-motion:reduce){#start .stp{animation:none}#start .stc,#start .go{transition:none}#start .stc:hover{transform:none}}
 #start .mini .w{stroke:#2a3038}
 #start .mini .d{stroke:#f6f4ef}
-.ml.live{background:#e08a3c;color:#fff}
+.ml.live{background:#f5c518;color:#1d1a10;opacity:.85}
 #start .sts .tip{margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--accs);color:var(--ink);font-size:13px;line-height:1.4}
 #start .sts .tip b{font-weight:600}
 #shareBox .shl{display:flex;gap:8px;margin:10px 0 6px}#shareBox .shl input{flex:1;min-width:0;font:12px ui-monospace,Menlo,monospace}

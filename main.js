@@ -258,7 +258,7 @@ ctl.addEventListener("change",()=>{needs=true});ctl.autoRotateSpeed=.7;ctl.enabl
 ctl.rotateSpeed=.7;ctl.panSpeed=.7;ctl.maxPolarAngle=Math.PI/2.1;ctl.minDistance=3;ctl.maxDistance=160;
 scene.add(new THREE.HemisphereLight(0xffffff,0xb8b2a8,0.55));
 const sun=new THREE.DirectionalLight(0xfff4e6,1.25);
-sun.position.set(-28,55,32);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0015;sun.shadow.normalBias=0.08;sun.shadow.radius=4;
+sun.position.set(-28,55,32);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0008;sun.shadow.normalBias=0.035;sun.shadow.radius=4;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:150});scene.add(sun);
 const fill=new THREE.DirectionalLight(0xdfe8ff,0.35);fill.position.set(30,25,-30);scene.add(fill);
 let group=new THREE.Group();scene.add(group);
@@ -402,7 +402,7 @@ function build(){
       const a=W.a-HT,b=W.b+HT;
       const cuts=(p.open||[]).map((d,i)=>({d,i})).filter(({d})=>d.o===W.o&&Math.abs(d.k-W.k)<.3&&d.c>=W.a-.01&&d.c<=W.b+.01).sort((x,y)=>x.d.c-y.d.c);
       let at=a;
-      const solid=(s0,s1)=>{if(wh>0){piece3(W.o,W.k,s0,s1,0,wh,wallM);piece3(W.o,W.k,s0,s1,wh,wh+.05,capM);if(s1-s0>.05)thin(W.o,W.k,s0,s1,0,Math.min(.33,wh),T+.05,baseM)}};   // baseboard, 4 in tall
+      const solid=(s0,s1)=>{if(wh>0){piece3(W.o,W.k,s0,s1,0,wh,wallM);const up=W.o==="v"?.002:0;piece3(W.o,W.k,s0,s1,wh,wh+.05+up,capM);if(s1-s0>.05)thin(W.o,W.k,s0,s1,0,Math.min(.33+up,wh),T+.05+up*2,baseM)}};   // baseboard, 4 in tall
       cuts.forEach(({d,i})=>{
         const c0=Math.max(a,d.c-d.w/2),c1=Math.min(b,d.c+d.w/2),on=sel&&sel.k==="open"&&sel.i===i,ud={k:"open",i};
         solid(at,c0);at=Math.max(at,c1);
@@ -487,25 +487,25 @@ function build(){
    strips sit on each room's floor (not the ground around it) and on wall faces.
    dark floors get light lines. ruler numbers every 5 ft run along the top and left edge, like a tape on the floor. */
 const lum=h=>{const n=parseInt(String(h||"").replace("#",""),16);return isNaN(n)?.7:(.2126*((n>>16)&255)+.7152*((n>>8)&255)+.0722*(n&255))/255};
-const RULER=new Map(),RULERG=new THREE.PlaneGeometry(1.1,.55);RULERG.rotateX(-Math.PI/2);KEEPG.add(RULERG);
+const RULER=new Map(),RULERG=new THREE.PlaneGeometry(.7,.35);RULERG.rotateX(-Math.PI/2);KEEPG.add(RULERG);
 function rulerTex(t,light){const key=t+(light?"l":"d");if(RULER.has(key))return RULER.get(key);
   const c=document.createElement("canvas");c.width=128;c.height=64;const g=c.getContext("2d");
-  g.font="700 40px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle=light?"#e9edf2":"#2f4a6a";g.fillText(t,64,34);
+  g.font="600 38px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle=light?"rgba(230,231,234,.7)":"rgba(90,94,100,.75)";g.fillText(t,64,34);
   const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);RULER.set(key,tx);return tx}
 function gridBuild(p,b,cx,cy,WR,dark){
-  const B={d1:[],d5:[],l1:[],l5:[]},W1=.021,W5=.042,y=FLOOR+.025,V=(x,yy,z)=>new THREE.Vector3(x,yy,z);
+  const B={d1:[],d5:[],l1:[],l5:[]},W1=.012,W5=.012,y=FLOOR+.025,V=(x,yy,z)=>new THREE.Vector3(x,yy,z);
   const seg=(k,A,Bp,N)=>B[k].push(A,Bp,N);
   /* floor: lines at whole feet from the plan's top-left, only inside rooms */
   const ox=Math.floor(b.x0),oy=Math.floor(b.y0),ix=v=>Math.round(v*1e3)/1e3;
   p.rooms.forEach(r=>{const L=lum(r.c||(SWATCH[floorOf(r)]||[[0,"#bbbbbb"]])[0][1])<.42?"l":"d";
-    for(let x=Math.ceil(ix(r.x));x<=Math.floor(ix(r.x+r.w));x++){const k=L+((x-ox)%5?1:5);seg(k,V(x-cx,y,r.y-cy),V(x-cx,y,r.y+r.d-cy),V(k[1]==="5"?W5:W1,0,0))}
-    for(let z=Math.ceil(ix(r.y));z<=Math.floor(ix(r.y+r.d));z++){const k=L+((z-oy)%5?1:5);seg(k,V(r.x-cx,y,z-cy),V(r.x+r.w-cx,y,z-cy),V(0,0,k[1]==="5"?W5:W1))}});
+    for(let x=Math.ceil(ix(r.x));x<=Math.floor(ix(r.x+r.w));x++){const k=L+"1";seg(k,V(x-cx,y,r.y-cy),V(x-cx,y,r.y+r.d-cy),V(k[1]==="5"?W5:W1,0,0))}
+    for(let z=Math.ceil(ix(r.y));z<=Math.floor(ix(r.y+r.d));z++){const k=L+"1";seg(k,V(r.x-cx,y,z-cy),V(r.x+r.w-cx,y,z-cy),V(0,0,k[1]==="5"?W5:W1))}});
   /* wall faces: 1 ft lines along the wall and up from the floor, offset off the face so they don't flicker */
   WR.forEach(r=>[1,-1].forEach(s=>{if(!roomOnSide(p,r.o,r.k,(r.a+r.b)/2,s))return;
     const f=r.k+s*(HT+.012),P=(al,h)=>r.o==="h"?V(al-cx,FLOOR+h,f-cy):V(f-cx,FLOOR+h,al-cy),along=w=>r.o==="h"?V(w,0,0):V(0,0,w);
-    for(let i=Math.ceil(ix(r.a));i<=Math.floor(ix(r.b));i++){const five=!((i-(r.o==="h"?ox:oy))%5);seg(five?"d5":"d1",P(i,r.y0),P(i,r.y1),along(five?W5:W1))}
-    for(let h=Math.max(1,Math.ceil(ix(r.y0)));h<=Math.floor(ix(r.y1));h++){const five=!(h%5);seg(five?"d5":"d1",P(r.a,h),P(r.b,h),V(0,five?W5:W1,0))}}));
-  const COL={d:0x2f4a6a,l:0xe9edf2},OP={d1:.5,d5:.8,l1:.45,l5:.75};
+    for(let i=Math.ceil(ix(r.a));i<=Math.floor(ix(r.b));i++){const five=false;seg(five?"d5":"d1",P(i,r.y0),P(i,r.y1),along(five?W5:W1))}
+    for(let h=Math.max(1,Math.ceil(ix(r.y0)));h<=Math.floor(ix(r.y1));h++){const five=false;seg(five?"d5":"d1",P(r.a,h),P(r.b,h),V(0,five?W5:W1,0))}}));
+  const COL={d:0x5c6066,l:0xe6e7ea},OP={d1:.2,d5:.2,l1:.18,l5:.18};
   Object.keys(B).forEach(k=>{const a=B[k];if(!a.length)return;
     const pos=new Float32Array(a.length/3*18),lp=new Float32Array(a.length/3*6);let n=0,m=0;
     for(let i=0;i<a.length;i+=3){const A=a[i],Bp=a[i+1],N=a[i+2],q=[A.clone().sub(N),A.clone().add(N),Bp.clone().add(N),Bp.clone().sub(N)];
@@ -516,11 +516,11 @@ function gridBuild(p,b,cx,cy,WR,dark){
     const sm=new THREE.Mesh(g,new THREE.MeshBasicMaterial({...mt,side:THREE.DoubleSide}));sm.renderOrder=3;sm.raycast=()=>{};group.add(sm);
     /* plus a 1 px line, so the grid never vanishes when strips get thinner than a pixel far away */
     const lg=new THREE.BufferGeometry();lg.setAttribute("position",new THREE.BufferAttribute(lp,3));
-    const l=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({...mt,opacity:OP[k]*.6}));l.renderOrder=3;l.raycast=()=>{};group.add(l)});
+    const l=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({...mt,opacity:OP[k]*.7}));l.renderOrder=3;l.raycast=()=>{};group.add(l)});
   /* ruler numbers on the ground just outside the plan */
   const light=dark,rm=t=>new THREE.MeshBasicMaterial({map:rulerTex(t,light),transparent:true,depthWrite:false,toneMapped:false});
-  for(let x=ox;x<=Math.ceil(b.x1);x+=5){const t=(x-ox)+"′",m=new THREE.Mesh(RULERG,rm(t));m.position.set(x-cx,.012,b.y0-cy-.5);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
-  for(let z=oy+5;z<=Math.ceil(b.y1);z+=5){const t=(z-oy)+"′",m=new THREE.Mesh(RULERG,rm(t));m.position.set(b.x0-cx-.52,.012,z-cy);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
+  for(let x=ox;x<=Math.ceil(b.x1);x++){const t=(x-ox)+"′",m=new THREE.Mesh(RULERG,rm(t));m.position.set(x-cx,.012,b.y0-cy-.4);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
+  for(let z=oy+1;z<=Math.ceil(b.y1);z++){const t=(z-oy)+"′",m=new THREE.Mesh(RULERG,rm(t));m.position.set(b.x0-cx-.45,.012,z-cy);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
 }
 
 /* camera */
@@ -892,22 +892,43 @@ function modeClick(e){
 const fmtFt=v=>{const inch=Math.round(v*12),f=Math.floor(inch/12),i=inch%12;return `${f}′ ${i}″`};
 const MDOT=[[.11,0x2f4a6a],[.15,0xb8400a]].map(([r,c])=>({g:new THREE.SphereGeometry(r,14,10),m:new THREE.MeshBasicMaterial({color:c,depthTest:false})})),MLINE=new THREE.LineBasicMaterial({color:0x5a4300,depthTest:false,toneMapped:false});
 /* measure lines look like yellow tape: a 1″ flat band with end ticks, drawn over everything */
-const MTAPE=new THREE.MeshBasicMaterial({color:0xf5c518,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),MTAPEL=new THREE.MeshBasicMaterial({color:0xe08a3c,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+const MTAPE=new THREE.MeshBasicMaterial({color:0xf5c518,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),MTAPEL=new THREE.MeshBasicMaterial({color:0xf5c518,transparent:true,opacity:.8,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
 function mDot(P,sn){const k=MDOT[sn?1:0],d=new THREE.Mesh(k.g,k.m);d.position.copy(P);d.renderOrder=21;return d}
+/* measure lines look like a real tape measure: yellow tape, a small metal hook at the start,
+   black inch ticks along one edge (longer at 6 in), a full tick and a number at every foot.
+   ticks are one merged mesh, numbers are tiny shared planes with cached textures, so it stays cheap. */
+const MTICK=new THREE.MeshBasicMaterial({color:0x1d1a10,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
+  MHOOK=new THREE.MeshBasicMaterial({color:0x8d9198,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
+  TAPEN=new Map(),TAPENG=new THREE.PlaneGeometry(.26,.13);TAPENG.rotateX(-Math.PI/2);KEEPG.add(TAPENG);
+function tapeNum(t){let m=TAPEN.get(t);if(m)return m;
+  const c=document.createElement("canvas");c.width=96;c.height=48;const g=c.getContext("2d");
+  g.font="700 38px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#1d1a10";g.fillText(t,48,26);
+  const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);
+  m=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});TAPEN.set(t,m);return m}
 function mTape(A,B,live){
-  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return null;d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.045,tk=.22,pos=[];
-  const quad=(a,b,h)=>{const q=[a.clone().addScaledVector(n,-h),a.clone().addScaledVector(n,h),b.clone().addScaledVector(n,h),b.clone().addScaledVector(n,-h)];[0,1,2,0,2,3].forEach(j=>pos.push(q[j].x,q[j].y,q[j].z))};
-  quad(A,B,w);[A,B].forEach(P=>quad(P.clone().addScaledVector(d,-.025),P.clone().addScaledVector(d,.025),tk));   // band + end ticks
-  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-  const m=new THREE.Mesh(g,live?MTAPEL:MTAPE);m.renderOrder=20;m.userData.own=true;return m}
+  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],tick=[],hook=[],out=[];
+  const quad=(arr,a,b,h0,h1)=>{const q=[a.clone().addScaledVector(n,h0),a.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h0)];[0,1,2,0,2,3].forEach(j=>arr.push(q[j].x,q[j].y,q[j].z))};
+  const at=t=>A.clone().addScaledVector(d,t);
+  quad(band,A,B,-w,w);
+  quad(hook,at(-.04),at(.03),-w-.03,w+.03);                                     // metal hook at the start
+  quad(tick,at(len-.012),at(len+.012),-w,w);                                    // end mark
+  const inch=len<=40;                                                           // very long tapes skip inch ticks (too small to see anyway)
+  for(let i=1;i<len*12-.01;i++){const ft=!(i%12),half=!(i%6);if(!ft&&!inch)continue;
+    const t=i/12,hw=ft?.012:.006,h=ft?2*w:half?.12:.07;quad(tick,at(t-hw),at(t+hw),-w,-w+h)}
+  const mk=(arr,m,ro)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));
+    const me=new THREE.Mesh(g,m);me.renderOrder=ro;me.userData.own=true;out.push(me)};
+  mk(band,live?MTAPEL:MTAPE,20);mk(hook,MHOOK,21);mk(tick,MTICK,21);
+  /* foot numbers, read left to right, sitting beside the foot tick */
+  const ang=Math.atan2(-d.z,d.x)+(d.x<-1e-6?Math.PI:0),step=len>60?5:1;
+  for(let f=step;f<len-.15;f+=step){const me=new THREE.Mesh(TAPENG,tapeNum(f+""));me.position.copy(at(f+(d.x<-1e-6?-.16:.16))).addScaledVector(n,w*.25);me.rotation.y=ang;me.renderOrder=22;out.push(me)}
+  return out}
 function drawMeasures(){
   mGroup.children.slice().forEach(o=>{mGroup.remove(o);if(o.isLine||o.userData.own)o.geometry.dispose()});   // dots share one geometry, lines and tape own theirs
   if(MODE==="measure"&&MKIND!=="laser"&&!mPend&&mHover)mGroup.add(mDot(new THREE.Vector3(mHover.x-BC.cx,FLOOR+.25,mHover.y-BC.cy),mHover.snap));
   const live=mLaser&&MODE==="measure"?mLaser:mPend?[mPend]:[],all=mLines.concat(live),html=[];MLAB=[];
   all.forEach(L=>{
     const A=new THREE.Vector3(L.a.x-BC.cx,FLOOR+.25,L.a.y-BC.cy),B=new THREE.Vector3(L.b.x-BC.cx,FLOOR+.25,L.b.y-BC.cy);
-    const isLive=live.includes(L),tp=mTape(A,B,isLive);if(tp)mGroup.add(tp);
-    const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([A,B]),MLINE);ln.renderOrder=20;mGroup.add(ln);
+    const isLive=live.includes(L);mTape(A,B,isLive).forEach(o=>mGroup.add(o));
     [[A,L.a],[B,L.b]].forEach(([P,q])=>{if(!(L.laser&&P===B))mGroup.add(mDot(P,q.snap))});
     const len=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y);if(len<.05)return;
     MLAB.push({p:A.clone().add(B).multiplyScalar(.5)});html.push(`<div class="ml${isLive?" live":""}">${fmtFt(len)}</div>`);
@@ -1235,7 +1256,7 @@ function nudge(key,step){
 function undo(){if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("undone")}
 function redoAct(){if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("redone")}
 $("undo").onclick=undo;
-function toggleGrid(){GRID=!GRID;$("gridB").classList.toggle("on",GRID);try{localStorage.setItem("apt3d-grid",GRID?"1":"0")}catch(e){}build();msg(GRID?"grid on · each square is 1 ft · bold lines and numbers every 5 ft":"grid off")}
+function toggleGrid(){GRID=!GRID;$("gridB").classList.toggle("on",GRID);try{localStorage.setItem("apt3d-grid",GRID?"1":"0")}catch(e){}build();msg(GRID?"grid on · each square is 1 ft":"grid off")}
 $("gridB").onclick=toggleGrid;$("gridB").classList.toggle("on",GRID);$("redoB").onclick=redoAct;
 
 /* ---------- furniture shelf ---------- */
