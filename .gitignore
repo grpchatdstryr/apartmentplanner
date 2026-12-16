@@ -2,8 +2,15 @@
 node_modules/
 *.log
 .env
+.dev.vars
+.wrangler/
+Thumbs.db
+*.swp
 
 # personal plan backups: kept on this mac only, never in git.
 # open one with backup -> open file.
 plans/
 *-plans.json
+# backup files from the app: "Apartment - Layout - MM-DD-YYYY.json" (and "(1)" copies)
+* - [0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]*.json
+* - [0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]*.png

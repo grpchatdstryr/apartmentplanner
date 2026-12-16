@@ -1,12 +1,13 @@
 /* lamps only mark where light goes; main.js lights the first few from a reused pool
    (new lights = every material recompiles = stutter, and each light costs every pixel) */
+const glowing=m=>{m.userData.glow=m.emissiveIntensity;return m};   // lamp shades, bulbs, flames: brighter when the room is dark
 function lampMark(g,x,y,z){const m=new THREE.Object3D();m.position.set(x,y,z);m.userData.lamp=1;g.add(m)}
 // furniture shapes, textures, materials, wall art. loads before main.js
 const texCache={};
 function baseTex(kind){
   if(texCache[kind])return texCache[kind];
   /* weak machines (2 GB or less, chrome tells us) get half-size textures: a quarter of the memory, same look from normal distance */
-  const N=(navigator.deviceMemory||8)<=2?512:1024,Q=N/512,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
+  const N=((navigator.deviceMemory||8)<=2?512:1024)/(kind==="plaster"?2:1),Q=N/512,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
   /* everything here repeats across the floor, so anything that crosses an edge is drawn again on the other side (no seams) */
   const wrap=(x,y,s,fn)=>{for(const ox of[0,-N,N])for(const oy of[0,-N,N])if(x+ox<N&&x+ox+s>0&&y+oy<N&&y+oy+s>0)fn(x+ox,y+oy)};
   const noise=(n,a,s)=>{n*=Q*Q;s*=Q;for(let i=0;i<n;i++){g.fillStyle=`rgba(${Math.random()<.5?"0,0,0":"255,255,255"},${Math.random()*a})`;wrap(Math.random()*N,Math.random()*N,s,(x,y)=>g.fillRect(x,y,s,s))}};
@@ -19,14 +20,16 @@ function baseTex(kind){
   const seams=(rows,a)=>{const h=N/rows;for(let r=0;r<rows;r++){g.fillStyle=`rgba(0,0,0,${a})`;g.fillRect(0,r*h,N,1.4*Q);g.fillStyle="rgba(255,255,255,.18)";g.fillRect(0,r*h+1.4*Q,N,Q)}};
   g.fillStyle="#fff";g.fillRect(0,0,N,N);
   if(kind==="wood"){
-    boards(8,.45,.95,(x,y,L,h)=>{const v=216+Math.random()*34|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
+    boards(8,.55,1,(x,y,L,h)=>{const v=222+Math.random()*26|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
+      /* a soft light-to-dark sweep along each board, like real planks cut from different parts of the tree */
+      const sw=g.createLinearGradient(x,0,x+L,0),sa=.03+Math.random()*.05;sw.addColorStop(0,`rgba(0,0,0,${sa})`);sw.addColorStop(.5,"rgba(0,0,0,0)");sw.addColorStop(1,`rgba(255,255,255,${sa})`);g.fillStyle=sw;g.fillRect(x,y,L,h);
       /* grain: long wavy lines along the board, a few darker ones, and the odd knot with rings bent around it */
-      for(let k=0;k<26;k++){const dark=Math.random()<.2;g.strokeStyle=`rgba(${dark?"70,45,25":"0,0,0"},${dark?.06+Math.random()*.08:.025+Math.random()*.05})`;g.lineWidth=(.4+Math.random()*(dark?1.6:1))*Q;
+      for(let k=0;k<40;k++){const dark=Math.random()<.2;g.strokeStyle=`rgba(${dark?"70,45,25":"0,0,0"},${dark?.06+Math.random()*.08:.025+Math.random()*.05})`;g.lineWidth=(.35+Math.random()*(dark?1.3:.8))*Q;
         const yy=y+Math.random()*h,w=(Math.random()-.5)*h*.35;g.beginPath();g.moveTo(x,yy);g.bezierCurveTo(x+L*.33,yy+w,x+L*.66,yy-w,x+L,yy+w*.4);g.stroke()}
       if(Math.random()<.3){const kx=x+L*(.15+Math.random()*.7),ky=y+h*(.3+Math.random()*.4);g.fillStyle="rgba(70,40,20,.22)";g.beginPath();g.ellipse(kx,ky,6*Q,2.6*Q,0,0,7);g.fill();
         g.strokeStyle="rgba(70,40,20,.08)";g.lineWidth=Q;for(let r=1;r<4;r++){g.beginPath();g.ellipse(kx,ky,(6+r*7)*Q,(2.6+r*2.2)*Q,0,0,7);g.stroke()}}
-      g.fillStyle="rgba(0,0,0,.28)";g.fillRect(x,y,1.6*Q,h);g.fillStyle="rgba(255,255,255,.15)";g.fillRect(x+1.6*Q,y,Q,h)});
-    seams(8,.3);
+      g.fillStyle="rgba(0,0,0,.17)";g.fillRect(x,y,1.3*Q,h);g.fillStyle="rgba(255,255,255,.12)";g.fillRect(x+1.3*Q,y,Q,h)});   // end joints: a fine line, not a groove
+    seams(8,.2);
   }else if(kind==="tile"){
     /* 4x4 tiles: each a slightly different shade, soft bevel on the edges, grout lines between */
     const T=N/4,gr=3*Q;for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=244+Math.random()*9|0,x=i*T,y=j*T;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,T,T);
@@ -57,15 +60,28 @@ function baseTex(kind){
     g.strokeStyle="rgba(0,0,0,.16)";g.lineWidth=2*Q;for(let i=0;i<=2;i++){g.beginPath();g.moveTo(i*N/2,0);g.lineTo(i*N/2,N);g.moveTo(0,i*N/2);g.lineTo(N,i*N/2);g.stroke()}
   }else if(kind==="concrete"){noise(5000,.06,4);noise(300,.04,30);blotch(30,.045,60,160)}
   else if(kind==="grain"){
-    for(let y=0;y<N;y+=Q){const v=228+Math.sin(y*.018)*10+Math.random()*8|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,N,Q)}
-    g.lineCap="round";for(let k=0;k<140;k++){g.strokeStyle=`rgba(70,45,20,${.04+Math.random()*.09})`;g.lineWidth=(.5+Math.random()*1.8)*Q;g.beginPath();
+    for(let y=0;y<N;y+=Q){const v=230+Math.sin(y*.018/Q)*4+Math.sin(y*.071/Q)*2+Math.random()*6|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,N,Q)}
+    g.lineCap="round";for(let k=0;k<200;k++){g.strokeStyle=`rgba(70,45,20,${.03+Math.random()*.08})`;g.lineWidth=(.4+Math.random()*1.4)*Q;g.beginPath();
       let x=-20,y=Math.random()*N;g.moveTo(x,y);while(x<N+20){const nx=x+60+Math.random()*80;g.quadraticCurveTo(x+30,y+(Math.random()-.5)*10,nx,y+(Math.random()-.5)*6);x=nx}g.stroke()}
     for(let k=0;k<5;k++){const x=Math.random()*N,y=Math.random()*N;for(let r=1;r<7;r++){g.strokeStyle=`rgba(70,45,20,${.06})`;g.lineWidth=Q;g.beginPath();g.ellipse(x,y,r*9*Q,r*2.6*Q,0,0,7);g.stroke()}}
   }else if(kind==="mirror"){const gr=g.createLinearGradient(0,0,N*.4,N);gr.addColorStop(0,"#f1f5f8");gr.addColorStop(.55,"#c9d3db");gr.addColorStop(1,"#aab6c1");g.fillStyle=gr;g.fillRect(0,0,N,N);
     g.globalAlpha=.55;[[.18,.16],[.34,.06],[.62,.12]].forEach(([x,w])=>{const sg=g.createLinearGradient(0,0,N,0);sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(.5,"rgba(255,255,255,.9)");sg.addColorStop(1,"rgba(255,255,255,0)");
       g.save();g.translate(N*x,0);g.transform(1,0,-.45,1,0,0);g.fillStyle="#fff";g.fillRect(0,0,N*w,N);g.restore()});g.globalAlpha=1;
-  }else if(kind==="fabric"){for(let y=0;y<N;y+=4*Q){g.fillStyle=`rgba(0,0,0,${.05+Math.random()*.03})`;g.fillRect(0,y,N,1.4*Q)}
-    for(let x=0;x<N;x+=4*Q){g.fillStyle=`rgba(255,255,255,${.06+Math.random()*.04})`;g.fillRect(x,0,1.4*Q,N)}noise(3000,.05,2)}
+  }else if(kind==="fabric"){
+    /* upholstery weave, one foot across: little squares of three threads, turned every other square (basket weave).
+       each thread is darker at its edges and light along its middle, which the bump map reads as round threads.
+       then slubs (thicker bits of yarn) and a faint heather so it doesn't look printed */
+    const cs=16*Q,th=cs/3;g.fillStyle="rgb(196,196,196)";g.fillRect(0,0,N,N);
+    for(let cy=0;cy<N/cs;cy++)for(let cx=0;cx<N/cs;cx++){const x=cx*cs,y=cy*cs,hz=(cx+cy)%2===0;
+      for(let t=0;t<3;t++){const v=232+Math.random()*16|0,o=t*th;
+        if(hz){g.fillStyle=`rgb(${v-30},${v-30},${v-30})`;g.fillRect(x,y+o,cs,th);g.fillStyle=`rgb(${v-12},${v-12},${v-12})`;g.fillRect(x,y+o+th*.18,cs,th*.64);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y+o+th*.36,cs,th*.28)}
+        else{g.fillStyle=`rgb(${v-30},${v-30},${v-30})`;g.fillRect(x+o,y,th,cs);g.fillStyle=`rgb(${v-12},${v-12},${v-12})`;g.fillRect(x+o+th*.18,y,th*.64,cs);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+o+th*.36,y,th*.28,cs)}}}
+    g.fillStyle="rgba(0,0,0,.12)";for(let i=0;i<=N/cs;i++){g.fillRect(i*cs-.5*Q,0,Q,N);g.fillRect(0,i*cs-.5*Q,N,Q)}   // the gaps between squares
+    for(let i=0;i<260*Q*Q;i++){const lt=Math.random()<.5,hz=Math.random()<.5,L=(10+Math.random()*30)*Q;g.fillStyle=`rgba(${lt?"255,255,255":"0,0,0"},${.05+Math.random()*.07})`;
+      wrap(Math.random()*N,Math.random()*N,L,(x,y)=>hz?g.fillRect(x,y,L,1.6*Q):g.fillRect(x,y,1.6*Q,L))}
+    blotch(18,.02,60,180);noise(2500,.04,1)}
+  else if(kind==="plaster"){   /* painted wall: eggshell. faint clouds from the roller and a fine tooth. half size, 4 ft across */
+    g.fillStyle="rgb(250,250,250)";g.fillRect(0,0,N,N);blotch(40,.016,30,110);noise(9000,.045,1);noise(1200,.03,2)}
   else if(kind==="drape"){   /* curtain folds: soft light and dark columns, whole waves so it tiles */
     for(let x=0;x<N;x+=Q){const v=224+Math.sin(x/N*Math.PI*8)*24+Math.sin(x/N*Math.PI*22)*5+Math.random()*4|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,0,Q,N)}noise(1500,.04,2)}
   else{blotch(70,.035,40,160);
@@ -80,9 +96,31 @@ function baseTex(kind){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=ANISO;
   return texCache[kind]=t;
 }
+/* walls get the eggshell map too: UVs in feet/4 (set where each wall piece is made) so it never stretches.
+   bump only a hair: you see it where light grazes the wall, not head on */
+/* the bumpy look, cheaper: a normal map made once from each texture. a bump map reads its texture 3 times for every
+   pixel on screen, a normal map once: same raised grain and seams, about a third less frame time in a test room.
+   RS = how strong the bump was for that texture's main use (bump scale × feet per texture), so the look stays the same */
+const RS={plaster:.001,fabric:.02,grain:.006,drape:.015},NTEX={};
+function normTex(kind){
+  if(NTEX[kind])return NTEX[kind];
+  const src=baseTex(kind).image,W=src.width,H=src.height,d=src.getContext("2d").getImageData(0,0,W,H).data,G=RS[kind]*W/2;
+  const od=new Uint8Array(W*H*4);
+  for(let y=0;y<H;y++){const yu=((y+H-1)%H)*W,yd=((y+1)%H)*W,yc=y*W;
+    for(let x=0;x<W;x++){const xl=(x+W-1)%W,xr=(x+1)%W;
+      const nx=-(d[(yc+xr)*4]-d[(yc+xl)*4])/255*G,ny=(d[(yd+x)*4]-d[(yu+x)*4])/255*G,l=1/Math.sqrt(nx*nx+ny*ny+1),i=(yc+x)*4;
+      od[i]=(nx*l*.5+.5)*255;od[i+1]=(ny*l*.5+.5)*255;od[i+2]=(l*.5+.5)*255;od[i+3]=255}}
+  const t=new THREE.DataTexture(od,W,H,THREE.RGBAFormat);t.flipY=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANISO;   // straight from the numbers: no second canvas
+  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;KEEP.add(t);
+  return NTEX[kind]=t}
+/* scale and feet-per-texture are what the bump map used, so a stronger bump on the same texture stays stronger */
+function bumpy(m,kind,scale,uvPerFt=1){m.normalMap=normTex(kind);const k=scale*uvPerFt/RS[kind];m.normalScale.set(k,k);m.bumpMap=null;return m}
+const wallTex=m=>{const t=baseTex("plaster");KEEP.add(t);m.map=t;return bumpy(m,"plaster",.004,.25)};
+const feetUV=(me,u,v)=>{const uv=me.geometry.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*u/4,uv.getY(k)*v/4);return me};
 function floorMat(r,on){
   const t=baseTex(floorOf(r));KEEP.add(t);const f=floorOf(r);
-  return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:f==="carpet"?.25:f==="concrete"?.15:.35,color:lin(r.c),roughness:f==="marble"?.22:f==="tile"?.35:/wood|chevron|vinyl/.test(f)?.55:f==="concrete"?.85:.95,emissive:on?ACC:0,emissiveIntensity:on?.25:0});
+  /* floors keep a real bump map: its crisp board seams don't survive as a normal map, and the floor is the look */
+  return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:f==="carpet"?.25:f==="concrete"?.15:f==="wood"?.22:.35,color:lin(r.c),roughness:f==="marble"?.22:f==="tile"?.35:/wood|chevron|vinyl/.test(f)?.55:f==="concrete"?.85:.95});
 }
 function keysTex(){
   if(texCache.keys)return texCache.keys;
@@ -93,7 +131,29 @@ function keysTex(){
 }
 let ST={on:false,bad:false};
 const mirrorMat=()=>{const t=baseTex("mirror");KEEP.add(t);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:lin("#ffffff"),emissiveIntensity:.55,roughness:.06,metalness:.15})};
-const mat=(hex,rough=.7)=>new THREE.MeshStandardMaterial({color:lin(hex),roughness:rough,emissive:ST.on?ACC:ST.bad?BAD:0,emissiveIntensity:ST.on?.45:ST.bad?.5:0});
+const mat=(hex,rough=.7)=>new THREE.MeshStandardMaterial({color:lin(hex),roughness:rough,emissive:ST.bad&&!ST.on?BAD:0,emissiveIntensity:ST.bad&&!ST.on?.5:0});
+/* selection: a thin blue frame around the piece instead of tinting it, so the card's colors show true.
+   one mesh, one draw call, only on the selected thing; save picture rebuilds with nothing selected, so it never shows there */
+const SELM=new THREE.MeshBasicMaterial({color:0x2563eb,toneMapped:false}),SELBAD=new THREE.MeshBasicMaterial({color:0xdc2626,toneMapped:false});
+function cageGeo(b,t,flat){
+  const x0=b.min.x,x1=b.max.x,y0=b.min.y,y1=b.max.y,z0=b.min.z,z1=b.max.z,pos=[];
+  const bar=(ax,ay,az,bx,by,bz)=>{const g=new THREE.BoxGeometry(Math.abs(bx-ax)+t,Math.abs(by-ay)+t,Math.abs(bz-az)+t).toNonIndexed();
+    g.translate((ax+bx)/2,(ay+by)/2,(az+bz)/2);pos.push(...g.attributes.position.array);g.dispose()};
+  [y0,flat?null:y1].forEach(y=>{if(y==null)return;bar(x0,y,z0,x1,y,z0);bar(x0,y,z1,x1,y,z1);bar(x0,y,z0,x0,y,z1);bar(x1,y,z0,x1,y,z1)});
+  if(!flat)[[x0,z0],[x1,z0],[x0,z1],[x1,z1]].forEach(([x,z])=>bar(x,y0,z,x,y1,z));
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));return g}
+const SELV=new THREE.Matrix4(),SELB=new THREE.Box3(),SELB2=new THREE.Box3();
+/* the frame hugs what you see: visible meshes only, measured in the piece's own frame so it turns with it */
+function selCage(g,bad,floor=true,pad=.05){
+  g.updateMatrixWorld(true);SELV.copy(g.matrixWorld).invert();SELB.makeEmpty();
+  g.traverse(o=>{if(!o.isMesh||!o.geometry||(o.material&&o.material.visible===false))return;
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    SELB2.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(SELV,o.matrixWorld));SELB.union(SELB2)});
+  if(SELB.isEmpty())return null;
+  SELB.min.x-=pad;SELB.max.x+=pad;
+  if(floor){SELB.min.z-=pad;SELB.max.z+=pad;SELB.max.y+=pad*.5;SELB.min.y=Math.max(SELB.min.y,0)+.012}   // furniture: sits just above the floor
+  else{SELB.min.y-=pad;SELB.max.y+=pad;SELB.max.z+=.01}   // wall things: frame around the face, flat to the wall
+  const m=new THREE.Mesh(cageGeo(SELB,.045),bad?SELBAD:SELM);m.castShadow=m.receiveShadow=false;m.userData={sel:1};m.raycast=()=>{};g.add(m);return m}
 let BOXR=0;const RGEO=new Map(),KEEPG=new WeakSet();
 function rgeo(w,h,d,r){
   const key=[w,h,d,r].map(v=>(+v).toFixed(3)).join("|");if(RGEO.has(key))return RGEO.get(key);
@@ -108,6 +168,39 @@ function box(parent,w,h,d,x,y,z,m,ud,noShadow){
   let geo=null;if(BOXR>0){const r=Math.min(BOXR,w/2-.005,h/2-.005,d/2-.005);if(r>=.015)geo=rgeo(w,h,d,r)}
   const me=new THREE.Mesh(geo||new THREE.BoxGeometry(w,h,d),m);me.position.set(x,y,z);me.castShadow=!noShadow;me.receiveShadow=true;if(ud)me.userData=ud;parent.add(me);return me;
 }
+/* upholstery: a box with round edges that bulges a little, like a stuffed cushion. made once per size and shared.
+   corners get their own rows of points so the round stays smooth; normals are averaged across face seams (no hard lines).
+   uv is in feet, the same as the rounded boxes, so the weave is the same size everywhere.
+   r = edge radius, crown = how far the top rises in the middle, puff = how far the sides bulge (all in feet) */
+const SGEO=new Map();
+function softGeo(w,h,d,r,crown,puff){
+  r=Math.max(.01,Math.min(r,w/2-.005,h/2-.005,d/2-.005));
+  const key=[w,h,d,r,crown,puff].map(v=>(+v).toFixed(3)).join("|");if(SGEO.has(key))return SGEO.get(key);
+  if(SGEO.size>400){SGEO.forEach(x=>x.dispose());SGEO.clear()}
+  const K=(navigator.deviceMemory||8)<=2?2:3,mid=s=>s>2.5?3:2,   /* weak machines: fewer rows on the round edges */
+  nx=2*K+mid(w),ny=2*K+mid(h),nz=2*K+mid(d),g=new THREE.BoxGeometry(w,h,d,nx,ny,nz),P=g.attributes.position;
+  /* put K rows inside each rounded edge, the rest spread over the flat middle */
+  const remap=(c,half,n)=>{const u=(c+half)/(2*half)*n,m=n-2*K;
+    return u<=K?-half+r*(u/K):u>=n-K?half-r*((n-u)/K):-half+r+(u-K)/m*(2*half-2*r)};
+  const hw=w/2,hh=h/2,hd=d/2,ix=hw-r,iy=hh-r,iz=hd-r,v=new THREE.Vector3(),q=new THREE.Vector3();
+  for(let k=0;k<P.count;k++){
+    v.set(remap(P.getX(k),hw,nx),remap(P.getY(k),hh,ny),remap(P.getZ(k),hd,nz));
+    q.set(Math.max(-ix,Math.min(ix,v.x)),Math.max(-iy,Math.min(iy,v.y)),Math.max(-iz,Math.min(iz,v.z)));
+    v.sub(q);const len=v.length();if(len>1e-6)v.multiplyScalar(r/len);v.add(q);
+    const a=1-(v.x/hw)**2,b=1-(v.y/hh)**2,c=1-(v.z/hd)**2;          // 1 in the middle of a face, 0 at its edges
+    if(v.y>0)v.y+=crown*a*c;v.x+=Math.sign(v.x)*puff*b*c;v.z+=Math.sign(v.z)*puff*a*b;
+    P.setXYZ(k,v.x,v.y,v.z)}
+  g.computeVertexNormals();
+  const N=g.attributes.normal,UV=g.attributes.uv,acc=new Map(),id=k=>P.getX(k).toFixed(4)+","+P.getY(k).toFixed(4)+","+P.getZ(k).toFixed(4);
+  for(let k=0;k<P.count;k++){const t=id(k),a=acc.get(t)||[0,0,0];a[0]+=N.getX(k);a[1]+=N.getY(k);a[2]+=N.getZ(k);acc.set(t,a)}
+  for(let k=0;k<P.count;k++){const a=acc.get(id(k)),l=Math.hypot(a[0],a[1],a[2])||1;N.setXYZ(k,a[0]/l,a[1]/l,a[2]/l);
+    const ax=Math.abs(N.getX(k)),ay=Math.abs(N.getY(k)),az=Math.abs(N.getZ(k));   // project the weave from the face it mostly faces
+    if(ay>=ax&&ay>=az)UV.setXY(k,P.getX(k),P.getZ(k));else if(ax>=az)UV.setXY(k,P.getZ(k),P.getY(k));else UV.setXY(k,P.getX(k),P.getY(k))}
+  KEEPG.add(g);SGEO.set(key,g);return g;
+}
+const fab=m=>{const t=baseTex("fabric");KEEP.add(t);m.map=t;return bumpy(m,"fabric",.012)};   // the upholstery weave on a fabric material
+function plush(parent,w,h,d,x,y,z,m,ud,r=.13,crown=0,puff=0){
+  const me=new THREE.Mesh(softGeo(w,h,d,r,crown,puff),m);me.position.set(x,y,z);me.castShadow=me.receiveShadow=true;if(ud)me.userData=ud;parent.add(me);return me}
 // cylinders repeat a lot (legs, knobs, lamp parts) and rebuild on every change: share one geometry per size
 const CGEO=new Map();
 function cylGeo(rt,rb,h){const key=rt.toFixed(3)+"|"+rb.toFixed(3)+"|"+h.toFixed(3);let g=CGEO.get(key);
@@ -123,6 +216,14 @@ const photoCache=new Map();
 function photoTex(src){if(photoCache.has(src))return photoCache.get(src);
   const img=new Image(),t=new THREE.Texture(img);t.encoding=THREE.sRGBEncoding;KEEP.add(t);
   img.onload=()=>{t.needsUpdate=true;req()};img.src=src;photoCache.set(src,t);return t}
+/* keyboard keys: light keys on dark gaps, made once and shared. the deck color tints it */
+let KEYT=null;
+function keyTex(){if(KEYT)return KEYT;const c=document.createElement("canvas");c.width=256;c.height=84;const g=c.getContext("2d");
+  g.fillStyle="#3c3c3c";g.fillRect(0,0,256,84);g.fillStyle="#f2f2f2";
+  const row=(y,keys)=>{let x=4;keys.forEach(w=>{g.fillRect(x+1,y+1,w*14-3,13);x+=w*14})};
+  row(3,Array(15).fill(1).map((v,k)=>k===14?1.6:1));row(19,[1.5].concat(Array(13).fill(1),[1.3]));row(35,[1.8].concat(Array(11).fill(1),[2.3]));
+  row(51,[2.3].concat(Array(10).fill(1),[2.8]));row(67,[1.3,1.3,1.3,6.6,1.3,1.3,1.3,1.4]);
+  KEYT=new THREE.CanvasTexture(c);KEYT.encoding=THREE.sRGBEncoding;KEYT.anisotropy=8;KEEP.add(KEYT);return KEYT}
 function artTex(v){
   v=v|0;if(artCache[v])return artCache[v];
   let sd=v*9973+7;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -154,6 +255,9 @@ function drawAllArt(){
   clearG(artGroup);const wh=parseFloat($("wh").value);
   (plan().art||[]).forEach((a,i)=>drawArt(a,i,wh));reqS();
 }
+/* white border width in ft: off, the width typed on the card, or a size that fits the picture. never so wide the picture vanishes */
+function matW(a){if(a.nomat)return 0;const auto=Math.min(.42,Math.max(.12,Math.min(a.w,a.h)*.14));return Math.max(0,Math.min(a.mt!=null?a.mt:auto,(Math.min(a.w,a.h)-.2)/2))}
+const GLASSM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.08,metalness:.1,transparent:true,opacity:.07,depthWrite:false});   // faint picture glass
 function drawArt(a,i,wh){
   const {cx,cy}=BC,ud={k:"art",i},on=!VIEW&&!!(sel&&sel.k==="art"&&sel.i===i),ghost=wh<a.y+a.h/2;
   const pv=new THREE.Group(),perp=a.k+a.side*HT;
@@ -161,15 +265,20 @@ function drawArt(a,i,wh){
   else{pv.position.set(perp-cx,FLOOR+a.y,a.c-cy);pv.rotation.y=a.side>0?Math.PI/2:-Math.PI/2}
   if(a.t)wallThing(pv,a,ud,on);else{
   ST={on,bad:false};
-  const fc=(FRAMES.find(x=>x[0]===a.frame)||FRAMES[0])[1],fm=mat(fc,.45),fw=.09,dep=.1;
+  const fc=(FRAMES.find(x=>x[0]===a.frame)||FRAMES[0])[1],fm=mat(fc,a.frame==="brass"?.32:a.frame==="white"?.55:.6),fw=.055,dep=.075;
+  if(a.frame==="brass")fm.metalness=.6;
   ST={on:false,bad:false};
   const bar=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,dep),fm);m.position.set(x,y,dep/2+.004);m.castShadow=true;m.userData=ud;m.renderOrder=3;pv.add(m)};
   bar(a.w+fw*2,fw,0,a.h/2+fw/2);bar(a.w+fw*2,fw,0,-a.h/2-fw/2);bar(fw,a.h,-a.w/2-fw/2,0);bar(fw,a.h,a.w/2+fw/2,0);
   const back=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),new THREE.MeshStandardMaterial({color:lin("#f4f1ea"),roughness:.9}));back.position.z=.03;back.userData=ud;back.renderOrder=1;pv.add(back);
   const isMir=/mirror/.test(a.n||"");
-  const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(Math.max(.2,a.w-.3),Math.max(.2,a.h-.3)),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;pv.add(pic);}
+  /* gallery mat (white border, on unless the card turns it off): the picture sits inset on a wide off-white mat, with a thin dark line where the mat is cut */
+  const mt=isMir?0:matW(a),pw=Math.max(.2,a.w-mt*2),ph=Math.max(.2,a.h-mt*2);
+  if(!isMir&&mt){const cut=new THREE.Mesh(new THREE.PlaneGeometry(pw+.035,ph+.035),new THREE.MeshStandardMaterial({color:lin("#cfc9bd"),roughness:.9}));cut.position.z=.035;cut.userData=ud;cut.renderOrder=2;pv.add(cut)}
+  const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;
+  if(!isMir){const gl=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),GLASSM);gl.position.z=dep-.012;gl.userData=ud;gl.renderOrder=4;gl.castShadow=false;pv.add(gl)}pv.add(pic);}
   if(ghost)pv.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.35;o.material.depthWrite=false;o.castShadow=false}});
-  artGroup.add(pv);
+  artGroup.add(pv);if(on)selCage(pv,false,false,.04);
   if(on||(drag&&drag.art&&drag.i===i)){
     const al=alignedTo(a);
     if(al.length){const P=y=>a.o==="h"?new THREE.Vector3(a.c-cx,FLOOR+y,perp-cy+a.side*.08):new THREE.Vector3(perp-cx+a.side*.08,FLOOR+y,a.c-cy);
@@ -183,16 +292,16 @@ const shade=(h,k)=>mix(h,"#000000",k),tint=(h,k)=>mix(h,"#ffffff",k);
 const longKind=n=>/bed|toilet/.test(n);
 /* furniture styles: one tile in the add menu, swap the style in the card. h/w/d = the size a style switches to */
 const STYLES={
-  bed:[{k:"platform",n:"platform"},{k:"upholstered",n:"upholstered"},{k:"wood",n:"wood frame"},{k:"bunk",n:"bunk",h:5.6}],
-  desk:[{k:"writing",n:"writing"},{k:"drawers",n:"with drawers"},{k:"hutch",n:"with hutch"},{k:"standing",n:"standing",h:3.6},{k:"lshape",n:"L-shaped",w:5,d:5}],
-  dresser:[{k:"six",n:"6 drawer"},{k:"tall",n:"tall chest",h:4.2,w:2.8},{k:"low",n:"low",h:2.3}],
-  plant:[{k:"fiddle",n:"fiddle leaf",h:5},{k:"snake",n:"snake plant",h:2.8},{k:"monstera",n:"monstera",h:3},{k:"succulent",n:"succulent",h:.7,w:.7,d:.7}],
+  bed:[{k:"platform",n:"platform"},{k:"upholstered",n:"padded"},{k:"wood",n:"wood"},{k:"bunk",n:"bunk",h:5.6}],
+  desk:[{k:"writing",n:"writing"},{k:"drawers",n:"drawers"},{k:"hutch",n:"hutch"},{k:"standing",n:"standing",h:3.6},{k:"lshape",n:"L-shape",w:5,d:5}],
+  dresser:[{k:"six",n:"6 drawer"},{k:"tall",n:"tall",h:4.2,w:2.8},{k:"low",n:"low",h:2.3}],
+  plant:[{k:"fiddle",n:"fiddle",h:5},{k:"snake",n:"snake",h:2.8},{k:"monstera",n:"monstera",h:3},{k:"succulent",n:"succulent",h:.7,w:.7,d:.7}],
   shelf:[{k:"tall",n:"bookshelf"},{k:"cube",n:"cube"},{k:"ladder",n:"ladder"}],
-  couch:[{k:"sofa",n:"sofa",w:7,d:3},{k:"loveseat",n:"loveseat",w:5,d:3},{k:"sectional",n:"sectional",w:8,d:6},{k:"chaise",n:"with chaise",w:8.5,d:5.5},{k:"armchair",n:"armchair",w:3,d:3}],
-  table:[{k:"rect",n:"rectangle"},{k:"round",n:"round"},{k:"glass",n:"glass"}],
+  couch:[{k:"sofa",n:"sofa",w:7,d:3},{k:"loveseat",n:"loveseat",w:5,d:3},{k:"sectional",n:"sectional",w:8,d:6},{k:"chaise",n:"chaise",w:8.5,d:5.5},{k:"armchair",n:"armchair",w:3,d:3}],
+  table:[{k:"rect",n:"rect"},{k:"round",n:"round"},{k:"glass",n:"glass"}],
   lamp:[{k:"column",n:"column"},{k:"arc",n:"arc"},{k:"tripod",n:"tripod"}],
   tv:[{k:"console",n:"console"},{k:"cabinet",n:"cabinet"}],
-  rug:[{k:"rect",n:"rectangle",w:8,d:5},{k:"round",n:"round"},{k:"runner",n:"runner",w:2.5,d:8}]};
+  rug:[{k:"rect",n:"rect",w:8,d:5},{k:"round",n:"round"},{k:"runner",n:"runner",w:2.5,d:8}]};
 /* little line drawings for the style tiles (32×20) */
 const STYLE_ICON={platform:"M3 11h26v4H3zM4 7h6v4H4z",upholstered:"M3 11h26v4H3zM3 4h5v7H3z",wood:"M3 11h26v4H3zM3 4h2v11M3 4h5M27 8v7",
   writing:"M3 8h26v2H3zM5 10v7M27 10v7",drawers:"M3 8h26v2H3zM19 10h8v7h-8zM19 13h8M5 10v7",standing:"M5 5h22v2H5zM10 7v9M22 7v9M7 16h6M19 16h6",lshape:"M3 5h26v4H3zM21 9h8v8h-8z",
@@ -222,6 +331,18 @@ function autoB(f){
   const alongX=longKind(n)?!rot0:rot0;
   return alongX?(xs<0?"W":"E"):(zs<0?"N":"S");
 }
+/* bean bag shape, unit size (1 x 1 x 1, sitting on y=0), back toward +z*ss. built once per facing and shared */
+const BEANG={};
+function beanGeo(ss){if(BEANG[ss])return BEANG[ss];
+  const g=new THREE.SphereGeometry(.5,30,18),p=g.attributes.position,sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+  for(let k=0;k<p.count;k++){let x=p.getX(k),y=p.getY(k),z=p.getZ(k);const bk=z*ss;
+    if(y<-.3){const s=1+.5*(-.3-y);x*=s;z*=s;y=-.3-(-.3-y)*.25}                              // settles flat and spreads at the bottom
+    if(y>0)y*=.5+.95*sm(-.25,.45,bk);                                                        // low in front, tall at the back
+    y-=.09*Math.exp(-((x/.26)**2+((bk+.02)/.24)**2))*(y>-.1?1:0);                            // where you sit
+    if(y>-.28)y+=.012*Math.sin(x*26+z*7)*Math.sin(z*21-x*5);                                 // soft wrinkles
+    p.setXYZ(k,x,y,z)}
+  g.computeBoundingBox();const bb=g.boundingBox,sx=1/(bb.max.x-bb.min.x),sy=1/(bb.max.y-bb.min.y),sz=1/(bb.max.z-bb.min.z);
+  g.translate(0,-bb.min.y,0);g.scale(sx,sy,sz);g.computeVertexNormals();KEEPG.add(g);return BEANG[ss]=g}
 function piece(f,i){
   const g=new THREE.Group(),ud={k:"furn",i},n=String(f.n).toLowerCase(),H=f.h||1;
   const b=f.b||autoB(f),sq=Math.abs(f.w-f.d)<1e-6,ew=b==="E"||b==="W";
@@ -229,8 +350,8 @@ function piece(f,i){
   let sl,ss;
   if(!rot){ss=b==="S"?1:-1;sl=b==="E"?1:-1}else{ss=b==="E"?1:-1;sl=b==="N"?1:-1}
   const pk=palOf(f),M=mat(f.c,pk==="fabric"?.95:pk==="wood"?.5:pk==="appliance"?.35:.7),soft=mat(tint(f.c,.82),.95);
-  if(pk==="fabric"&&!/rug/.test(n)){const ft=baseTex("fabric");KEEP.add(ft);M.map=ft;soft.map=ft;M.bumpMap=soft.bumpMap=ft;M.bumpScale=soft.bumpScale=.012}
-  if(pk==="wood"){const wt=baseTex("grain");KEEP.add(wt);M.map=wt;M.bumpMap=wt;M.bumpScale=.006}
+  if(pk==="fabric"&&!/rug/.test(n)){const ft=baseTex("fabric");KEEP.add(ft);M.map=ft;soft.map=ft;bumpy(M,"fabric",.012);bumpy(soft,"fabric",.012)}
+  if(pk==="wood"){const wt=baseTex("grain");KEEP.add(wt);M.map=wt;bumpy(M,"grain",.006)}
   if(pk==="appliance"){M.roughness=.28;M.metalness=.08}
   if(/rug/.test(n))rugPiece(g,f,L,W,ud);
   else if(isDecor(n)&&!/plant/.test(n))decorPiece(g,f,n,L,W,H,ss,ud,i);
@@ -407,9 +528,8 @@ function piece(f,i){
       box(g,.15,1.6,W+.05,-hb+sl*.08,.8,0,wood,ud)}
     else box(g,.2,hh,W+.1,hb-sl*.1,hh/2,0,wood,ud);
   }else if(/bean/.test(n)){
-    const blob=new THREE.Mesh(new THREE.SphereGeometry(.5,28,18),M);blob.scale.set(L*.98,H*.62,W*.98);blob.position.y=H*.3;blob.castShadow=true;blob.receiveShadow=true;blob.userData=ud;g.add(blob);
-    const back=new THREE.Mesh(new THREE.SphereGeometry(.5,24,16),M);back.scale.set(L*.8,H*.75,W*.45);back.position.set(0,H*.55,ss*W*.24);back.castShadow=true;back.userData=ud;g.add(back);
-    const seat=new THREE.Mesh(new THREE.SphereGeometry(.5,20,12),mat(shade(f.c,.12),.95));seat.scale.set(L*.55,H*.18,W*.45);seat.position.set(0,H*.58,-ss*W*.08);seat.userData=ud;g.add(seat);
+    /* one soft slumped body: flat bottom, low seat dip in front, raised back, a few fabric wrinkles. one mesh, geometry shared */
+    const me=new THREE.Mesh(beanGeo(ss),M);me.scale.set(L,H,W);me.castShadow=true;me.receiveShadow=true;me.userData=ud;g.add(me);
   }else if(/monitor/.test(n)){
     const mt=mat(shade(f.c,.2),.4);
     box(g,Math.min(.7,L*.35),.04,W*.6,0,.02,ss*.05,mt,ud);box(g,.09,.6,.09,0,.32,ss*.12,mt,ud);
@@ -422,15 +542,22 @@ function piece(f,i){
     const lh=Math.max(.3,Math.min(W*.95,H));box(pv,L,lh,.04,0,lh/2,-ss*.02,M,ud);
     box(pv,L-.1,lh-.1,.01,0,lh/2,-ss*.045,new THREE.MeshStandardMaterial({color:lin("#0d1117"),emissive:lin("#1c2b45"),emissiveIntensity:.6,roughness:.2}),ud,true);
   }else if(/keyboard/.test(n)){
-    box(g,L,Math.max(.04,H),W,0,Math.max(.04,H)/2,0,M,ud);box(g,L-.1,.01,W-.1,0,Math.max(.04,H)+.005,0,mat(tint(f.c,.25),.8),ud,true);
+    /* slim case, a slightly raised key deck with every key drawn in one small shared texture (no per-key meshes) */
+    const kh=Math.max(.04,H);box(g,L,kh,W,0,kh/2,0,M,ud);
+    const km=mat(tint(f.c,.35),.7);km.map=keyTex();const deck=box(g,L-.06,.012,W-.06,0,kh+.006,0,km,ud,true);
+    if(ss<0)deck.rotation.y=Math.PI;
+  }else if(/\bmouse\b/.test(n)){
+    /* one smooth shell and a scroll wheel, two meshes */
+    const sh=new THREE.Mesh(sphGeo(.5),M);sh.scale.set(L,H*2,W);sh.castShadow=true;sh.userData=ud;g.add(sh);
+    box(g,.025,.03,W*.16,0,H*.96,-ss*W*.2,mat("#15161a",.5),ud,true);
   }else if(/desk lamp/.test(n)){
-    const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.9});
+    const glow=glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.9}));
     cyl(g,W*.38,W*.42,.06,0,.03,0,M,ud);
     const arm=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,H*.8,8),M);arm.position.set(0,H*.4,ss*.12);arm.rotation.x=ss*.3;arm.userData=ud;arm.castShadow=true;g.add(arm);
     const head=new THREE.Mesh(new THREE.CylinderGeometry(.05,.18,.24,16,1,true),M);head.material.side=THREE.DoubleSide;head.position.set(0,H*.78,-ss*.05);head.userData=ud;g.add(head);
-    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),glow);bulb.position.set(0,H*.72,-ss*.05);g.add(bulb);
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),glow);bulb.position.set(0,H*.72,-ss*.05);g.add(bulb);lampMark(g,0,H*.68,-ss*.05);
   }else if(/floor lamp|lamp/.test(n)&&(f.s==="arc"||f.s==="tripod")){
-    const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide}),metal=mat(f.c,.3);
+    const glow=glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide})),metal=mat(f.c,.3);
     if(f.s==="arc"){const R=Math.min(2.4,H*.45);cyl(g,.45,.5,.12,-sl*.0,.06,0,mat("#2a2b30",.4),ud);cyl(g,.035,.035,H-R,0,(H-R)/2,0,metal,ud);
       const cv=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,H-R,0),new THREE.Vector3(0,H+.15,0),new THREE.Vector3(sl*R,H,0)),arc=new THREE.Mesh(new THREE.TubeGeometry(cv,24,.035,8,false),metal);arc.userData=ud;arc.castShadow=true;g.add(arc);
       const sh=new THREE.Mesh(new THREE.SphereGeometry(.45,20,10,0,Math.PI*2,0,Math.PI/2),glow);sh.position.set(sl*R,H-.3,0);sh.userData=ud;g.add(sh);
@@ -440,7 +567,7 @@ function piece(f,i){
       const sh=new THREE.Mesh(new THREE.CylinderGeometry(W*.4,W*.4,.9,24,1,true),glow);sh.position.y=H-.5;sh.userData=ud;g.add(sh);
       lampMark(g,0,H-.6,0)}
   }else if(/floor lamp|lamp/.test(n)){
-    const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide});
+    const glow=glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.75,side:THREE.DoubleSide}));
     cyl(g,W*.35,W*.38,.08,0,.04,0,M,ud);cyl(g,.04,.04,H-1,0,(H-1)/2+.08,0,M,ud);
     const sh=new THREE.Mesh(new THREE.CylinderGeometry(W*.3,W*.42,1,24,1,true),glow);sh.position.y=H-.55;sh.userData=ud;g.add(sh);
     lampMark(g,0,H-.6,0);
@@ -470,38 +597,38 @@ function piece(f,i){
     [-1,1].forEach(q=>box(g,.11,H-sy,.11,q*(L/2-.09),sy+(H-sy)/2,bz,lm,ud));
     box(g,L-.06,.32,.09,0,H-.2,bz,M,ud);box(g,L-.2,.09,.07,0,sy+(H-sy)*.42,bz,M,ud);
   }else if(famOf(n)==="couch"&&styleOf(f,"couch")==="chaise"&&W>4){
-    const D=3,z0=ss*(W/2-D/2),cm=mat(tint(f.c,.06),.97),bs=mat(shade(f.c,.12),.95),ft=.16,fm=mat("#5a4636",.55),bh=Math.max(.4,H-1.45);
-    box(g,L-.5,.75-ft,D-.08,sl*.25,(ft+.85)/2,z0,bs,ud);                                       // seat base along the back
-    box(g,D-.08,.75-ft,W-D+.04,sl*(L/2-D/2),(ft+.85)/2,-ss*(D/2-.02),bs,ud);                  // chaise base, reaching into the room
-    box(g,L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud);                               // back
-    box(g,.5,1.9-ft,D,-sl*(L/2-.25),(1.94+ft)/2,z0,M,ud);                                      // the one arm
+    const D=3,z0=ss*(W/2-D/2),cm=fab(mat(tint(f.c,.06),.97)),bs=fab(mat(shade(f.c,.12),.95)),ft=.16,fm=mat("#5a4636",.55),bh=Math.max(.4,H-1.45);
+    plush(g,L-.5,.75-ft,D-.08,sl*.25,(ft+.85)/2,z0,bs,ud,.1);                                       // seat base along the back
+    plush(g,D-.08,.75-ft,W-D+.04,sl*(L/2-D/2),(ft+.85)/2,-ss*(D/2-.02),bs,ud,.1);                  // chaise base, reaching into the room
+    plush(g,L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud,.1);                               // back
+    plush(g,.5,1.9-ft,D,-sl*(L/2-.25),(1.94+ft)/2,z0,M,ud,.2);                                      // the one arm
     [[-sl*(L/2-.25),ss*(W/2-.25)],[-sl*(L/2-.25),ss*(W/2-D+.25)],[sl*(L/2-.25),ss*(W/2-.25)],[sl*(L/2-.25),-ss*(W/2-.25)],[sl*(L/2-D+.25),-ss*(W/2-.25)]]
       .forEach(([x,z])=>cyl(g,.06,.045,ft+.06,x,(ft+.06)/2,z,fm,ud));
     const mw=L-.5-D,cn=Math.max(1,Math.round(mw/2.4)),cw=mw/cn;
-    for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));box(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud);if(H>1.9)box(g,cw-.05,bh,.34,x,1.2+bh/2,ss*(W/2-.5),cm,ud)}
-    box(g,D-.2,.42,W-.72,sl*(L/2-D/2),1.0,-ss*.31,cm,ud);                                     // long chaise cushion
-    if(H>1.9)box(g,D-.2,bh,.34,sl*(L/2-D/2),1.2+bh/2,ss*(W/2-.5),cm,ud);
+    for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));plush(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud,.13,.05,.015);if(H>1.9)plush(g,cw-.05,bh,.34,x,1.2+bh/2,ss*(W/2-.5),cm,ud,.12,.03,.035)}
+    box(g,D-.2,.42,W-.72,sl*(L/2-D/2),1.0,-ss*.31,cm,ud,.13,.05,.015);                                     // long chaise cushion
+    if(H>1.9)plush(g,D-.2,bh,.34,sl*(L/2-D/2),1.2+bh/2,ss*(W/2-.5),cm,ud,.12,.03,.035);
     if(H>1.9&&f.pl!==0){const pm=pillowMat(f,i);
-      [[-sl*(L/2-1.15),.1],[sl*(L/2-.75),-.1]].forEach(([x,rz])=>{const p=box(g,.9,.85,.25,x,1.58,ss*(W/2-.8),pm,ud);p.rotation.x=ss*.3;p.rotation.z=rz})}
+      [[-sl*(L/2-1.15),.1],[sl*(L/2-.75),-.1]].forEach(([x,rz])=>{const p=plush(g,.9,.85,.2,x,1.58,ss*(W/2-.8),pm,ud,.09,.02,.06);p.rotation.x=ss*.3;p.rotation.z=rz})}
   }else if(famOf(n)==="couch"&&styleOf(f,"couch")==="sectional"&&W>4){
-    const D=3,z0=ss*(W/2-D/2),cm=mat(tint(f.c,.06),.97),bs=mat(shade(f.c,.12),.95);
-    box(g,L-.5,.75,D-.08,-sl*.25,.425,z0,bs,ud);box(g,L-.04,H-.05,.32,0,(H-.05)/2+.05,ss*(W/2-.16),M,ud);
-    box(g,D-.5,.75,W-D,sl*(L/2-D/2-.25),.425,-ss*D/2,bs,ud);
-    box(g,.5,1.9,D,-sl*(L/2-.25),.97,z0,M,ud);box(g,.5,1.9,W,sl*(L/2-.25),.97,0,M,ud);
-    const iL=L-1,cn=3,cw=(iL-D+.5)/cn;for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));box(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud);box(g,cw-.05,Math.max(.4,H-1.45),.34,x,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud)}
-    box(g,D-.6,.42,W-.5,sl*(L/2-D/2-.25),1.0,-ss*.1,cm,ud);
+    const D=3,z0=ss*(W/2-D/2),cm=fab(mat(tint(f.c,.06),.97)),bs=fab(mat(shade(f.c,.12),.95));
+    plush(g,L-.5,.75,D-.08,-sl*.25,.425,z0,bs,ud,.1);plush(g,L-.04,H-.05,.32,0,(H-.05)/2+.05,ss*(W/2-.16),M,ud,.1);
+    plush(g,D-.5,.75,W-D,sl*(L/2-D/2-.25),.425,-ss*D/2,bs,ud,.1);
+    plush(g,.5,1.9,D,-sl*(L/2-.25),.97,z0,M,ud,.2);plush(g,.5,1.9,W,sl*(L/2-.25),.97,0,M,ud,.2);
+    const iL=L-1,cn=3,cw=(iL-D+.5)/cn;for(let k=0;k<cn;k++){const x=-sl*(L/2-.5-cw*(k+.5));plush(g,cw-.05,.42,D-.72,x,1.0,z0-ss*.26,cm,ud,.13,.05,.015);plush(g,cw-.05,Math.max(.4,H-1.45),.34,x,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud)}
+    box(g,D-.6,.42,W-.5,sl*(L/2-D/2-.25),1.0,-ss*.1,cm,ud,.13,.05,.015);
   }else if(/couch|sofa|loveseat|chair/.test(n)){
-    const arm=/arm|couch|sofa|loveseat/.test(n)?.5:0,iL=arm?L-arm*2+.02:L,cn=iL>4.2?3:iL>2.8?2:1,cw=(iL-.06)/cn,cm=mat(tint(f.c,.06),.97);
+    const arm=/arm|couch|sofa|loveseat/.test(n)?.5:0,iL=arm?L-arm*2+.02:L,cn=iL>4.2?3:iL>2.8?2:1,cw=(iL-.06)/cn,cm=fab(mat(tint(f.c,.06),.97));
     const ft=H>2.2&&W>1.8?.18:0;                                                           // short wooden feet lift the body
-    box(g,iL,.75-ft,W-.08,0,(ft+.05+.8)/2,0,mat(shade(f.c,.12),.95),ud);
-    box(g,arm?iL:L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud);
+    plush(g,iL,.75-ft,W-.08,0,(ft+.05+.8)/2,0,fab(mat(shade(f.c,.12),.95)),ud,.1);
+    plush(g,arm?iL:L-.04,H-.05-ft,.32,0,(H+ft+.05)/2,ss*(W/2-.16),M,ud,.1);
     if(ft){const fm=mat("#5a4636",.55);[[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>cyl(g,.06,.045,ft+.06,a*(L/2-.25),(ft+.06)/2,c*(W/2-.25),fm,ud))}
     if(arm&&H>1.9&&f.pl!==0){const pm=pillowMat(f,i);
-      (iL>2.6?[-1,1]:[0]).forEach(q=>{const p=box(g,.9,.85,.25,q*(iL/2-.6),1.58,ss*(W/2-.8),pm,ud);p.rotation.x=ss*.3;p.rotation.z=-q*.1})}   // throw pillows leaning on the back
+      (iL>2.6?[-1,1]:[0]).forEach(q=>{const p=plush(g,.9,.85,.2,q*(iL/2-.6),1.58,ss*(W/2-.8),pm,ud,.09,.02,.06);p.rotation.x=ss*.3;p.rotation.z=-q*.1})}   // throw pillows leaning on the back
     for(let k=0;k<cn;k++){const cx0=-iL/2+.03+cw*(k+.5);
-      box(g,cw-.05,.42,W-.72,cx0,1.0,-ss*.26,cm,ud);
-      if(H>1.9)box(g,cw-.05,Math.max(.4,H-1.45),.34,cx0,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud)}
-    if(arm)[-1,1].forEach(s=>box(g,arm,1.9-ft,W,s*(L/2-arm/2),(1.94+ft)/2,0,M,ud));
+      plush(g,cw-.05,.42,W-.72,cx0,1.0,-ss*.26,cm,ud,.13,.05,.015);
+      if(H>1.9)plush(g,cw-.05,Math.max(.4,H-1.45),.34,cx0,1.2+Math.max(.4,H-1.45)/2,ss*(W/2-.5),cm,ud,.12,.03,.035)}
+    if(arm)[-1,1].forEach(s=>plush(g,arm,1.9-ft,W,s*(L/2-arm/2),(1.94+ft)/2,0,M,ud,.2));
   }else if(famOf(n)==="desk"){
     const st=styleOf(f,"desk"),metal=mat("#2b2d31",.35),lm=mat(shade(f.c,.18),.45),tt=.12,fr=-ss;
     if(st==="standing"){box(g,L,tt,W,0,H-tt/2,0,M,ud);[-1,1].forEach(q=>{box(g,.16,H-tt-.1,.16,q*(L/2-.45),(H-tt)/2,0,metal,ud);box(g,.2,.08,W-.1,q*(L/2-.45),.04,0,metal,ud)});
@@ -560,7 +687,7 @@ function piece(f,i){
       const cw=L*.62,ch=rodY-rh-.3,geo=new THREE.PlaneGeometry(cw,ch,48,1),pa=geo.attributes.position;
       for(let k=0;k<pa.count;k++)pa.setZ(k,Math.sin(pa.getX(k)*9)*.07);geo.computeVertexNormals();
       const ft=baseTex("fabric");KEEP.add(ft);
-      const cm=new THREE.MeshStandardMaterial({color:lin("#e4ebef"),map:ft,roughness:.92,side:THREE.DoubleSide,emissive:ST.on?ACC:0,emissiveIntensity:ST.on?.35:0});
+      const cm=new THREE.MeshStandardMaterial({color:lin("#e4ebef"),map:ft,roughness:.92,side:THREE.DoubleSide});
       const cu=new THREE.Mesh(geo,cm),cx=sl*(L/2-cw/2-.05);cu.position.set(cx,rodY-.12-ch/2,fr*(W/2-.05));cu.castShadow=true;cu.userData=ud;g.add(cu);
       for(let k=0;k<=Math.floor(cw/.45);k++){const ri=new THREE.Mesh(new THREE.TorusGeometry(.07,.015,6,14),chrome);ri.position.set(cx-cw/2+k*.45,rodY-.05,fr*(W/2-.05));ri.rotation.y=Math.PI/2;g.add(ri)}
     }
