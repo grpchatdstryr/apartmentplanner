@@ -2,7 +2,7 @@
    wall shelves, wall clocks and string lights. loads after shapes.js, before main.js.
    everything is a few boxes plus small canvas textures that are made once and reused, so weak machines keep up */
 const RUG_PATS=[["border","border"],["plain","plain"],["stripes","stripes"],["geo","geometric"],["vintage","vintage"],["shag","shag"]];
-const DMAT=new THREE.MeshStandardMaterial({color:lin("#f4f1ea"),roughness:.9});   // picture mat
+const DMAT=new THREE.MeshStandardMaterial({color:new THREE.Color("#f4f1ea").convertSRGBToLinear(),roughness:.9});   // picture mat. runs at load, before main.js, so no lin() here
 const DECOR_RE=/vase|book stack|candle|bowl|picture frame|table lamp|small plant/;
 const isDecor=n=>DECOR_RE.test(String(n||"").toLowerCase());
 /* pillows, throws and curtains pick from these */
