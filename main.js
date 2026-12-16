@@ -77,6 +77,7 @@ const fixPlan=p=>{p.rooms=p.rooms||[];p.furn=p.furn||[];if(!(p.ch>=6&&p.ch<=20))
   if((p.ov||1)<3){p.open=p.open.filter(d=>d.t!=="window");p.ov=3}
   if(p.ov<4){p.open.forEach(d=>{if(/no wall/.test(d.n||""))d.nowall=true});p.ov=4}
   {const n=Math.round(+p.nor/45)*45%360;if(n>0)p.nor=n;else delete p.nor}   // which way the top of the plan faces, for the sun view
+  {const ok=q=>q&&isFinite(q.x)&&isFinite(q.y);const t=Array.isArray(p.tape)?p.tape.filter(L=>L&&ok(L.a)&&ok(L.b)).slice(0,100):[];if(t.length)p.tape=t;else delete p.tape}   // pinned tape lines
   return p};
 /* room sizes are INSIDE sizes, wall face to wall face. walls are T thick and sit centered on room edges,
    so a room's inside is w - T. ISZ = the inside size people see and type.
@@ -182,7 +183,7 @@ function persist(){
       remoteReady=true;remoteEmpty=false;
       const next={};
       docs.forEach(d=>{const v=d.data()||{},id=String(v.id||d.id||"");if(!id)return;
-        next[id]=fixPlan({name:String(v.name||"plan"),rooms:clone(v.rooms||[]),furn:clone(v.furn||[]),open:Array.isArray(v.open)?clone(v.open):undefined,art:Array.isArray(v.art)?clone(v.art):undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined,nor:v.nor})});
+        next[id]=fixPlan({name:String(v.name||"plan"),rooms:clone(v.rooms||[]),furn:clone(v.furn||[]),open:Array.isArray(v.open)?clone(v.open):undefined,art:Array.isArray(v.art)?clone(v.art):undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined,nor:v.nor,tape:Array.isArray(v.tape)?clone(v.tape):undefined})});
       if((dirty||drag)&&P[cur])next[cur]=P[cur];
       Object.keys(P).forEach(id=>{if(!next[id]&&dirty&&id===cur)next[id]=P[id]});
       P=next;if(!P[cur]){cur=Object.keys(P)[0];sel=null}
@@ -480,7 +481,7 @@ function build(){
   if(GRID)gridBuild(p,b,cx,cy,WR,dark);
   if(typeof sunCeil==="function")sunCeil(p,cx,cy);
   applyWH(wh);lightLamps();contacts();if(WH_DRAG)req();else reqS();statsLine();updUR();if(WALK&&wk)wk.solids=wkSolids();
-  if(typeof drawMeasures==="function"&&(mLines.length||mPend))drawMeasures();
+  if(typeof drawMeasures==="function")drawMeasures();
   return {w:b.x1-b.x0,d:b.y1-b.y0};
 }
 
@@ -754,12 +755,13 @@ function placeArt(a,along){
 }
 function setMode(m,keep){
   MODE=keep?m:MODE===m?null:m;mPend=null;mHover=null;mLaser=null;
+  if(MODE!=="measure"){if(mLines.length&&!TIPPED){TIPPED=1;msg("unpinned tape lines cleared · tap a line's size and pin it to keep it")}mLines=[];tmClose()}
   $("mKind").hidden=MODE!=="measure";$("mKind").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===MKIND));
   $("mMeas").classList.toggle("on",MODE==="measure");
   $("mode").hidden=!MODE;view.className=MODE?"place":"grab";
   $("mWalls").classList.toggle("on",MODE==="walls");if(MODE!=="walls"){wallHL(null);wHover=null;cv.style.cursor=""}
   $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?(MKIND==="laser"?(TOUCH?"tap a spot to see the gap on 4 sides":"click a spot to see the gap to the nearest wall or item on 4 sides · hover to preview"):(TOUCH?"tap two spots · orange = snapped to an edge":"click two spots · orange = snapped to an edge · near-straight lines snap straight")):MODE?`${TOUCH?"tap":"click"} a wall to add a ${MODE}`:"";
-  $("mClear").hidden=MODE!=="measure"||!mLines.length;
+  clearBtn();
   if(!MODE)dropGhost();
   drawMeasures();
 }
@@ -810,7 +812,8 @@ function wallUp(){
   if(!d.delta){hist.pop();if(redoBak)redo=redoBak;updUR()}else{persist();msg(`wall moved ${d.delta>0?"+":""}${d.delta} ft — undo with cmd+z`)}
   build();renderCard();renderSizes();wHover=null;wallHL(null);setTimeout(()=>{if(MODE==="walls")$("modeTxt").textContent="drag a wall to move it · rooms on both sides change together · 3 in steps"},1600);
 }
-$("mDone").onclick=()=>setMode(MODE);$("mClear").onclick=()=>{mLines=[];mPend=null;drawMeasures();$("mClear").hidden=true};
+$("mDone").onclick=()=>setMode(MODE);
+$("mClear").onclick=()=>{if(pins().length){snap();delete plan().tape;persist()}const n=mLines.length+0;mLines=[];mPend=null;tmClose();drawMeasures();clearBtn();msg("all tape lines cleared"+(n||hist.length?" · undo brings pinned ones back":""))};
 function placeAt(fp){const W=wallNear(fp,2);if(!W)return null;const w=MODE==="door"?2.67:MODE==="opening"?3:4,len=W.b-W.a;if(len<w+.2)return null;
   const al=W.o==="h"?fp.x:fp.y;return{t:MODE,o:W.o,k:W.k,c:Math.min(W.b-w/2-.1,Math.max(W.a+w/2+.1,Math.round(al*4)/4)),w,s:1,hg:1,lock:false,n:MODE}}
 /* measure point: snap to wall faces and furniture edges (within 0.4 ft), shift locks straight */
@@ -879,13 +882,13 @@ function modeMove(e){
   ghost.position.set((d.o==="h"?d.c:d.k)-BC.cx,FLOOR+h/2,(d.o==="h"?d.k:d.c)-BC.cy);scene.add(ghost);req();
 }
 function modeClick(e){
-  if(MODE==="measure"&&MKIND==="laser"){const fp=floorAt(e),L=fp?laserAt(fp):[];
+  if(MODE==="measure"&&MKIND==="laser"){const fp=floorAt(e),hit=fp&&tapeHit(fp);if(hit){tmOpen(hit);return}tmClose();const L=fp?laserAt(fp):[];
     if(!L.length){msg(TOUCH?"tap inside a room":"click inside a room");return}
-    mLines.push(...L);mLaser=null;$("mClear").hidden=false;drawMeasures();return}
+    mLines.push(...L);mLaser=null;clearBtn();drawMeasures();return}
   const fp=hitAt(e);if(!fp)return;
   if(MODE==="measure"){
-    if(!mPend){const p=measPt(fp);mPend={a:p,b:p};mHover=null}
-    else{const p=measPt(fp,mPend.a,e.shiftKey);if(Math.hypot(p.x-mPend.a.x,p.y-mPend.a.y)>.05){mLines.push({a:mPend.a,b:p});$("mClear").hidden=false}mPend=null}
+    if(!mPend){const hit=tapeHit(fp);if(hit){tmOpen(hit);return}tmClose();const p=measPt(fp);mPend={a:p,b:p};mHover=null}
+    else{const p=measPt(fp,mPend.a,e.shiftKey);if(Math.hypot(p.x-mPend.a.x,p.y-mPend.a.y)>.05){mLines.push({a:mPend.a,b:p});clearBtn()}mPend=null}
     drawMeasures();return}
   const d=placeAt(fp);if(!d){msg(TOUCH?"tap closer to a wall":"click closer to a wall");return}
   snap();plan().open.push(d);sel={k:"open",i:plan().open.length-1};persist();dropGhost();
@@ -893,8 +896,6 @@ function modeClick(e){
 }
 const fmtFt=v=>{const inch=Math.round(v*12),f=Math.floor(inch/12),i=inch%12;return `${f}′ ${i}″`};
 const MDOT=[[.11,0x2f4a6a],[.15,0xb8400a]].map(([r,c])=>({g:new THREE.SphereGeometry(r,14,10),m:new THREE.MeshBasicMaterial({color:c,depthTest:false})})),MLINE=new THREE.LineBasicMaterial({color:0x5a4300,depthTest:false,toneMapped:false});
-/* measure lines look like yellow tape: a 1″ flat band with end ticks, drawn over everything */
-const MTAPE=new THREE.MeshBasicMaterial({color:0xf5c518,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),MTAPEL=new THREE.MeshBasicMaterial({color:0xf5c518,transparent:true,opacity:.8,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
 function mDot(P,sn){const k=MDOT[sn?1:0],d=new THREE.Mesh(k.g,k.m);d.position.copy(P);d.renderOrder=21;return d}
 /* measure lines look like a real tape measure: yellow tape, a small metal hook at the start,
    black inch ticks along one edge (longer at 6 in), a full tick and a number at every foot.
@@ -907,7 +908,7 @@ function tapeNum(t){let m=TAPEN.get(t);if(m)return m;
   g.font="700 38px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#1d1a10";g.fillText(t,48,26);
   const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);
   m=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});TAPEN.set(t,m);return m}
-function mTape(A,B,live){
+function mTape(A,B,live,c){
   const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],tick=[],hook=[],out=[];
   const quad=(arr,a,b,h0,h1)=>{const q=[a.clone().addScaledVector(n,h0),a.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h0)];[0,1,2,0,2,3].forEach(j=>arr.push(q[j].x,q[j].y,q[j].z))};
   const at=t=>A.clone().addScaledVector(d,t);
@@ -919,7 +920,7 @@ function mTape(A,B,live){
     const t=i/12,hw=ft?.012:.006,h=ft?2*w:half?.12:.07;quad(tick,at(t-hw),at(t+hw),-w,-w+h)}
   const mk=(arr,m,ro)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));
     const me=new THREE.Mesh(g,m);me.renderOrder=ro;me.userData.own=true;out.push(me)};
-  mk(band,live?MTAPEL:MTAPE,20);mk(hook,MHOOK,21);mk(tick,MTICK,21);
+  mk(band,tapeMat(c,live),20);mk(hook,MHOOK,21);mk(tick,MTICK,21);
   /* foot numbers, read left to right, sitting beside the foot tick */
   const ang=Math.atan2(-d.z,d.x)+(d.x<-1e-6?Math.PI:0),step=len>60?5:1;
   for(let f=step;f<len-.15;f+=step){const me=new THREE.Mesh(TAPENG,tapeNum(f+""));me.position.copy(at(f+(d.x<-1e-6?-.16:.16))).addScaledVector(n,w*.25);me.rotation.y=ang;me.renderOrder=22;out.push(me)}
@@ -927,17 +928,50 @@ function mTape(A,B,live){
 function drawMeasures(){
   mGroup.children.slice().forEach(o=>{mGroup.remove(o);if(o.isLine||o.userData.own)o.geometry.dispose()});   // dots share one geometry, lines and tape own theirs
   if(MODE==="measure"&&MKIND!=="laser"&&!mPend&&mHover)mGroup.add(mDot(new THREE.Vector3(mHover.x-BC.cx,FLOOR+.25,mHover.y-BC.cy),mHover.snap));
-  const live=mLaser&&MODE==="measure"?mLaser:mPend?[mPend]:[],all=mLines.concat(live),html=[];MLAB=[];
+  const live=mLaser&&MODE==="measure"?mLaser:mPend?[mPend]:[],pin=pins(),all=pin.concat(mLines,live),html=[];MLAB=[];
+  if(TM&&!pin.includes(TM)&&!mLines.includes(TM))tmClose();
   all.forEach(L=>{
     const A=new THREE.Vector3(L.a.x-BC.cx,FLOOR+.25,L.a.y-BC.cy),B=new THREE.Vector3(L.b.x-BC.cx,FLOOR+.25,L.b.y-BC.cy);
-    const isLive=live.includes(L);mTape(A,B,isLive).forEach(o=>mGroup.add(o));
+    const isLive=live.includes(L);mTape(A,B,isLive,L.c).forEach(o=>mGroup.add(o));
     [[A,L.a],[B,L.b]].forEach(([P,q])=>{if(!(L.laser&&P===B))mGroup.add(mDot(P,q.snap))});
     const len=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y);if(len<.05)return;
-    MLAB.push({p:A.clone().add(B).multiplyScalar(.5)});html.push(`<div class="ml${isLive?" live":""}">${fmtFt(len)}</div>`);
+    MLAB.push({p:A.clone().add(B).multiplyScalar(.5),L});
+    html.push(`<div class="ml${isLive?" live":""}${L.c&&TCOL[L.c]?" c"+L.c:""}${pin.includes(L)?" pin":""}${L===TM?" on":""}"${isLive?"":` data-i="${MLAB.length-1}" title="tap for pin, color, delete"`}>${pin.includes(L)?PINI:""}${fmtFt(len)}</div>`);
   });
   $("mlabels").innerHTML=html.join("");req();MLAB.forEach((l,k)=>l.el=$("mlabels").children[k]);
 }
 let MLAB=[];
+/* ---------- tape line menu: pin, color, delete ----------
+   unpinned lines are scratch: they go when you leave measure mode. pinned lines are saved with the plan
+   (plan.tape), so they come back on reopen, in backups and in share links. */
+const TCOL={y:0xf5c518,r:0xe5484d,b:0x3e8ed0,g:0x30a46c},TMAT={},PINI='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z"/></svg>';
+function tapeMat(c,live){c=TCOL[c]?c:"y";const k=c+(live?"l":"");return TMAT[k]||(TMAT[k]=new THREE.MeshBasicMaterial({color:TCOL[c],transparent:!!live,opacity:live?.8:1,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}))}
+const pins=()=>plan().tape||[];
+let TM=null,TIPPED=0;
+function clearBtn(){$("mClear").hidden=MODE!=="measure"||!(mLines.length||pins().length)}
+/* a click on the tape band (not on its ends, so you can still start a line at an end) */
+function tapeHit(fp){let best=null,bd=.16;
+  pins().concat(mLines).forEach(L=>{const dx=L.b.x-L.a.x,dy=L.b.y-L.a.y,l2=dx*dx+dy*dy;if(l2<.01)return;
+    const t=((fp.x-L.a.x)*dx+(fp.y-L.a.y)*dy)/l2,len=Math.sqrt(l2);if(t*len<.3||(1-t)*len<.3)return;
+    const d=Math.hypot(fp.x-L.a.x-t*dx,fp.y-L.a.y-t*dy);if(d<bd){bd=d;best=L}});return best}
+function tmOpen(L){TM=L;const m=$("tmenu"),p=pins().includes(L);
+  m.querySelector('[data-t="pin"]').classList.toggle("on",p);m.querySelector('[data-t="pin"] span').textContent=p?"pinned":"pin";
+  m.querySelectorAll("[data-c]").forEach(b=>b.classList.toggle("on",(L.c||"y")===b.dataset.c));
+  m.hidden=false;mPend=null;drawMeasures()}
+function tmClose(){if(!TM&&$("tmenu").hidden)return;TM=null;$("tmenu").hidden=true;if(MLAB.length)MLAB.forEach(l=>l.el&&l.el.classList.remove("on"));req()}
+cv.addEventListener("pointerdown",()=>{if(TM&&MODE!=="measure")tmClose()});
+$("mlabels").addEventListener("click",e=>{const el=e.target.closest(".ml[data-i]");if(!el)return;const l=MLAB[+el.dataset.i];if(!l)return;
+  e.stopPropagation();if(TM===l.L){tmClose();return}tmOpen(l.L)});
+$("tmenu").addEventListener("pointerdown",e=>e.stopPropagation());
+$("tmenu").onclick=e=>{const b=e.target.closest("button");if(!b||!TM)return;const L=TM,pin=pins().includes(L);
+  if(b.dataset.t==="pin"){snap();
+    if(pin){plan().tape=pins().filter(x=>x!==L);if(!plan().tape.length)delete plan().tape;if(MODE!=="measure")setMode("measure",true);mLines.push(L);msg("unpinned · it goes when you leave measure")}
+    else{mLines=mLines.filter(x=>x!==L);delete L.live;plan().tape=pins().concat([L]);msg("pinned · it stays with the plan, in backups and share links")}
+    persist();tmOpen(L);clearBtn();return}
+  if(b.dataset.c){if(pin)snap();if(b.dataset.c==="y")delete L.c;else L.c=b.dataset.c;if(pin)persist();tmOpen(L);return}
+  if(b.dataset.t==="del"){if(pin){snap();plan().tape=pins().filter(x=>x!==L);if(!plan().tape.length)delete plan().tape;persist()}else mLines=mLines.filter(x=>x!==L);
+    tmClose();drawMeasures();clearBtn();msg("tape line deleted"+(pin?" · undo brings it back":""))}
+  if(b.dataset.t==="x")tmClose()};
 addEventListener("keydown",e=>{if(e.key==="Shift"&&MODE==="measure"&&mPend&&mLastE)modeMove(new PointerEvent("pointermove",{clientX:mLastE.clientX,clientY:mLastE.clientY,shiftKey:true}))});
 addEventListener("keyup",e=>{if(e.key==="Shift"&&MODE==="measure"&&mPend&&mLastE)modeMove(new PointerEvent("pointermove",{clientX:mLastE.clientX,clientY:mLastE.clientY,shiftKey:false}))});
 
@@ -1227,6 +1261,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="a"||e.key==="A")openAdd($("add").hidden);
   if(e.key==="r"||e.key==="R")rotateSel();
   if((e.key==="Delete"||e.key==="Backspace")&&sel&&sel.k!=="rooms"){e.preventDefault();deleteSel()}
+  if(e.key==="Escape"&&TM){tmClose();return}
   if(e.key==="Escape"&&MODE==="measure"&&mPend){mPend=null;drawMeasures();return}
   if(e.key==="Escape"&&MODE){setMode(MODE);return}
   if(e.key==="Escape"&&!$("add").hidden){openAdd(false);return}
@@ -1444,7 +1479,7 @@ $("toIn").querySelector("button").onclick=()=>{if(plan().iw)return;snap();expand
 $("addR").onclick=()=>{snap();const b=bounds();plan().rooms.push({n:"new room",x:b.x1,y:0,w:10+T,d:10+T,f:"carpet",c:"#d8d2c8",lock:false});persist();build();renderSizes()};
 $("reset").onclick=()=>{snap();const nm=plan().name;P[cur]=fixPlan(Object.assign({name:nm},expandPlan(fixPlan(clone(LISTING)))));sel=null;persist();build();renderCard();renderSizes();msg("reset to the 1 bed template (undo to go back)")};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("js").value);msg("copied")}catch(e){$("js").select();msg("press ctrl+c to copy")}};
-$("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined,nor:v.nor});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
+$("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined,nor:v.nor,tape:Array.isArray(v.tape)?v.tape:undefined});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
 
 /* ---------- backup file: all plans + home name ---------- */
 $("saveF").onclick=()=>{try{
@@ -1456,7 +1491,7 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
   try{const v=JSON.parse(await f.text()),src=v&&v.plans&&typeof v.plans==="object"?v.plans:(v&&Array.isArray(v.rooms)?{x:v}:null);if(!src)throw 0;
     let first=null,n=0;
     Object.values(src).forEach(p=>{if(!p||!Array.isArray(p.rooms))return;const id="f"+Date.now().toString(36)+n;
-      P[id]=fixPlan({name:String(p.name||"plan").slice(0,34)+" (file)",rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch,iw:p.iw?1:undefined,nor:p.nor});
+      P[id]=fixPlan({name:String(p.name||"plan").slice(0,34)+" (file)",rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch,iw:p.iw?1:undefined,nor:p.nor,tape:Array.isArray(p.tape)?clone(p.tape):undefined});
       first=first||id;n++;cur=id;persist()});
     if(!n)throw 0;cur=first;sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
     msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};
@@ -1496,7 +1531,7 @@ const v=new THREE.Vector3();
   needs=false;
   if(fadeT){const k=1-(performance.now()-fadeT)/450;
     if(k<=0){fadeT=0;clearG(gGroup)}else gGroup.traverse(o=>{if(o.material)o.material.opacity=(o.material.userData.base||.9)*k})}
-  renderer.render(scene,cam);drawMini();
+  mGroup.visible=!(WALK||VIEW||PREVIEW);renderer.render(scene,cam);drawMini();
   const w=view.clientWidth,h=view.clientHeight;   // read once, before any label writes (a read after a write forces layout)
   if(labels.length&&showLabels()){
     for(const l of labels){if(!l.el)continue;v.copy(l.p).project(cam);
@@ -1506,5 +1541,6 @@ const v=new THREE.Vector3();
       l.el.style.display="";l.el.style.transform=tf}}
   if(MLAB.length){
     for(const l of MLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";
-      l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-140%)`}}
+      l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-140%)`;
+      if(l.L===TM){l.el.classList.add("on");$("tmenu").style.transform=`translate(${Math.min(w-120,Math.max(120,(v.x+1)/2*w))}px,${(1-v.y)/2*h}px) translate(-50%,14px)`}}}
 })();
