@@ -44,7 +44,7 @@ const CATALOG=[
   ["tv stand",5,1.5,2,"#2a2a2a"],["dining table",5,3,2.5,"#4a3a30"],["chair",1.6,1.7,3,"#8a6a4a"],["fridge",3,2.8,5.8,"#d9dcdf"],["bathtub",5,2.6,1.8,"#ffffff"],["toilet",1.6,2.4,2.5,"#ffffff"],["vanity",4,1.8,2.8,"#f2f2f2"],["washer/dryer",4.6,2.3,3,"#f0f0f0"],["stacked washer/dryer",2.3,2.3,6.2,"#f0f0f0"],["floor mirror",1.8,.6,5.5,"#2a2622"],["bar stool",1.4,1.4,2.5,"#3a2e26"],["desk",4.5,2,2.5,"#8a6a4a"],["desk chair",2,2,3,"#3a3c42"],["office chair",2.2,2.2,3.8,"#2f3034"],
   ["dresser",5,1.6,3,"#3a2e26"],["nightstand",1.6,1.4,2,"#3a2e26"],["bookshelf",3,1,6,"#8a6a4a"],["small bookshelf",2.5,1,3,"#8a6a4a"],["piano",4.5,1.3,2.6,"#1d1d1d"],
   ["3d printer",1.3,1.35,1.55,"#2f3034"],["rug",8,5,.05,"#b9a58c"],["plant",1.5,1.5,4,"#4d7a52"],
-  ["monitor",2,.7,1.6,"#1f2023"],["laptop",1.1,.8,.75,"#b9bcc0"],["keyboard",1.5,.5,.06,"#2f3034"],["desk lamp",.6,.6,1.6,"#1f1f22"],
+  ["monitor",2,.7,1.6,"#1f2023"],["laptop",1.1,.8,.75,"#b9bcc0"],["keyboard",1.5,.5,.06,"#2f3034"],["mouse",.22,.38,.13,"#2f3034"],["desk lamp",.6,.6,1.6,"#1f1f22"],
   ["desk plant",.5,.5,.9,"#4d7a52"],["floor lamp",1.2,1.2,5.5,"#1f1f22"],
   ["side table",1.6,1.6,2,"#b88a5a","round"],["ottoman",2,2,1.4,"#8fa58a"],["sideboard",5,1.5,2.8,"#6b4a33"],
   ["wardrobe",4,2,6.5,"#d9c3a0"],["bench",4,1.4,1.5,"#b88a5a"],["crib",4.5,2.5,3.3,"#f1efea"],
@@ -60,7 +60,7 @@ const SEAT=/chair|stool/i,SURF=/table|desk|counter|peninsula|island|bar(?! stool
 const tuck=(a,b)=>(SEAT.test(a.n)&&SURF.test(b.n)&&!SEAT.test(b.n))||(SEAT.test(b.n)&&SURF.test(a.n)&&!SEAT.test(a.n));
 /* hung on the wall above other things: never overlaps, blocks doors or walking, no floor shadow */
 const isMount=f=>/wall tv/i.test(f.n||"");
-const isTop=f=>/monitor|laptop|keyboard|desk lamp|desk plant|printer|vase|book stack|candle|bowl|picture frame|table lamp|small plant/i.test(f.n||"");
+const isTop=f=>/monitor|laptop|keyboard|\bmouse\b|desk lamp|desk plant|printer|vase|book stack|candle|bowl|picture frame|table lamp|small plant/i.test(f.n||"");
 function surfaceUnder(f){const cx=f.x+f.w/2,cy=f.y+f.d/2;let e=0;
   plan().furn.forEach(g=>{if(g===f||isTop(g)||isRug(g)||isMount(g)||/chair|stool|lamp|plant/i.test(g.n))return;
     if(cx>=g.x&&cx<=g.x+g.w&&cy>=g.y&&cy<=g.y+g.d)e=Math.max(e,g.h||1)});return Math.max(e,shelfUnder(cx,cy))}
@@ -1107,7 +1107,7 @@ const palOf=o=>{const n=String(o.n||"").toLowerCase();
   if(/^chair$|^chair \d|dining chair|kitchen chair|side chair/.test(n))return "wood";
   if(/vase|bowl|candle|picture frame|book stack|table lamp/.test(n))return "decor";
   return /bed|couch|sofa|loveseat|armchair|chair|rug|bean|ottoman|cat tree/.test(n)?"fabric":/plant/.test(n)?"plant":/lamp/.test(n)?"lamp":/piano/.test(n)?"piano":
-    /fridge|washer|dryer|counter|peninsula|vanity|tub|toilet|stove|printer|monitor|laptop|keyboard|island|trash|treadmill/.test(n)?"appliance":/table|desk|dresser|nightstand|shelf|book|tv|stand|stool|wardrobe|sideboard|bench|crib|rack/.test(n)?"wood":"other"};
+    /fridge|washer|dryer|counter|peninsula|vanity|tub|toilet|stove|printer|monitor|laptop|keyboard|mouse|island|trash|treadmill/.test(n)?"appliance":/table|desk|dresser|nightstand|shelf|book|tv|stand|stool|wardrobe|sideboard|bench|crib|rack/.test(n)?"wood":"other"};
 const thumbs={};
 function thumb(k){if(thumbs[k])return thumbs[k];const c=document.createElement("canvas");c.width=c.height=96;c.getContext("2d").drawImage(baseTex(k).image,0,0,96,96);return thumbs[k]=c.toDataURL("image/jpeg",.8)}
 function setFloor(o,k){o.f=k;const ok=SWATCH[k].some(([,h])=>h===(o.c||"").toLowerCase());if(!ok)o.c=SWATCH[k][0][1]}
@@ -1349,6 +1349,8 @@ function icon(t){
   else if(/candle/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="15" y="16" width="8" height="22"/><rect x="26" y="22" width="8" height="16"/><rect x="37" y="28" width="8" height="10"/><path d="M19 9q-2 3 0 5q2-2 0-5M30 15q-2 3 0 5q2-2 0-5M41 21q-2 3 0 5q2-2 0-5" fill="#ffd27a"/></svg>`;
   else if(/bowl/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="25" cy="21" r="5" fill="#e9883a" fill-opacity=".6"/><circle cx="34" cy="20" r="5" fill="#9cbf4a" fill-opacity=".6"/><path d="M12 24h36a18 13 0 0 1-36 0z" fill="${esc(t.c)}" fill-opacity=".35"/></svg>`;
   else if(/picture frame/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="19" y="7" width="22" height="28" rx="1.5"/><rect x="23" y="11" width="14" height="20" fill="#86a397" fill-opacity=".5"/><path d="M30 35l6 5"/></svg>`;
+  else if(/keyboard/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="14" width="44" height="16" rx="2" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M13 19h2M19 19h2M25 19h2M31 19h2M37 19h2M43 19h2M13 24h2M43 24h2M19 24h20" stroke-linecap="round"/></svg>`;
+  else if(/\bmouse\b/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="22" y="7" width="16" height="30" rx="8" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M30 7v10M30 11v3" stroke-linecap="round"/></svg>`;
   else if(/monitor/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="12" y="8" width="36" height="22" rx="2" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M30 30v6M22 37h16"/></svg>`;
   else if(/laptop/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="16" y="10" width="28" height="18" rx="2" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M10 32h40l-3 4H13z"/></svg>`;
   else if(/lamp/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M22 16l4-10h8l4 10z" fill="#ffd9a0" fill-opacity=".6"/><path d="M30 16v20M22 38h16"/></svg>`;
@@ -1378,7 +1380,7 @@ const GROUPS=[
   ["kitchen, bath & laundry","",["fridge","kitchen island","trash can","bathtub","toilet","vanity","washer/dryer","stacked washer/dryer"]],
   ["decor","art, shelves and lights hang on walls",["small art","medium art","large art","wide art","mirror","wall shelf","wall clock","string lights","floor mirror","rug","round rug","runner rug","plant","coat rack","shoe rack"]],
   ["tabletop","sits on tables, dressers & wall shelves",["vase","book stack","candles","bowl","picture frame","table lamp","small plant"]],
-  ["desk setup","sits on desks & tables",["monitor","laptop","keyboard","desk lamp","desk plant","3d printer"]],
+  ["desk setup","sits on desks & tables",["monitor","laptop","keyboard","mouse","desk lamp","desk plant","3d printer"]],
   ["tech & hobby","",["piano","treadmill"]],
   ["pets","",["cat tree","dog bed"]]
 ];

@@ -123,6 +123,14 @@ const photoCache=new Map();
 function photoTex(src){if(photoCache.has(src))return photoCache.get(src);
   const img=new Image(),t=new THREE.Texture(img);t.encoding=THREE.sRGBEncoding;KEEP.add(t);
   img.onload=()=>{t.needsUpdate=true;req()};img.src=src;photoCache.set(src,t);return t}
+/* keyboard keys: light keys on dark gaps, made once and shared. the deck color tints it */
+let KEYT=null;
+function keyTex(){if(KEYT)return KEYT;const c=document.createElement("canvas");c.width=256;c.height=84;const g=c.getContext("2d");
+  g.fillStyle="#3c3c3c";g.fillRect(0,0,256,84);g.fillStyle="#f2f2f2";
+  const row=(y,keys)=>{let x=4;keys.forEach(w=>{g.fillRect(x+1,y+1,w*14-3,13);x+=w*14})};
+  row(3,Array(15).fill(1).map((v,k)=>k===14?1.6:1));row(19,[1.5].concat(Array(13).fill(1),[1.3]));row(35,[1.8].concat(Array(11).fill(1),[2.3]));
+  row(51,[2.3].concat(Array(10).fill(1),[2.8]));row(67,[1.3,1.3,1.3,6.6,1.3,1.3,1.3,1.4]);
+  KEYT=new THREE.CanvasTexture(c);KEYT.encoding=THREE.sRGBEncoding;KEYT.anisotropy=8;KEEP.add(KEYT);return KEYT}
 function artTex(v){
   v=v|0;if(artCache[v])return artCache[v];
   let sd=v*9973+7;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -441,7 +449,14 @@ function piece(f,i){
     const lh=Math.max(.3,Math.min(W*.95,H));box(pv,L,lh,.04,0,lh/2,-ss*.02,M,ud);
     box(pv,L-.1,lh-.1,.01,0,lh/2,-ss*.045,new THREE.MeshStandardMaterial({color:lin("#0d1117"),emissive:lin("#1c2b45"),emissiveIntensity:.6,roughness:.2}),ud,true);
   }else if(/keyboard/.test(n)){
-    box(g,L,Math.max(.04,H),W,0,Math.max(.04,H)/2,0,M,ud);box(g,L-.1,.01,W-.1,0,Math.max(.04,H)+.005,0,mat(tint(f.c,.25),.8),ud,true);
+    /* slim case, a slightly raised key deck with every key drawn in one small shared texture (no per-key meshes) */
+    const kh=Math.max(.04,H);box(g,L,kh,W,0,kh/2,0,M,ud);
+    const km=mat(tint(f.c,.35),.7);km.map=keyTex();const deck=box(g,L-.06,.012,W-.06,0,kh+.006,0,km,ud,true);
+    if(ss<0)deck.rotation.y=Math.PI;
+  }else if(/\bmouse\b/.test(n)){
+    /* one smooth shell and a scroll wheel, two meshes */
+    const sh=new THREE.Mesh(sphGeo(.5),M);sh.scale.set(L,H*2,W);sh.castShadow=true;sh.userData=ud;g.add(sh);
+    box(g,.025,.03,W*.16,0,H*.96,-ss*W*.2,mat("#15161a",.5),ud,true);
   }else if(/desk lamp/.test(n)){
     const glow=new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.9});
     cyl(g,W*.38,W*.42,.06,0,.03,0,M,ud);
