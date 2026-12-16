@@ -1426,7 +1426,7 @@ function renderSizes(){
   $("js").value=JSON.stringify(plan(),null,1);
   $("toIn").hidden=!!plan().iw;
 }
-function openSizes(on){$("sizes").hidden=!on;renderSizes()}
+function openSizes(on){$("sizes").hidden=!on;if(on){$("shareBox").hidden=true;$("backupBox").hidden=true}renderSizes()}   // one thing on the right side at a time
 $("sizesB").onclick=()=>openSizes($("sizes").hidden);$("sizesX").onclick=()=>openSizes(false);
 let sTyping=false;
 $("rb").addEventListener("focusin",e=>{if(e.target.dataset.f&&!sTyping){snap();sTyping=true}});
@@ -1459,12 +1459,12 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
     if(!n)throw 0;cur=first;sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
     msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};
 
-$("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;$("shareBox").hidden=true};
+$("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;$("shareBox").hidden=true;if(!$("backupBox").hidden)openSizes(false)};
 $("saveF2").onclick=()=>$("saveF").click();$("openF2").onclick=()=>$("openF").click();$("backupX").onclick=()=>$("backupBox").hidden=true;
 /* ---------- share ---------- */
 $("shareB").onclick=()=>{
   $("shareTxt").textContent=db&&remoteReady?"your plans save to this page by themselves, so anyone you share it with sees your latest layouts.":(window.claude?"right now plans save only on this device. open this page from its claude link to save them for sharing.":"plans save in this browser only. to move a layout to another device, open room sizes, copy the backup text, and paste it there.");
-  $("shareBox").hidden=!$("shareBox").hidden;$("backupBox").hidden=true;
+  $("shareBox").hidden=!$("shareBox").hidden;$("backupBox").hidden=true;if(!$("shareBox").hidden)openSizes(false);
 };
 $("shareX").onclick=()=>$("shareBox").hidden=true;
 

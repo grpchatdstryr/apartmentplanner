@@ -310,7 +310,10 @@ addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
   const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
 new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
-function openStart(){showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
+/* the start screen is see-through, so close every panel and box first or they show behind it */
+function closeAll(){if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openSizes(false);openHelp(false);
+  ["shareBox","backupBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});sel=null;renderCard()}
+function openStart(){closeAll();showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
 function closeStart(){if(FRESH)return;startEl.hidden=true}
 function done(n,how){startEl.hidden=true;msg(`${how} — ${n} plan${n>1?"s":""} added to the plan menu`)}
@@ -402,7 +405,7 @@ if(!window.claude){
   $("shSend").onclick=()=>{const url=$("shLink").value;if(!/^https?:/.test(url))return;navigator.share({title:plan().name,url}).catch(()=>{})};
   $("shareB").onclick=async()=>{
     if(!$("shareBox").hidden){$("shareBox").hidden=true;return}
-    $("backupBox").hidden=true;$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
+    $("backupBox").hidden=true;openSizes(false);$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
     try{const code=await packPlan(plan()),url=shareURL(code);$("shLink").value=url;
       $("shSend").hidden=!(navigator.share&&TOUCH);
       const ph=(plan().art||[]).some(a=>a.img);

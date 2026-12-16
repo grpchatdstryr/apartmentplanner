@@ -396,6 +396,7 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
 #start .sc.bare{max-height:none}
 /* while the start screen is up the scene behind is the waiting room, not your plan: hide the buttons that would act on it */
 body.starting #plans,body.starting #sizesB,body.starting #backupB,body.starting #shareB,body.starting #status{display:none}
+body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #backupBox,body.starting #help,body.starting #mode,body.starting #walkbar,body.starting #pickbar{display:none!important}   /* nothing shows through the see-through start screen */
 @media (max-height:500px){
   #start{padding-top:16px;padding-bottom:calc(16px + var(--sb))}
   #start .stpic{display:none}
