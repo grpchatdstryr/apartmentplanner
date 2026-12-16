@@ -102,7 +102,7 @@ const wallTex=m=>{const t=baseTex("plaster");KEEP.add(t);m.map=t;m.bumpMap=t;m.b
 const feetUV=(me,u,v)=>{const uv=me.geometry.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*u/4,uv.getY(k)*v/4);return me};
 function floorMat(r,on){
   const t=baseTex(floorOf(r));KEEP.add(t);const f=floorOf(r);
-  return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:f==="carpet"?.25:f==="concrete"?.15:f==="wood"?.22:.35,color:lin(r.c),roughness:f==="marble"?.22:f==="tile"?.35:/wood|chevron|vinyl/.test(f)?.55:f==="concrete"?.85:.95,emissive:on?ACC:0,emissiveIntensity:on?.25:0});
+  return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:f==="carpet"?.25:f==="concrete"?.15:f==="wood"?.22:.35,color:lin(r.c),roughness:f==="marble"?.22:f==="tile"?.35:/wood|chevron|vinyl/.test(f)?.55:f==="concrete"?.85:.95});
 }
 function keysTex(){
   if(texCache.keys)return texCache.keys;
@@ -113,7 +113,29 @@ function keysTex(){
 }
 let ST={on:false,bad:false};
 const mirrorMat=()=>{const t=baseTex("mirror");KEEP.add(t);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:lin("#ffffff"),emissiveIntensity:.55,roughness:.06,metalness:.15})};
-const mat=(hex,rough=.7)=>new THREE.MeshStandardMaterial({color:lin(hex),roughness:rough,emissive:ST.on?ACC:ST.bad?BAD:0,emissiveIntensity:ST.on?.45:ST.bad?.5:0});
+const mat=(hex,rough=.7)=>new THREE.MeshStandardMaterial({color:lin(hex),roughness:rough,emissive:ST.bad&&!ST.on?BAD:0,emissiveIntensity:ST.bad&&!ST.on?.5:0});
+/* selection: a thin blue frame around the piece instead of tinting it, so the card's colors show true.
+   one mesh, one draw call, only on the selected thing; save picture rebuilds with nothing selected, so it never shows there */
+const SELM=new THREE.MeshBasicMaterial({color:0x2563eb,toneMapped:false}),SELBAD=new THREE.MeshBasicMaterial({color:0xdc2626,toneMapped:false});
+function cageGeo(b,t,flat){
+  const x0=b.min.x,x1=b.max.x,y0=b.min.y,y1=b.max.y,z0=b.min.z,z1=b.max.z,pos=[];
+  const bar=(ax,ay,az,bx,by,bz)=>{const g=new THREE.BoxGeometry(Math.abs(bx-ax)+t,Math.abs(by-ay)+t,Math.abs(bz-az)+t).toNonIndexed();
+    g.translate((ax+bx)/2,(ay+by)/2,(az+bz)/2);pos.push(...g.attributes.position.array);g.dispose()};
+  [y0,flat?null:y1].forEach(y=>{if(y==null)return;bar(x0,y,z0,x1,y,z0);bar(x0,y,z1,x1,y,z1);bar(x0,y,z0,x0,y,z1);bar(x1,y,z0,x1,y,z1)});
+  if(!flat)[[x0,z0],[x1,z0],[x0,z1],[x1,z1]].forEach(([x,z])=>bar(x,y0,z,x,y1,z));
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));return g}
+const SELV=new THREE.Matrix4(),SELB=new THREE.Box3(),SELB2=new THREE.Box3();
+/* the frame hugs what you see: visible meshes only, measured in the piece's own frame so it turns with it */
+function selCage(g,bad,floor=true,pad=.05){
+  g.updateMatrixWorld(true);SELV.copy(g.matrixWorld).invert();SELB.makeEmpty();
+  g.traverse(o=>{if(!o.isMesh||!o.geometry||(o.material&&o.material.visible===false))return;
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    SELB2.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(SELV,o.matrixWorld));SELB.union(SELB2)});
+  if(SELB.isEmpty())return null;
+  SELB.min.x-=pad;SELB.max.x+=pad;
+  if(floor){SELB.min.z-=pad;SELB.max.z+=pad;SELB.max.y+=pad*.5;SELB.min.y=Math.max(SELB.min.y,0)+.012}   // furniture: sits just above the floor
+  else{SELB.min.y-=pad;SELB.max.y+=pad;SELB.max.z+=.01}   // wall things: frame around the face, flat to the wall
+  const m=new THREE.Mesh(cageGeo(SELB,.045),bad?SELBAD:SELM);m.castShadow=m.receiveShadow=false;m.userData={sel:1};m.raycast=()=>{};g.add(m);return m}
 let BOXR=0;const RGEO=new Map(),KEEPG=new WeakSet();
 function rgeo(w,h,d,r){
   const key=[w,h,d,r].map(v=>(+v).toFixed(3)).join("|");if(RGEO.has(key))return RGEO.get(key);
@@ -238,7 +260,7 @@ function drawArt(a,i,wh){
   const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;
   if(!isMir){const gl=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),GLASSM);gl.position.z=dep-.012;gl.userData=ud;gl.renderOrder=4;gl.castShadow=false;pv.add(gl)}pv.add(pic);}
   if(ghost)pv.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.35;o.material.depthWrite=false;o.castShadow=false}});
-  artGroup.add(pv);
+  artGroup.add(pv);if(on)selCage(pv,false,false,.04);
   if(on||(drag&&drag.art&&drag.i===i)){
     const al=alignedTo(a);
     if(al.length){const P=y=>a.o==="h"?new THREE.Vector3(a.c-cx,FLOOR+y,perp-cy+a.side*.08):new THREE.Vector3(perp-cx+a.side*.08,FLOOR+y,a.c-cy);
@@ -647,7 +669,7 @@ function piece(f,i){
       const cw=L*.62,ch=rodY-rh-.3,geo=new THREE.PlaneGeometry(cw,ch,48,1),pa=geo.attributes.position;
       for(let k=0;k<pa.count;k++)pa.setZ(k,Math.sin(pa.getX(k)*9)*.07);geo.computeVertexNormals();
       const ft=baseTex("fabric");KEEP.add(ft);
-      const cm=new THREE.MeshStandardMaterial({color:lin("#e4ebef"),map:ft,roughness:.92,side:THREE.DoubleSide,emissive:ST.on?ACC:0,emissiveIntensity:ST.on?.35:0});
+      const cm=new THREE.MeshStandardMaterial({color:lin("#e4ebef"),map:ft,roughness:.92,side:THREE.DoubleSide});
       const cu=new THREE.Mesh(geo,cm),cx=sl*(L/2-cw/2-.05);cu.position.set(cx,rodY-.12-ch/2,fr*(W/2-.05));cu.castShadow=true;cu.userData=ud;g.add(cu);
       for(let k=0;k<=Math.floor(cw/.45);k++){const ri=new THREE.Mesh(new THREE.TorusGeometry(.07,.015,6,14),chrome);ri.position.set(cx-cw/2+k*.45,rodY-.05,fr*(W/2-.05));ri.rotation.y=Math.PI/2;g.add(ri)}
     }

@@ -484,6 +484,8 @@ function build(){
     const on=sel&&sel.k==="rooms"&&sel.i===i,ud={k:"rooms",i},x=r.x-cx+r.w/2,z=r.y-cy+r.d/2;
     {const fm=box(group,r.w,FLOOR,r.d,x,FLOOR/2,z,floorMat(r,on),ud),uv=fm.geometry.attributes.uv;
       for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*r.w/4,uv.getY(k)*r.d/4);}
+    if(on&&!VIEW){const b=new THREE.Box3(new THREE.Vector3(-r.w/2+.12,0,-r.d/2+.12),new THREE.Vector3(r.w/2-.12,0,r.d/2-.12)),m=new THREE.Mesh(cageGeo(b,.06,true),SELM);
+      m.position.set(x,FLOOR+.02,z);m.raycast=()=>{};group.add(m)}   // selected room: a blue line just inside its walls, floor keeps its real color
     labels.push({html:`${esc(r.n)}<small>${esc(fmtLen(ISZ(r.w),"ft"))} × ${esc(fmtLen(ISZ(r.d),"ft"))}</small>`,p:new THREE.Vector3(x,Math.max(wh,1)+1.2,z)});
   });
   BAD_SET=clashes();
@@ -580,7 +582,7 @@ function build(){
     ST={on:!VIEW&&!!(sel&&sel.k==="furn"&&sel.i===i),bad:!VIEW&&BAD_SET.has(i)};
     if(isTop(f))f.e=surfaceUnder(f);
     const nn=String(f.n).toLowerCase();BOXR=/crib|coat rack|cat tree|treadmill|bar cart|shoe rack/.test(nn)?0:/bed|couch|sofa|loveseat|chair|bean|pillow|ottoman/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
-    const g=piece(f,i);BOXR=0;g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);if(f.a)g.rotation.y=-tilt(f);group.add(g);furnObjs[i]=g;
+    const g=piece(f,i);BOXR=0;if(ST.on)selCage(g,ST.bad);g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);if(f.a)g.rotation.y=-tilt(f);group.add(g);furnObjs[i]=g;
   });
   ST={on:false,bad:false};
   artGroup=new THREE.Group();group.add(artGroup);drawAllArt();
