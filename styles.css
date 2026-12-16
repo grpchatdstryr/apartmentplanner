@@ -151,7 +151,10 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #card .cust{background:conic-gradient(#e5484d,#e8a33a,#f5d90a,#30a46c,#0091ff,#8e4ec6,#e5484d);display:block;cursor:pointer}
 #card .cust input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 #card{max-height:calc(100% - 40px);overflow-y:auto}
-#add{position:absolute;left:0;top:0;bottom:0;width:min(330px,100%);background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:slidein .2s ease-out;border-right:1px solid var(--line);box-shadow:var(--sh);z-index:5;display:flex;flex-direction:column;padding:14px 14px 0}
+/* add: a floating panel under the toolbar, like the item card on the right. the toolbar never moves */
+#add{position:absolute;left:14px;top:var(--addtop,72px);width:min(330px,calc(100% - 28px));max-height:calc(100% - var(--addtop,72px) - 14px);background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);z-index:5;display:flex;flex-direction:column;padding:12px 14px 0;overflow:hidden}
+#add .ahd #addX{min-height:34px;padding:0 10px;color:var(--mute)}
+#items{min-height:0}
 #add .ahd{display:flex;justify-content:space-between;align-items:center}
 #add h2{margin:0;font:700 22px "Inter Tight",sans-serif}
 #add input{width:100%;margin-top:10px}
@@ -164,8 +167,6 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #items details[open] summary::after{content:"–"}
 #items summary small{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px;flex:1}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:4px 0 8px}
-#stage.dopen #tools,#stage.dopen #warn{left:344px}
-@media(max-width:760px){#stage.dopen #tools{left:14px}}
 .it{transition:border-color .15s,transform .15s,box-shadow .15s;display:grid;justify-items:center;gap:2px;padding:10px 4px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:grab;touch-action:none;user-select:none;min-height:0;white-space:normal;text-align:center}
 .it.st{cursor:pointer}
 .it:hover{border-color:var(--acc);transform:translateY(-1px);box-shadow:var(--sh)}
@@ -387,7 +388,7 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   /* bars and toasts: use the width, soften the pill when text wraps */
   #msg,#mode,#pickbar,#walkbar{max-width:calc(100% - 20px);border-radius:16px}
   /* add drawer: whole screen. tap a tile, then tap the floor */
-  #add{width:100%;border-right:0}
+  #add{left:8px;right:8px;width:auto;max-height:calc(100% - var(--addtop,64px) - 8px)}
 }
 /* ---------- start screen: fixes + phones ---------- */
 /* scrolls when it doesn't fit (landscape phone, short window). auto margins center it but never push the top out of reach */

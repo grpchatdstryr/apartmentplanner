@@ -1355,7 +1355,10 @@ $("q").addEventListener("input",()=>{const q=$("q").value.trim().toLowerCase();
   document.querySelectorAll("#items details").forEach(d=>{let any=false;
     d.querySelectorAll(".it").forEach(t=>{const hit=!q||t.dataset.q.includes(q);t.hidden=!hit;any=any||hit});
     d.hidden=!any;if(q)d.open=true})});
-function openAdd(on){$("add").hidden=!on;$("stage").classList.toggle("dopen",on);$("addB").classList.toggle("on",on);if(on)setTimeout(()=>{if(innerWidth>760&&!TOUCH)$("q").focus()},50)}
+/* the add panel floats just under the toolbar (which can wrap to two rows), so nothing else moves */
+function addTop(){const st=$("stage").getBoundingClientRect(),tb=$("tools").getBoundingClientRect();$("stage").style.setProperty("--addtop",Math.round(tb.bottom-st.top+8)+"px")}
+addEventListener("resize",()=>{if(!$("add").hidden)addTop()});
+function openAdd(on){if(on)addTop();$("add").hidden=!on;$("addB").classList.toggle("on",on);if(on)setTimeout(()=>{if(innerWidth>760&&!TOUCH)$("q").focus()},50)}
 $("addB").onclick=()=>{if(VIEW){setView(false);openAdd(true);msg("back to editing — drag things in")}else openAdd($("add").hidden)};$("addX").onclick=()=>openAdd(false);
 $("items").addEventListener("click",e=>{const st=e.target.closest(".it.st");if(!st)return;openAdd(false);if(MODE!==st.dataset.mode)setMode(st.dataset.mode)});
 /* photo for wall art: crop to the frame's shape, shrink to 512 px, store as a small jpeg */
@@ -1393,7 +1396,7 @@ $("items").addEventListener("pointerdown",e=>{
 function sdMove(e){
   if(!sdrag.sticky&&sdrag.i<0&&Math.hypot(e.clientX-sdrag.x,e.clientY-sdrag.y)<8)return;
   const r=cv.getBoundingClientRect(),ar=$("add").getBoundingClientRect();
-  const over=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom&&($("add").hidden||e.clientX>ar.right);
+  const over=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom&&($("add").hidden||e.clientX>ar.right||e.clientX<ar.left||e.clientY>ar.bottom||e.clientY<ar.top);   // anywhere on the floor that the floating panel doesn't cover
   if(!over)return;
   const fp=floorAt(e);
   if(sdrag.art!==null){
