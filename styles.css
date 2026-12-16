@@ -15,6 +15,8 @@ button:not(.pri):not(.tb):hover{border-color:var(--acc);background:var(--accs)}
 button.pri{background:var(--accf);color:var(--onaccf);border-color:var(--accf)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 input,select{min-height:38px;font-size:16px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+/* one chevron for every dropdown: drawn by us, centered, same gap from the right edge everywhere (the browser's own arrow sits differently per browser) */
+select{appearance:none;-webkit-appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%238a919b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px;cursor:pointer}
 .scroll{overflow-x:auto}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -103,7 +105,9 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #mode{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:4;max-width:calc(100% - 28px)}
 /* buttons inside the dark info bars are pills too, so the whole bar reads round. same size and colors in every bar */
 #mode>button,#walkbar button,#pickbar button,#sunbar button,#hint button{min-height:34px;padding:0 14px;background:var(--panel);color:var(--ink);border:0;border-radius:999px;font-size:14px}
-.ml{position:absolute;left:0;top:0;background:#f5c518;color:#1d1a10;border:1px solid rgba(0,0,0,.18);border-radius:6px;padding:3px 9px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.22)}
+/* tape labels: the app's dark pill, with a dot in the tape's color */
+.ml{--tc:#f5c518;position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;background:var(--tip);color:#fff;border-radius:999px;padding:4px 11px 4px 9px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:var(--sh)}
+.ml::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tc);flex:none}
 #mode .seg{display:flex;gap:2px;background:rgba(255,255,255,.14);border-radius:999px;padding:2px;margin-left:-10px}#mode .seg button{min-height:32px;padding:0 12px;border-radius:999px;background:transparent;color:#fff}#mode .seg button.on{background:var(--panel);color:var(--ink)}
 #view.place canvas{cursor:crosshair}
 #msg{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--tip);color:#fff;border-radius:999px;padding:8px 16px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40}
@@ -186,7 +190,7 @@ td{padding:4px 3px;border-bottom:1px solid var(--line)}
 td input,td select{width:100%;border-color:transparent}
 td input[type=number]{width:58px}
 td input[type=color]{width:38px;padding:3px}
-td select{width:86px}
+td select{width:100px;padding-right:26px;background-position:right 8px center}
 td button{border:0;color:var(--mute);padding:0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 textarea{width:100%;min-height:160px;font:12.5px/1.45 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
@@ -258,7 +262,7 @@ body.viewing #backupBox{display:none!important}
 @media (prefers-reduced-motion:reduce){#start .stp{animation:none}#start .stc,#start .go{transition:none}#start .stc:hover{transform:none}}
 #start .mini .w{stroke:#2a3038}
 #start .mini .d{stroke:#f6f4ef}
-.ml.live{background:#f5c518;color:#1d1a10;opacity:.85}
+.ml.live{opacity:.85}
 #start .sts .tip{margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--accs);color:var(--ink);font-size:13px;line-height:1.4}
 #start .sts .tip b{font-weight:600}
 #shareBox .shl{display:flex;gap:8px;margin:10px 0 6px}#shareBox .shl input{flex:1;min-width:0;font:12px ui-monospace,Menlo,monospace}
@@ -451,16 +455,16 @@ body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #b
 #sunbar button{min-width:34px}#sunbar #sunP,#sunbar #sunX{width:34px;padding:0}   /* round play and close buttons */
 #sunbar input[type=range]{width:min(220px,40vw);accent-color:#f5c518}
 #sunbar b{font-variant-numeric:tabular-nums;width:9.2em;white-space:nowrap}   /* fixed width: "10:15 am · dark" must not push the slider sideways under your finger (that was the flicker) */
-#sunbar select{min-height:34px;border-radius:999px;border:0;padding:0 12px;background:rgba(255,255,255,.14);color:#fff}
+#sunbar select{min-height:34px;border-radius:999px;border:0;padding:0 32px 0 14px;background-color:rgba(255,255,255,.14);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:right 12px center;color:#fff}
 #sunbar select option{color:#111}
 #sunbar .sunn{display:flex;align-items:center;gap:6px;opacity:.9}
 #stage:has(#mode:not([hidden])) #sunbar{bottom:76px}
 body.starting #sunbar,body.viewing #sunbar{display:none!important}
 @media(max-width:700px){#sunbar{border-radius:16px}#sunbar .sunn{font-size:12px}}
 /* tape lines: tap a size to pin, recolor or delete it */
-.ml[data-i]{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:4px}
+.ml[data-i]{pointer-events:auto;cursor:pointer}
 .ml svg{width:12px;height:12px;flex:none}
-.ml.cr{background:#e5484d;color:#fff}.ml.cb{background:#3e8ed0;color:#fff}.ml.cg{background:#30a46c;color:#fff}
+.ml.cr{--tc:#e5484d}.ml.cb{--tc:#3e8ed0}.ml.cg{--tc:#30a46c}
 .ml.on{outline:2px solid var(--acc);outline-offset:2px}
 #tmenu{position:absolute;left:0;top:0;z-index:4;display:flex;align-items:center;gap:6px;padding:6px;background:var(--glass);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);animation:pop .15s ease-out}
 #tmenu[hidden]{display:none}

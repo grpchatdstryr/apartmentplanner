@@ -908,45 +908,34 @@ function bbTrim(p,dx,dy){let t=0;
   WALLS.forEach(W=>{const v=W.o==="v",f=v?p.x:p.y,al=v?p.y:p.x,dn=v?dx:dy;if(al<W.a-.01||al>W.b+.01)return;
     [W.k-HT,W.k+HT].forEach(face=>{if(Math.abs(f-face)<.01&&(face-W.k)*dn>0&&Math.abs(dn)>.05)t=Math.max(t,BBP/Math.abs(dn))})});
   return Math.min(t,.3)}
-/* measure lines look like a real tape measure lying on the floor: a yellow steel blade with a soft curve
-   (lighter middle, darker rims), a dark outline so it reads on any floor, a metal hook with a little lip at the start,
-   black inch ticks on both edges (longer at 6 in), a full tick and a number at every foot.
-   one small shared texture, ticks are one merged mesh, numbers are tiny shared planes with cached textures, so it stays cheap. */
-const MTICK=new THREE.MeshBasicMaterial({color:0x1d1a10,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
+/* measure lines look like a tape measure lying on the floor: a flat colored blade with a faint soft edge, a metal hook
+   at the start, soft inch ticks on one edge (longer at 6 in), a full tick and a number at every foot.
+   ticks are one merged mesh, numbers are tiny shared planes with cached textures, so it stays cheap. */
+const MTICK=new THREE.MeshBasicMaterial({color:0x1d1a10,transparent:true,opacity:.72,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   MHOOK=new THREE.MeshBasicMaterial({color:0x8d9198,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
-  MLIP=new THREE.MeshBasicMaterial({color:0x5f646b,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
-  MEDGE=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
+  MEDGE=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.14,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   TAPEN=new Map(),TAPENG=new THREE.PlaneGeometry(.26,.13);TAPENG.rotateX(-Math.PI/2);KEEPG.add(TAPENG);
-/* blade shading: gray scale, the tape color tints it. across the blade: dark rim, bright curve, soft fall off; along it: faint steel grain */
-const TAPETX=(()=>{const c=document.createElement("canvas");c.width=64;c.height=32;const g=c.getContext("2d");if(!g||!g.createLinearGradient)return null;
-  const gr=g.createLinearGradient(0,0,0,32);[[0,.6],[.08,.86],[.3,1],[.42,.97],[.75,.9],[.93,.8],[1,.55]].forEach(([o,v])=>{const k=Math.round(v*255);gr.addColorStop(o,`rgb(${k},${k},${k})`)});
-  g.fillStyle=gr;g.fillRect(0,0,64,32);g.globalAlpha=.05;for(let x=0;x<64;x+=2){g.fillStyle=x%4?"#fff":"#000";g.fillRect(x,0,1,32)}
-  const tx=new THREE.CanvasTexture(c);tx.wrapS=THREE.RepeatWrapping;tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);return tx})();
 function tapeNum(t){let m=TAPEN.get(t);if(m)return m;
   const c=document.createElement("canvas");c.width=96;c.height=48;const g=c.getContext("2d");
-  g.font="800 38px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#1d1a10";g.fillText(t,48,26);
+  g.font="700 38px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#1d1a10";g.fillText(t,48,26);
   const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=ANISO;KEEP.add(tx);
   m=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});TAPEN.set(t,m);return m}
 /* t0, t1: how much of each end to leave undrawn (the baseboard). ticks still count from A, so inches stay true */
 function mTape(A,B,live,c,t0=0,t1=0){
-  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],uv=[],edge=[],tick=[],hook=[],lip=[],out=[];
+  const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],edge=[],tick=[],hook=[],out=[];
   if(t0+t1>len-.02)t0=t1=0;const e0=t0,e1=len-t1;
   const quad=(arr,a,b,h0,h1)=>{const q=[a.clone().addScaledVector(n,h0),a.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h0)];[0,1,2,0,2,3].forEach(j=>arr.push(q[j].x,q[j].y,q[j].z))};
   const at=t=>A.clone().addScaledVector(d,t);
-  quad(band,at(e0),at(e1),-w,w);[[e0,0],[e0,1],[e1,1],[e0,0],[e1,1],[e1,0]].forEach(([u,v])=>uv.push(u,v));
-  quad(edge,at(e0-.015),at(e1+.015),-w-.022,w+.022);                            // outline, so the tape reads on light and dark floors
+  quad(band,at(e0),at(e1),-w,w);
+  quad(edge,at(e0-.01),at(e1+.01),-w-.012,w+.012);                              // faint soft edge, so the tape reads on light floors
   quad(hook,at(e0),at(e0+.07),-w-.02,w+.02);                                    // metal hook at the start
-  {const a=at(e0),b=at(e0+.012);[[a,b]].forEach(([p,q])=>{const up=new THREE.Vector3(0,.05,0);   // the hook's little lip, standing up against the baseboard
-    const P=[p.clone().addScaledVector(n,-w-.02),p.clone().addScaledVector(n,w+.02)],U=P.map(v=>v.clone().add(up));
-    [P[0],P[1],U[1],P[0],U[1],U[0]].forEach(v=>lip.push(v.x,v.y,v.z))})}
   quad(tick,at(e1-.012),at(e1+.012),-w,w);                                      // end mark
   const inch=len<=40;                                                           // very long tapes skip inch ticks (too small to see anyway)
   for(let i=1;i<len*12-.01;i++){const ft=!(i%12),half=!(i%6),t=i/12;if(!ft&&!inch)continue;if(t<e0+.04||t>e1-.04)continue;
-    const hw=ft?.012:.006,h=ft?2*w:half?.12:.07;quad(tick,at(t-hw),at(t+hw),-w,-w+h);
-    if(!ft)quad(tick,at(t-hw),at(t+hw),w-h*.6,w)}                               // shorter ticks on the far edge too, like a real blade
-  const mk=(arr,m,ro,u)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));
-    if(u)g.setAttribute("uv",new THREE.Float32BufferAttribute(u,2));const me=new THREE.Mesh(g,m);me.renderOrder=ro;me.userData.own=true;out.push(me)};
-  mk(band,tapeMat(c,live),20,uv);mk(edge,MEDGE,19);mk(hook,MHOOK,21);mk(lip,MLIP,21);mk(tick,MTICK,21);
+    const hw=ft?.012:.006,h=ft?2*w:half?.12:.07;quad(tick,at(t-hw),at(t+hw),-w,-w+h)}
+  const mk=(arr,m,ro)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));
+    const me=new THREE.Mesh(g,m);me.renderOrder=ro;me.userData.own=true;out.push(me)};
+  mk(band,tapeMat(c,live),20);mk(edge,MEDGE,19);mk(hook,MHOOK,21);mk(tick,MTICK,21);
   /* foot numbers, read left to right, sitting beside the foot tick */
   const ang=Math.atan2(-d.z,d.x)+(d.x<-1e-6?Math.PI:0),step=len>60?5:1;
   for(let f=step;f<len-.15;f+=step){if(f>e1-.2)break;const me=new THREE.Mesh(TAPENG,tapeNum(f+""));me.position.copy(at(f+(d.x<-1e-6?-.16:.16))).addScaledVector(n,w*.25);me.rotation.y=ang;me.renderOrder=22;out.push(me)}
@@ -972,7 +961,7 @@ let MLAB=[];
    unpinned lines are scratch: they go when you leave measure mode. pinned lines are saved with the plan
    (plan.tape), so they come back on reopen, in backups and in share links. */
 const TCOL={y:0xf5c518,r:0xe5484d,b:0x3e8ed0,g:0x30a46c},TMAT={},PINI='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z"/></svg>';
-function tapeMat(c,live){c=TCOL[c]?c:"y";const k=c+(live?"l":"");return TMAT[k]||(TMAT[k]=new THREE.MeshBasicMaterial({color:TCOL[c],map:TAPETX,transparent:!!live,opacity:live?.8:1,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}))}
+function tapeMat(c,live){c=TCOL[c]?c:"y";const k=c+(live?"l":"");return TMAT[k]||(TMAT[k]=new THREE.MeshBasicMaterial({color:TCOL[c],transparent:!!live,opacity:live?.8:1,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}))}
 const pins=()=>plan().tape||[];
 let TM=null,TIPPED=0;
 function clearBtn(){$("mClear").hidden=MODE!=="measure"||!(mLines.length||pins().length)}
