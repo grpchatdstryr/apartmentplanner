@@ -1358,6 +1358,8 @@ $("q").addEventListener("input",()=>{const q=$("q").value.trim().toLowerCase();
 /* the add panel floats just under the toolbar (which can wrap to two rows), so nothing else moves */
 function addTop(){const st=$("stage").getBoundingClientRect(),tb=$("tools").getBoundingClientRect();$("stage").style.setProperty("--addtop",Math.round(tb.bottom-st.top+8)+"px")}
 addEventListener("resize",()=>{if(!$("add").hidden)addTop()});
+/* pressing a toolbar button hides its tooltip until the pointer leaves it */
+$("tools").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-tip]");if(!b||b.classList.contains("nt"))return;b.classList.add("nt");b.addEventListener("pointerleave",()=>b.classList.remove("nt"),{once:true})});
 function openAdd(on){if(on)addTop();$("add").hidden=!on;$("stage").classList.toggle("adding",on);$("addB").classList.toggle("on",on);if(on)setTimeout(()=>{if(innerWidth>760&&!TOUCH)$("q").focus()},50)}
 $("addB").onclick=()=>{if(VIEW){setView(false);openAdd(true);msg("back to editing — drag things in")}else openAdd($("add").hidden)};$("addX").onclick=()=>openAdd(false);
 $("items").addEventListener("click",e=>{const st=e.target.closest(".it.st");if(!st)return;openAdd(false);if(MODE!==st.dataset.mode)setMode(st.dataset.mode)});

@@ -2,7 +2,7 @@
 @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter.woff2) format("woff2")}
 @font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-tight.woff2) format("woff2")}
 :root{color-scheme:light dark;--bg:light-dark(#f3f1ec,#121417);--panel:light-dark(#fbfaf7,#1a1d22);--glass:light-dark(rgba(251,250,247,.86),rgba(26,29,34,.84));--ink:light-dark(#20262e,#e8ebef);--mute:light-dark(#6a7280,#97a1ae);--line:light-dark(rgba(32,38,46,.10),rgba(232,235,239,.10));--acc:light-dark(#46607e,#a3b6cd);--accs:light-dark(rgba(70,96,126,.12),rgba(96,128,166,.26));--accf:light-dark(#46607e,#4b6584);--onaccf:#fff;--tip:light-dark(#20262e,#39414d);--bad:#d4545a;--field:light-dark(#f1eee8,#23272e);--g1:light-dark(#fdfcfa,#262a31);--g2:light-dark(#e6e2da,#111316);--sh:0 1px 2px rgba(20,24,30,.06),0 8px 28px rgba(20,24,30,.09);--r:14px}
-:root{--rb:10px}   /* one corner for every button and menu option: the top bar's rounded square. pills (999px) are only for notices, hints and bars that tell you something */
+:root{--rb:10px}   /* one corner for buttons and menu options: the top bar's rounded square. info bars (measure, walk, place, time of day, hints, toasts) are pills, and so is everything inside them */
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -99,8 +99,8 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 @media(max-width:700px){#warn{bottom:70px}}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 #mode{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:4;max-width:calc(100% - 28px)}
-/* buttons inside the dark notice bars: same rounded square, size and colors in every bar */
-#mode>button,#walkbar button,#pickbar button,#sunbar button,#hint button{min-height:34px;padding:0 14px;background:var(--panel);color:var(--ink);border:0;border-radius:var(--rb);font-size:14px}
+/* buttons inside the dark info bars are pills too, so the whole bar reads round. same size and colors in every bar */
+#mode>button,#walkbar button,#pickbar button,#sunbar button,#hint button{min-height:34px;padding:0 14px;background:var(--panel);color:var(--ink);border:0;border-radius:999px;font-size:14px}
 .ml{position:absolute;left:0;top:0;background:#f5c518;color:#1d1a10;border:1px solid rgba(0,0,0,.18);border-radius:6px;padding:3px 9px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.22)}
 #mode .seg{display:flex;gap:2px;background:rgba(255,255,255,.14);border-radius:999px;padding:2px;margin-left:-10px}#mode .seg button{min-height:32px;padding:0 12px;border-radius:999px;background:transparent;color:#fff}#mode .seg button.on{background:var(--panel);color:var(--ink)}
 #view.place canvas{cursor:crosshair}
@@ -445,10 +445,10 @@ body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #b
 /* sun view bar */
 #sunbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--tip);color:#fff;border-radius:999px;padding:6px 8px 6px 8px;font-size:14px;box-shadow:var(--sh);z-index:6;width:max-content;max-width:calc(100% - 28px);animation:fadein .2s}
 #sunbar[hidden]{display:none}
-#sunbar button{min-width:34px}
+#sunbar button{min-width:34px}#sunbar #sunP,#sunbar #sunX{width:34px;padding:0}   /* round play and close buttons */
 #sunbar input[type=range]{width:min(220px,40vw);accent-color:#f5c518}
 #sunbar b{font-variant-numeric:tabular-nums;min-width:62px}
-#sunbar select{min-height:34px;border-radius:var(--rb);border:0;padding:0 8px;background:rgba(255,255,255,.14);color:#fff}
+#sunbar select{min-height:34px;border-radius:999px;border:0;padding:0 12px;background:rgba(255,255,255,.14);color:#fff}
 #sunbar select option{color:#111}
 #sunbar .sunn{display:flex;align-items:center;gap:6px;opacity:.9}
 #stage:has(#mode:not([hidden])) #sunbar{bottom:76px}
@@ -473,3 +473,5 @@ body.walking #tmenu,body.viewing #tmenu,body.starting #tmenu{display:none!import
    the add button's own tooltip would land on the panel's title, so it stays off while the panel is open */
 #stage.adding #tools{z-index:6}
 #stage.adding #addB::after{display:none!important}
+/* a toolbar tooltip hides once you press its button: the bar that opens (walk, place, add) would cover all but its top edge */
+[data-tip].nt::after{display:none!important}
