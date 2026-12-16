@@ -198,10 +198,12 @@ textarea{width:100%;min-height:160px;font:12.5px/1.45 ui-monospace,monospace;pad
 #walkbar kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;margin-right:2px}
 .tt{display:none}
 @media(max-width:700px){#walkbar>.kb{display:none}}
-body.walking #hint,body.walking #warn,body.walking #mode,body.walking #sizes,body.walking #mlabels,body.walking #labels,body.walking #vbar{display:none!important}
+body.walking #hint,body.walking #warn,body.walking #sizes,body.walking #labels,body.walking #vbar{display:none!important}
+/* walking: the walk bar sits at the bottom, the tape bar above it, time of day above both */
+body.walking #mode{bottom:calc(76px + var(--sb,0px))}body.walking #sunbar{bottom:calc(76px + var(--sb,0px))}body.walking #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(132px + var(--sb,0px))}
 body.walking #view canvas,body.walking #view.grab canvas{cursor:crosshair}
 body.walking #view.drag canvas{cursor:grabbing}
-body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#undo):not(#redoB):not(#walkB):not(#helpB){display:none!important}
+body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#mMeas):not(#sunB):not(#undo):not(#redoB):not(#walkB):not(#helpB){display:none!important}
 #pickbar{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:7;max-width:calc(100% - 28px);animation:fadein .2s}
 #view.place canvas{cursor:crosshair}
 @media(max-width:700px),(max-height:500px){header{padding:8px 12px;gap:6px 8px}#status,#hstats{display:none}#sizesB span,#shareB span,#backupB span{display:none}#sizesB,#shareB,#backupB{padding:0 10px}.logo{width:32px;height:32px}header h1{font-size:17px}#plan{min-width:90px}#tools{left:8px;top:8px;max-width:calc(100% - 16px)}}
@@ -469,7 +471,7 @@ body.starting #sunbar,body.viewing #sunbar{display:none!important}
 #tmenu .tc button{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 #tmenu .tc button.on{border-color:var(--ink)}
 #tmenu [data-c=y]{background:#f5c518}#tmenu [data-c=r]{background:#e5484d}#tmenu [data-c=b]{background:#3e8ed0}#tmenu [data-c=g]{background:#30a46c}
-body.walking #tmenu,body.viewing #tmenu,body.starting #tmenu{display:none!important}
+body.viewing #tmenu,body.starting #tmenu{display:none!important}
 /* add panel open: the toolbar sits above it, so its tooltips show over the panel, not cut off behind it.
    the add button's own tooltip would land on the panel's title, so it stays off while the panel is open */
 #stage.adding #tools{z-index:6}

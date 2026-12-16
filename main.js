@@ -1573,7 +1573,7 @@ const v=new THREE.Vector3();
   needs=false;
   if(fadeT){const k=1-(performance.now()-fadeT)/450;
     if(k<=0){fadeT=0;clearG(gGroup)}else gGroup.traverse(o=>{if(o.material)o.material.opacity=(o.material.userData.base||.9)*k})}
-  mGroup.visible=!(WALK||VIEW||PREVIEW);renderer.render(scene,cam);drawMini();
+  mGroup.visible=!(VIEW||PREVIEW);renderer.render(scene,cam);drawMini();
   const w=view.clientWidth,h=view.clientHeight;   // read once, before any label writes (a read after a write forces layout)
   if(labels.length&&showLabels()){
     for(const l of labels){if(!l.el)continue;v.copy(l.p).project(cam);

@@ -53,7 +53,7 @@ function sunCeil(p, cx, cy) {
 function sunOn(on) {
   if (!!SUN === on) return;
   if (on) {
-    if (WALK) exitWalk(); if (MODE) setMode(MODE);
+    if (MODE) setMode(MODE);                                                      // works while walking too: light through the windows at eye level
     let ss = "spring"; try { ss = localStorage.getItem("apt3d-season") || ss } catch (_) { }
     SUN = { hour: 15, season: ss, wh: $("wh").value };
     if (!SUN_DAYS[SUN.season]) SUN.season = "spring";

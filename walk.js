@@ -121,6 +121,8 @@ function enterWalk(pt) {
 function exitWalk() {
   if (!WALK) return;
   const b = wk.back; WALK = false; wk = null;
+  if (MODE) setMode(MODE);
+  if (SUN) { SUN.wh = b.wh; b.wh = CH }                                  // time of day still on: keep full walls, restore the old height when it closes
   document.body.classList.remove("walking"); $("walkB").classList.remove("on"); openAdd(false); $("walkbar").hidden = true; view.className = "grab";
   cam.fov = b.fov; cam.near = b.near; cam.updateProjectionMatrix();
   $("wh").value = b.wh; ctl.enabled = true; build(); frame(false);
@@ -172,6 +174,7 @@ cv.addEventListener("pointerdown", e => {
   try { cv.setPointerCapture(e.pointerId) } catch (_) { }
 });
 cv.addEventListener("pointermove", e => {
+  if (WALK && MODE && !wk.look && e.isPrimary) { modeMove(e); return }   // measuring while walking: preview the next point
   if (!WALK || !wk.look || !e.isPrimary) return;
   const L = wk.look;
   if (!L.moved && Math.hypot(e.clientX - L.sx, e.clientY - L.sy) < slop(e)) return;
@@ -183,6 +186,7 @@ cv.addEventListener("pointerup", e => {
   if (!WALK || !wk.look || !e.isPrimary) return;
   const L = wk.look; wk.look = null; view.className = "grab";
   if (L.moved || wk.fly) return;
+  if (MODE) { modeClick(e); return }   // measuring while walking: a click places a tape point, it never walks or picks
   aim(e); const hit = pickHit();
   if (hit && hit.object.userData.k !== "rooms") { sel = { k: hit.object.userData.k, i: hit.object.userData.i }; build(); renderCard(); return }
   if (sel) { sel = null; build(); renderCard(); if (e.pointerType === "touch") return }
@@ -208,8 +212,11 @@ document.addEventListener("keydown", e => {
   }
   if (k === "escape" && !$("help").hidden) { openHelp(false); return }
   if (k === "escape" && !$("add").hidden) { openAdd(false); return }
+  if (k === "escape" && !$("tmenu").hidden) { tmClose(); return }
+  if (k === "escape" && MODE) { setMode(MODE); return }                  // esc leaves the tape first, then the walk
   if (k === "escape" && sel) { sel = null; build(); renderCard(); return }
   if (k === "escape" || k === "k") { e.preventDefault(); exitWalk(); return }
+  if (k === "m" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setMode("measure"); return }   // tape works while walking
   if (sel && k.startsWith("arrow")) { wk.keys.clear(); return } // arrows nudge the selected item (main.js)
   if (/^(w|a|s|d|shift|arrow(up|down|left|right))$/.test(k)) { e.preventDefault(); wk.keys.add(k); req() }
 });
