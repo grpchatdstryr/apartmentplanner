@@ -2,6 +2,7 @@
    wall shelves, wall clocks and string lights. loads after shapes.js, before main.js.
    everything is a few boxes plus small canvas textures that are made once and reused, so weak machines keep up */
 const RUG_PATS=[["border","border"],["plain","plain"],["stripes","stripes"],["geo","geometric"],["vintage","vintage"],["shag","shag"]];
+const DMAT=new THREE.MeshStandardMaterial({color:lin("#f4f1ea"),roughness:.9});   // picture mat
 const DECOR_RE=/vase|book stack|candle|bowl|picture frame|table lamp|small plant/;
 const isDecor=n=>DECOR_RE.test(String(n||"").toLowerCase());
 /* pillows, throws and curtains pick from these */
@@ -90,9 +91,10 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
     [["#e9883a",0,0],["#9cbf4a",.6,.4],["#c8423a",-.5,.5]].forEach(([c,a,b])=>ball(g,r*.28,a*r*.45,H*.55+r*.15,b*r*.45,mat(c,.5),ud));
   }else if(/picture frame/.test(n)){
     const fh=H*.95,pv=new THREE.Group();pv.position.set(0,0,0);pv.rotation.x=ss*.16;g.add(pv);
-    box(pv,L,fh,.05,0,fh/2,0,M,ud);
-    const ph=new THREE.Mesh(new THREE.PlaneGeometry(L*.72,fh*.72),new THREE.MeshStandardMaterial({map:artTex(i*37+5),roughness:.6}));
-    ph.position.set(0,fh/2,-ss*.03);if(ss>0)ph.rotation.y=Math.PI;ph.userData=ud;pv.add(ph);
+    box(pv,L,fh,.035,0,fh/2,0,M,ud);                                                         // slim frame
+    const face=(w,h,m,z)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);q.position.set(0,fh/2,-ss*z);if(ss>0)q.rotation.y=Math.PI;q.userData=ud;pv.add(q)};
+    face(L*.84,fh*.86,DMAT,.019);                                                              // white mat
+    face(L*.56,fh*.6,new THREE.MeshStandardMaterial({map:artTex(i*37+5),roughness:.6}),.021);  // photo
     box(g,.05,fh*.8,.05,0,fh*.4,ss*.12,M,ud,true).rotation.x=-ss*.3;                        // easel leg
   }else if(/table lamp/.test(n)){
     const base=new THREE.Mesh(sphGeo(.5),M);base.scale.set(W*.42,H*.42,W*.42);base.position.y=H*.24;base.castShadow=true;base.userData=ud;g.add(base);

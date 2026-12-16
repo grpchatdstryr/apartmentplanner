@@ -154,6 +154,7 @@ function drawAllArt(){
   clearG(artGroup);const wh=parseFloat($("wh").value);
   (plan().art||[]).forEach((a,i)=>drawArt(a,i,wh));reqS();
 }
+const GLASSM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.08,metalness:.1,transparent:true,opacity:.07,depthWrite:false});   // faint picture glass
 function drawArt(a,i,wh){
   const {cx,cy}=BC,ud={k:"art",i},on=!VIEW&&!!(sel&&sel.k==="art"&&sel.i===i),ghost=wh<a.y+a.h/2;
   const pv=new THREE.Group(),perp=a.k+a.side*HT;
@@ -161,13 +162,18 @@ function drawArt(a,i,wh){
   else{pv.position.set(perp-cx,FLOOR+a.y,a.c-cy);pv.rotation.y=a.side>0?Math.PI/2:-Math.PI/2}
   if(a.t)wallThing(pv,a,ud,on);else{
   ST={on,bad:false};
-  const fc=(FRAMES.find(x=>x[0]===a.frame)||FRAMES[0])[1],fm=mat(fc,.45),fw=.09,dep=.1;
+  const fc=(FRAMES.find(x=>x[0]===a.frame)||FRAMES[0])[1],fm=mat(fc,a.frame==="brass"?.32:a.frame==="white"?.55:.6),fw=.055,dep=.075;
+  if(a.frame==="brass")fm.metalness=.6;
   ST={on:false,bad:false};
   const bar=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,dep),fm);m.position.set(x,y,dep/2+.004);m.castShadow=true;m.userData=ud;m.renderOrder=3;pv.add(m)};
   bar(a.w+fw*2,fw,0,a.h/2+fw/2);bar(a.w+fw*2,fw,0,-a.h/2-fw/2);bar(fw,a.h,-a.w/2-fw/2,0);bar(fw,a.h,a.w/2+fw/2,0);
   const back=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),new THREE.MeshStandardMaterial({color:lin("#f4f1ea"),roughness:.9}));back.position.z=.03;back.userData=ud;back.renderOrder=1;pv.add(back);
   const isMir=/mirror/.test(a.n||"");
-  const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(Math.max(.2,a.w-.3),Math.max(.2,a.h-.3)),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;pv.add(pic);}
+  /* gallery mat: the picture sits inset on a wide off-white mat, with a thin dark line where the mat is cut */
+  const mt=isMir?0:Math.min(.42,Math.max(.12,Math.min(a.w,a.h)*.14)),pw=Math.max(.2,a.w-mt*2),ph=Math.max(.2,a.h-mt*2);
+  if(!isMir){const cut=new THREE.Mesh(new THREE.PlaneGeometry(pw+.035,ph+.035),new THREE.MeshStandardMaterial({color:lin("#cfc9bd"),roughness:.9}));cut.position.z=.035;cut.userData=ud;cut.renderOrder=2;pv.add(cut)}
+  const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;
+  if(!isMir){const gl=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),GLASSM);gl.position.z=dep-.012;gl.userData=ud;gl.renderOrder=4;gl.castShadow=false;pv.add(gl)}pv.add(pic);}
   if(ghost)pv.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.35;o.material.depthWrite=false;o.castShadow=false}});
   artGroup.add(pv);
   if(on||(drag&&drag.art&&drag.i===i)){
@@ -222,6 +228,18 @@ function autoB(f){
   const alongX=longKind(n)?!rot0:rot0;
   return alongX?(xs<0?"W":"E"):(zs<0?"N":"S");
 }
+/* bean bag shape, unit size (1 x 1 x 1, sitting on y=0), back toward +z*ss. built once per facing and shared */
+const BEANG={};
+function beanGeo(ss){if(BEANG[ss])return BEANG[ss];
+  const g=new THREE.SphereGeometry(.5,30,18),p=g.attributes.position,sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+  for(let k=0;k<p.count;k++){let x=p.getX(k),y=p.getY(k),z=p.getZ(k);const bk=z*ss;
+    if(y<-.3){const s=1+.5*(-.3-y);x*=s;z*=s;y=-.3-(-.3-y)*.25}                              // settles flat and spreads at the bottom
+    if(y>0)y*=.5+.95*sm(-.25,.45,bk);                                                        // low in front, tall at the back
+    y-=.09*Math.exp(-((x/.26)**2+((bk+.02)/.24)**2))*(y>-.1?1:0);                            // where you sit
+    if(y>-.28)y+=.012*Math.sin(x*26+z*7)*Math.sin(z*21-x*5);                                 // soft wrinkles
+    p.setXYZ(k,x,y,z)}
+  g.computeBoundingBox();const bb=g.boundingBox,sx=1/(bb.max.x-bb.min.x),sy=1/(bb.max.y-bb.min.y),sz=1/(bb.max.z-bb.min.z);
+  g.translate(0,-bb.min.y,0);g.scale(sx,sy,sz);g.computeVertexNormals();KEEPG.add(g);return BEANG[ss]=g}
 function piece(f,i){
   const g=new THREE.Group(),ud={k:"furn",i},n=String(f.n).toLowerCase(),H=f.h||1;
   const b=f.b||autoB(f),sq=Math.abs(f.w-f.d)<1e-6,ew=b==="E"||b==="W";
@@ -407,9 +425,8 @@ function piece(f,i){
       box(g,.15,1.6,W+.05,-hb+sl*.08,.8,0,wood,ud)}
     else box(g,.2,hh,W+.1,hb-sl*.1,hh/2,0,wood,ud);
   }else if(/bean/.test(n)){
-    const blob=new THREE.Mesh(new THREE.SphereGeometry(.5,28,18),M);blob.scale.set(L*.98,H*.62,W*.98);blob.position.y=H*.3;blob.castShadow=true;blob.receiveShadow=true;blob.userData=ud;g.add(blob);
-    const back=new THREE.Mesh(new THREE.SphereGeometry(.5,24,16),M);back.scale.set(L*.8,H*.75,W*.45);back.position.set(0,H*.55,ss*W*.24);back.castShadow=true;back.userData=ud;g.add(back);
-    const seat=new THREE.Mesh(new THREE.SphereGeometry(.5,20,12),mat(shade(f.c,.12),.95));seat.scale.set(L*.55,H*.18,W*.45);seat.position.set(0,H*.58,-ss*W*.08);seat.userData=ud;g.add(seat);
+    /* one soft slumped body: flat bottom, low seat dip in front, raised back, a few fabric wrinkles. one mesh, geometry shared */
+    const me=new THREE.Mesh(beanGeo(ss),M);me.scale.set(L,H,W);me.castShadow=true;me.receiveShadow=true;me.userData=ud;g.add(me);
   }else if(/monitor/.test(n)){
     const mt=mat(shade(f.c,.2),.4);
     box(g,Math.min(.7,L*.35),.04,W*.6,0,.02,ss*.05,mt,ud);box(g,.09,.6,.09,0,.32,ss*.12,mt,ud);
