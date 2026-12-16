@@ -199,16 +199,16 @@ const shade=(h,k)=>mix(h,"#000000",k),tint=(h,k)=>mix(h,"#ffffff",k);
 const longKind=n=>/bed|toilet/.test(n);
 /* furniture styles: one tile in the add menu, swap the style in the card. h/w/d = the size a style switches to */
 const STYLES={
-  bed:[{k:"platform",n:"platform"},{k:"upholstered",n:"upholstered"},{k:"wood",n:"wood frame"},{k:"bunk",n:"bunk",h:5.6}],
-  desk:[{k:"writing",n:"writing"},{k:"drawers",n:"with drawers"},{k:"hutch",n:"with hutch"},{k:"standing",n:"standing",h:3.6},{k:"lshape",n:"L-shaped",w:5,d:5}],
-  dresser:[{k:"six",n:"6 drawer"},{k:"tall",n:"tall chest",h:4.2,w:2.8},{k:"low",n:"low",h:2.3}],
-  plant:[{k:"fiddle",n:"fiddle leaf",h:5},{k:"snake",n:"snake plant",h:2.8},{k:"monstera",n:"monstera",h:3},{k:"succulent",n:"succulent",h:.7,w:.7,d:.7}],
+  bed:[{k:"platform",n:"platform"},{k:"upholstered",n:"padded"},{k:"wood",n:"wood"},{k:"bunk",n:"bunk",h:5.6}],
+  desk:[{k:"writing",n:"writing"},{k:"drawers",n:"drawers"},{k:"hutch",n:"hutch"},{k:"standing",n:"standing",h:3.6},{k:"lshape",n:"L-shape",w:5,d:5}],
+  dresser:[{k:"six",n:"6 drawer"},{k:"tall",n:"tall",h:4.2,w:2.8},{k:"low",n:"low",h:2.3}],
+  plant:[{k:"fiddle",n:"fiddle",h:5},{k:"snake",n:"snake",h:2.8},{k:"monstera",n:"monstera",h:3},{k:"succulent",n:"succulent",h:.7,w:.7,d:.7}],
   shelf:[{k:"tall",n:"bookshelf"},{k:"cube",n:"cube"},{k:"ladder",n:"ladder"}],
-  couch:[{k:"sofa",n:"sofa",w:7,d:3},{k:"loveseat",n:"loveseat",w:5,d:3},{k:"sectional",n:"sectional",w:8,d:6},{k:"chaise",n:"with chaise",w:8.5,d:5.5},{k:"armchair",n:"armchair",w:3,d:3}],
-  table:[{k:"rect",n:"rectangle"},{k:"round",n:"round"},{k:"glass",n:"glass"}],
+  couch:[{k:"sofa",n:"sofa",w:7,d:3},{k:"loveseat",n:"loveseat",w:5,d:3},{k:"sectional",n:"sectional",w:8,d:6},{k:"chaise",n:"chaise",w:8.5,d:5.5},{k:"armchair",n:"armchair",w:3,d:3}],
+  table:[{k:"rect",n:"rect"},{k:"round",n:"round"},{k:"glass",n:"glass"}],
   lamp:[{k:"column",n:"column"},{k:"arc",n:"arc"},{k:"tripod",n:"tripod"}],
   tv:[{k:"console",n:"console"},{k:"cabinet",n:"cabinet"}],
-  rug:[{k:"rect",n:"rectangle",w:8,d:5},{k:"round",n:"round"},{k:"runner",n:"runner",w:2.5,d:8}]};
+  rug:[{k:"rect",n:"rect",w:8,d:5},{k:"round",n:"round"},{k:"runner",n:"runner",w:2.5,d:8}]};
 /* little line drawings for the style tiles (32×20) */
 const STYLE_ICON={platform:"M3 11h26v4H3zM4 7h6v4H4z",upholstered:"M3 11h26v4H3zM3 4h5v7H3z",wood:"M3 11h26v4H3zM3 4h2v11M3 4h5M27 8v7",
   writing:"M3 8h26v2H3zM5 10v7M27 10v7",drawers:"M3 8h26v2H3zM19 10h8v7h-8zM19 13h8M5 10v7",standing:"M5 5h22v2H5zM10 7v9M22 7v9M7 16h6M19 16h6",lshape:"M3 5h26v4H3zM21 9h8v8h-8z",

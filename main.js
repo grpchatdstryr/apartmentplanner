@@ -1112,7 +1112,7 @@ function renderCard(){
   const unitSeg=`<div class="useg" role="group" aria-label="units"><button data-a="unit" data-v="ft" class="${U==="ft"?"on":""}">ft · in</button><button data-a="unit" data-v="in" class="${U==="in"?"on":""}">in</button></div>`;
   const lockBtn="";
   const KEYS={rot:"R",dup:"D",del:"⌫"};
-  const B=(a,icon,label,cls,tip)=>`<button data-a="${a}" class="ab ${cls||""}"${tip?` title="${tip}"`:""}>${icon}<span>${label}</span>${KEYS[a]?`<em>${KEYS[a]}</em>`:""}</button>`;
+  const B=(a,icon,label,cls,tip)=>{tip=tip||(KEYS[a]?`${label} · key ${KEYS[a]}`:"");return `<button data-a="${a}" class="ab ${cls||""}"${tip?` title="${tip}"`:""}>${icon}<span>${label}</span></button>`};   // key hint lives in the tooltip, not crammed in a corner
   const I={rot:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>`,dup:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>`,del:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`,
     newp:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.3L20 15"/><path d="M20 20v-5h-5"/></svg>`,
     up:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>`,
@@ -1150,7 +1150,7 @@ function renderCard(){
     c.innerHTML=top+`${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}${num("h","height")}</div>
       ${BAD_SET.has(sel.i)?'<p class="bad">overlaps something or pokes through a wall</p>':""}
       ${styleRow(o)}<h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>${decorRows(o)}
-      ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"duplicate")}${B("del",I.del,"delete","bad")}</div>
+      ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"copy","","duplicate · key D")}${B("del",I.del,"delete","bad")}</div>
       <p class="tip">${TOUCH?"drag to move it":"drag to move · arrows nudge 1″ · alt-drag skips snapping"}</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room. the rest still glow</p>':""}`;
   }else{
     const fk=SWATCH[floorOf(o)]?floorOf(o):"carpet",cur_c=(o.c||"").toLowerCase();
@@ -1366,18 +1366,20 @@ const stIcon=m=>m==="window"?'<svg viewBox="0 0 60 44" fill="none" stroke="curre
   :'<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h14M42 22h14" stroke-width="4"/><path d="M22 22h16" stroke-dasharray="2 3"/></svg>';
 const GROUPS=[
   ["structure","doors & windows",[["door","door"],["window","window"],["opening","opening"]]],
-  ["living room","styles and sizes are in the card after you add it",["couch","chaise sectional","coffee table","side table","ottoman","tv stand","wall tv","sideboard","bar cart","bookshelf","floor lamp","bean bag"]],
+  ["living room","",["couch","chaise sectional","coffee table","side table","ottoman","tv stand","wall tv","sideboard","bar cart","bookshelf","floor lamp","bean bag"]],
   ["bedroom","",["queen bed","bunk bed","dresser","nightstand","wardrobe","bench","crib"]],
   ["dining & office","",["dining table","chair","bar stool","desk","desk with hutch","office chair"]],
   ["kitchen, bath & laundry","",["fridge","kitchen island","trash can","bathtub","toilet","vanity","washer/dryer","stacked washer/dryer"]],
-  ["decor","art, shelves and lights hang on walls",["small art","medium art","large art","wide art","mirror","wall shelf","wall clock","string lights","floor mirror","rug","round rug","runner rug","plant","coat rack","shoe rack"]],
-  ["tabletop","sits on tables, dressers & wall shelves",["vase","book stack","candles","bowl","picture frame","table lamp","small plant"]],
-  ["desk setup","sits on desks & tables",["monitor","laptop","keyboard","mouse","desk lamp","desk plant","3d printer"]],
+  ["decor","walls & floor",["small art","medium art","large art","wide art","mirror","wall shelf","wall clock","string lights","floor mirror","rug","round rug","runner rug","plant","coat rack","shoe rack"]],
+  ["tabletop","on surfaces",["vase","book stack","candles","bowl","picture frame","table lamp","small plant"]],
+  ["desk setup","on desks",["monitor","laptop","keyboard","mouse","desk lamp","desk plant","3d printer"]],
   ["tech & hobby","",["piano","treadmill"]],
   ["pets","",["cat tree","dog bed"]]
 ];
-const tile=n=>{const ci=CATALOG.findIndex(t=>t.n===n);if(ci>=0){const t=CATALOG[ci];return `<button class="it" data-c="${ci}" data-q="${esc(n)}" title="${esc(n)}">${icon(t)}<b>${esc(n)}</b><span>${t.w}×${t.d} ft</span></button>`}
-  const ai=ART_CAT.findIndex(t=>t.n===n);if(ai>=0){const t=ART_CAT[ai];return `<button class="it" data-art="${ai}" data-q="${esc(n)} ${t.t?"wall decor "+t.t:/mirror/.test(n)?"wall mirror bathroom":"painting picture wall"}" title="${esc(n)}">${t.t?wallIcon(t.t):/mirror/.test(n)?mirIcon(t):artIcon(t)}<b>${esc(n)}</b><span>${t.w}×${t.h} ft</span></button>`}return ""};
+/* short tile names so labels stay on one line; the full name stays in the tooltip, search and the item itself */
+const TSHORT={"chaise sectional":"chaise","desk with hutch":"hutch desk","kitchen island":"island","stacked washer/dryer":"stacked w/d","washer/dryer":"washer"},tName=n=>TSHORT[n]||n;
+const tile=n=>{const ci=CATALOG.findIndex(t=>t.n===n);if(ci>=0){const t=CATALOG[ci];return `<button class="it" data-c="${ci}" data-q="${esc(n)}" title="${esc(n)}">${icon(t)}<b>${esc(tName(n))}</b><span>${t.w}×${t.d} ft</span></button>`}
+  const ai=ART_CAT.findIndex(t=>t.n===n);if(ai>=0){const t=ART_CAT[ai];return `<button class="it" data-art="${ai}" data-q="${esc(n)} ${t.t?"wall decor "+t.t:/mirror/.test(n)?"wall mirror bathroom":"painting picture wall"}" title="${esc(n)}">${t.t?wallIcon(t.t):/mirror/.test(n)?mirIcon(t):artIcon(t)}<b>${esc(tName(n))}</b><span>${t.w}×${t.h} ft</span></button>`}return ""};
 $("items").innerHTML=GROUPS.map(([g,sub,list],gi)=>`<details${gi<2?" open":""}><summary>${esc(g)}<small>${esc(sub)}</small></summary><div class="tiles">${
   list.map(x=>Array.isArray(x)?`<button class="it st" data-mode="${x[0]}" data-q="${x[1]} structure">${stIcon(x[0])}<b>${x[1]}</b><span>${TOUCH?"tap":"click"} a wall</span></button>`:tile(x)).join("")}</div></details>`).join("");
 $("q").addEventListener("input",()=>{const q=$("q").value.trim().toLowerCase();

@@ -125,14 +125,13 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #card label input,#card label select{width:100%;color:var(--ink)}
 #card .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
 #card .acts.one{grid-template-columns:minmax(0,1fr)}
-#card .ab{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 10px;font-size:12.5px;border-radius:var(--rb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#card .ab{display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 10px;font-size:13px;font-weight:500;border-radius:var(--rb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #card .ab svg{width:16px;height:16px;flex:none}
 #card .ab.bad{color:var(--bad)}
 #card .ab{position:relative}
-#card .ab em{position:absolute;top:2px;right:5px;font-style:normal;font-size:9.5px;line-height:1;color:var(--mute);opacity:.75}
 #hint{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:4;animation:pop .2s ease-out}
 #hint kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff}
-#card .ab.bad:hover{background:rgba(212,84,90,.1);border-color:var(--bad)}
+#card .ab.bad:hover{background:rgba(212,84,90,.12);color:var(--bad)}
 #card .lk{position:relative;display:grid;place-items:center;width:38px;min-height:38px;padding:0;border:1px solid var(--line);border-radius:var(--rb);background:var(--panel);color:var(--mute)}
 #card .lk svg{width:18px;height:18px}
 #card .lk.on{background:var(--accs);color:var(--acc);border-color:transparent}
@@ -364,7 +363,7 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   /* iphone zooms the page into any text box under 16px */
   input,select,textarea{font-size:16px!important}
   /* keyboard-only help */
-  #helpB,#hint,#mouseHelp,#card .ab em{display:none!important}
+  #helpB,#hint,#mouseHelp{display:none!important}
   .kb{display:none!important}
   .tt{display:inline!important}
   /* hover lifts get stuck after a tap */
@@ -482,3 +481,5 @@ body.viewing #tmenu,body.starting #tmenu{display:none!important}
 #stage.adding #addB::after{display:none!important}
 /* a toolbar tooltip hides once you press its button: the bar that opens (walk, place, add) would cover all but its top edge */
 [data-tip].nt::after{display:none!important}
+/* style tile labels stay on one line inside the tile */
+#card .sty button{min-width:0}#card .sty button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
