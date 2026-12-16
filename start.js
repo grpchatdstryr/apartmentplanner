@@ -358,7 +358,7 @@ $("plan").onchange=e=>{
 /* the apartment name rides along in backups and share links. it's taken only when yours is still the default
    (or you have no plans yet), so opening a friend's link never renames your apartment */
 const homeOf=txt=>{try{return String(JSON.parse(txt).home||"")}catch(_){return ""}};
-function takeHome(h){h=String(h||"").trim().slice(0,40);if(!h||h===HOME||!(FRESH||HOME==="My apartment"))return false;
+function takeHome(h){h=String(h||"").trim().slice(0,40);if(!h||h===HOME||!(FRESH||isDefHome(HOME)))return false;
   HOME=h;try{localStorage.setItem("apt3d-home",HOME)}catch(e){}if(db&&remoteReady)db.doc("meta/home").set({name:HOME}).catch(()=>{});showHome();return true}
 
 /* open file: goes through the same checker, adds copies */

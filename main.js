@@ -206,8 +206,9 @@ function persist(){
 })();
 
 /* ---------- home name + stats ---------- */
-let HOME="My apartment";try{HOME=localStorage.getItem("apt3d-home")||HOME}catch(e){}
-function showHome(){$("homeN").textContent=HOME;document.title=HOME+" · apartment planner"}
+const HOME_DEF="My Apartment";let HOME=HOME_DEF;try{HOME=localStorage.getItem("apt3d-home")||HOME}catch(e){}
+const isDefHome=h=>/^my apartment$/i.test(String(h||"").trim());   // the old default was "My apartment"
+function showHome(){if(isDefHome(HOME))HOME=HOME_DEF;$("homeN").textContent=HOME;document.title=HOME+" · apartment planner"}
 function editHome(){const i=$("homeI");i.value=HOME;i.hidden=false;$("homeN").hidden=true;i.focus();i.select()}
 function endHome(ok){const i=$("homeI");if(i.hidden)return;if(ok&&i.value.trim()){HOME=i.value.trim().slice(0,40);try{localStorage.setItem("apt3d-home",HOME)}catch(e){}
   if(db&&remoteReady)db.doc("meta/home").set({name:HOME}).catch(()=>{})}i.hidden=true;$("homeN").hidden=false;showHome()}
