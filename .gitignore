@@ -2,6 +2,10 @@
 node_modules/
 *.log
 .env
+.dev.vars
+.wrangler/
+Thumbs.db
+*.swp
 
 # personal plan backups: kept on this mac only, never in git.
 # open one with backup -> open file.

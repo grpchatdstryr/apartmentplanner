@@ -63,7 +63,8 @@ const isMount=f=>/wall tv/i.test(f.n||"");
 const isTop=f=>/monitor|laptop|keyboard|\bmouse\b|desk lamp|desk plant|printer|vase|book stack|candle|bowl|picture frame|table lamp|small plant/i.test(f.n||"");
 function surfaceUnder(f){const cx=f.x+f.w/2,cy=f.y+f.d/2;let e=0;
   plan().furn.forEach(g=>{if(g===f||isTop(g)||isRug(g)||isMount(g)||/chair|stool|lamp|plant/i.test(g.n))return;
-    if(cx>=g.x&&cx<=g.x+g.w&&cy>=g.y&&cy<=g.y+g.d)e=Math.max(e,g.h||1)});return Math.max(e,shelfUnder(cx,cy))}
+    let px=cx,py=cy;if(g.a){const t=-g.a*Math.PI/180,gx=g.x+g.w/2,gy=g.y+g.d/2,c=Math.cos(t),sn=Math.sin(t);px=gx+(cx-gx)*c-(cy-gy)*sn;py=gy+(cx-gx)*sn+(cy-gy)*c}   // turned desk: look in its own frame
+    if(px>=g.x&&px<=g.x+g.w&&py>=g.y&&py<=g.y+g.d)e=Math.max(e,g.h||1)});return Math.max(e,shelfUnder(cx,cy))}
 const ART_CAT=[{n:"mirror",w:2,h:3},{n:"small art",w:1.5,h:2},{n:"medium art",w:2.5,h:3},{n:"large art",w:4,h:3},{n:"wide art",w:5,h:2},
   {n:"wall shelf",t:"shelf",w:3,h:.3,y:4.5},{n:"wall clock",t:"clock",w:1.2,h:1.2,y:6.5},{n:"string lights",t:"lights",w:6,h:.8,y:7}];
 const FRAMES=[["black","#1f1f22"],["white","#f2f0ec"],["oak","#b88a5a"],["walnut","#6b4a33"],["brass","#b89a5a"]];
@@ -358,6 +359,7 @@ const edgeTex=(()=>{const c=document.createElement("canvas");c.width=256;c.heigh
 function clearG(gr){gr.children.slice().forEach(o=>{gr.remove(o);o.traverse(m=>{if(m.geometry&&!KEEPG.has(m.geometry))m.geometry.dispose();if(m.material)m.material.dispose()})})}
 const ROT={B:0,T:Math.PI,L:-Math.PI/2,R:Math.PI/2};
 function edges(f){
+  if(f.a)return[];   // turned pieces don't sit flush on a wall, so no contact strip
   const rm=roomAt(f.x+f.w/2,f.y+f.d/2);if(!rm)return[];
   const L=rm.x+HT,R=rm.x+rm.w-HT,Tp=rm.y+HT,B=rm.y+rm.d-HT,E=.06,out=[];
   if(Math.abs(f.x-L)<E)out.push({s:"L",len:f.d,px:L,pz:f.y+f.d/2});
@@ -1366,7 +1368,7 @@ function setTurn(i,T){const f=plan().furn[i];if(!f)return;T=((Math.round(T)%360)
 let turnLive=null;
 $("card").addEventListener("input",e=>{const t=e.target.dataset.t;if(t!=="turn"||!sel||sel.k!=="furn"||selLocked())return;const f=plan().furn[sel.i],o=furnObjs[sel.i];
   let T=+e.target.value;if(SHIFT)T=Math.round(T/15)*15%360;e.target.value=T;
-  if(!turnLive){snap();turnLive={T0:turnOf(f),r0:o?o.rotation.y:0}}
+  if(!turnLive||turnLive.i!==sel.i||turnLive.o!==o){snap();turnLive={i:sel.i,o,T0:turnOf(f),r0:o?o.rotation.y:0}}   // a rebuild or another piece starts fresh
   if(o){o.rotation.y=turnLive.r0-(T-turnLive.T0)*Math.PI/180;reqS()}
   const n=$("card").querySelector('[data-t="turnN"]');if(n)n.value=T});
 $("card").addEventListener("change",e=>{const t=e.target.dataset.t;if(!t||!sel||sel.k!=="furn"||selLocked())return;

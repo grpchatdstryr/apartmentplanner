@@ -26,7 +26,9 @@ function wkFree(x, y, S = wk.solids) {
   }
   for (const f of plan().furn) {
     if (isRug(f) || isTop(f) || isMount(f)) continue;
-    if (x > f.x - RAD * .7 && x < f.x + f.w + RAD * .7 && y > f.y - RAD * .7 && y < f.y + f.d + RAD * .7) return false;
+    let px = x, py = y;
+    if (f.a) { const t = -tilt(f), cx = f.x + f.w / 2, cy = f.y + f.d / 2, c = Math.cos(t), s = Math.sin(t); px = cx + (x - cx) * c - (y - cy) * s; py = cy + (x - cx) * s + (y - cy) * c }   // turned piece: check in its own frame
+    if (px > f.x - RAD * .7 && px < f.x + f.w + RAD * .7 && py > f.y - RAD * .7 && py < f.y + f.d + RAD * .7) return false;
   }
   return true;
 }
