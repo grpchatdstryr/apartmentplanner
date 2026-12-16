@@ -448,6 +448,13 @@ document.getElementById("mapdock").prepend(og);   // same dock as the mini map: 
   const nx=Math.sin(-head)*-10.5,ny=Math.cos(-head)*-10.5;$("nlab").setAttribute("x",(-nx).toFixed(1));$("nlab").setAttribute("y",(ny+3.5).toFixed(1));
   $("hdot").style.top=`${(100-Math.max(0,Math.min(1,tilt/(Math.PI/2)))*100).toFixed(1)}%`})()}
 
+/* no browser autofill or spelling suggestions in the app's text boxes: old searches from other sites were showing up under
+   the add panel search. boxes made later (the item card, room sizes) get the same when they're first focused */
+{const noAuto=el=>{if(el.dataset.na||/^(range|checkbox|radio|file|color)$/.test(el.type))return;el.dataset.na=1;
+   el.setAttribute("autocomplete","off");el.setAttribute("autocorrect","off");el.setAttribute("autocapitalize","off");el.spellcheck=false;
+   if(!el.name)el.name="apt-"+(el.id||el.dataset.f||el.dataset.d||"field")};   // a name of our own, so the browser has no saved history for it
+ document.querySelectorAll("input,textarea").forEach(noAuto);
+ addEventListener("focusin",e=>{const t=e.target;if(t&&t.matches&&t.matches("input,textarea"))noAuto(t)},true)}
 planUI();
 if(!location.hash.startsWith("#plan=")){if(FRESH)openStart()}else openFromHash();
 if(startEl.hidden){touchTip(2600);try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}   // no start screen (returning visit, share link): still show the finger tip once
