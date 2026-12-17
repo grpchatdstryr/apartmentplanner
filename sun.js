@@ -62,11 +62,10 @@ function sunOn(on) {
     $("wh").value = CH;                                                            // full walls, or light pours in over the top
     $("sunH").value = SUN.hour; $("sunS").value = SUN.season; $("sunN").value = SUN_DIRS[Math.round(((plan().nor || 0) % 360) / 45) % 8];
     $("sunbar").hidden = false; $("sunB").classList.add("on");
-    let lv = false; try { lv = localStorage.getItem("apt3d-sunlive") === "1" } catch (_) { }
-    build(); if (lv) sunLive(true); else sunApply();
-    msg("time of day · set which way the top of your plan faces, then slide the time");
+    build(); sunLive(true);                                                        // always opens at the time right now. the slider takes over until next open
+    msg("time of day · showing right now · slide the time to try another hour");
   } else {
-    sunLive(false, true); $("wh").value = SUN.wh; SUN = null; DARK = 0;
+    sunLive(false); $("wh").value = SUN.wh; SUN = null; DARK = 0;
     sun.position.copy(SUN_HOME.pos); sun.color.setHex(SUN_HOME.col); sun.intensity = SUN_HOME.int;
     hemi.intensity = SUN_HOME.hemi; hemi.color.setHex(SUN_HOME.sky);
     $("sunbar").hidden = true; $("sunB").classList.remove("on");
@@ -104,10 +103,9 @@ function clockNow() {
   return { h, sh: (h - (dst ? 1 : 0) + 24) % 24, day };
 }
 let sunTick = 0;
-function sunLive(on, quiet) {
+function sunLive(on) {
   if (!SUN) return;
   clearInterval(sunTick); sunTick = 0; $("sunNow").classList.toggle("on", !!on);
-  if (!quiet) try { localStorage.setItem("apt3d-sunlive", on ? "1" : "0") } catch (_) { }
   if (!on) { if (SUN.live) { SUN.live = false; delete SUN.day; sunApply() } return }
   sunStop(); SUN.live = true;
   const tick = () => { if (!SUN || !SUN.live) return; const n = clockNow(); SUN.hour = n.sh; SUN.day = n.day;
