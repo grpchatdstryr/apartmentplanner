@@ -502,7 +502,7 @@ const ART_PRICE=a=>a.t==="shelf"?40:a.t==="clock"?30:a.t==="lights"?25:40;
 const inch=v=>Math.round(v*12);
 const sizeIn=f=>`${inch(f.w)}×${inch(f.d)}${inch(f.h||0)>=1?`×${inch(f.h)}`:""} in`;   // a rug has no height worth naming
 const usd=v=>"$"+Math.round(v).toLocaleString("en-US");
-function costRooms(){const p=plan(),R=p.rooms.map(r=>({n:r.n,list:new Map(),tot:0,unk:0})),rest={n:"not in a room",list:new Map(),tot:0,unk:0};
+function costRooms(){const p=plan(),R=p.rooms.map((r,i)=>({n:r.n,ri:i,list:new Map(),tot:0,unk:0})),rest={n:"not in a room",list:new Map(),tot:0,unk:0};
   const add=(i,key,label,size,pr,lk)=>{const g=i<0?rest:R[i],e=g.list.get(key)||{label,size,pr,lk:lk||"",cnt:0};e.cnt++;g.list.set(key,e);if(pr==null)g.unk++;else g.tot+=pr};
   const ri=(x,y)=>p.rooms.findIndex(q=>inRoom(q,x,y));
   (p.furn||[]).forEach(f=>{const pr=priceOf(f);if(pr===0)return;const label=bareName(f.n).toLowerCase(),size=sizeIn(f),lk=looksOf(f);
@@ -519,13 +519,18 @@ function renderCost(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0),unk=G.r
       [...g.list.values()].map(e=>`<div class="ci"><span>${esc(e.label)}${e.cnt>1?` ×${e.cnt}`:""}${e.size||e.lk?` <i>${[e.lk,e.size].filter(Boolean).join(" · ")}</i>`:""}</span><b>${e.pr==null?"?":"~"+usd(e.pr*e.cnt)}</b><a href="${q([e.lk.replace(/ style|, /g," "),e.label,e.size.replace(/×/g," x ")].filter(Boolean).join(" "))}" target="_blank" rel="noopener noreferrer">find</a></div>`).join("")+`</details>`).join("");
   costTag()}
 /* a prompt for any chat ai: the sizes are exact, so it can look for pieces that actually fit */
-function shopPrompt(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0);
-  return `Help me shop for my apartment. Sizes are width × depth × height in inches and they matter: a piece should be within about 1 inch of them, never bigger. Each line also says the color and style I picked; match those as closely as you can, and say when a pick only comes close.
+/* only what the app knows about each piece: name, exact size, color, style, rug pattern, its room (and that room's size), and the
+   app's own rough price. no budget, taste or "renter friendly" words: the app has no setting for those */
+function shopPrompt(){const G=costRooms(),IN=insideOf(plan()).rooms;
+  const room=g=>g.ri!=null&&IN[g.ri]?`${g.n} (room is ${fmtFt(IN[g.ri].w)} × ${fmtFt(IN[g.ri].d)})`:g.n;
+  return `Help me shop for the furniture in my apartment plan. Each line is one piece: its size (width × depth × height, inches), then the color and style I picked, then the app's rough price guess for one.
 
-For each item, suggest 2 real products you are confident are sold now: name, store, price, and a link to the product page. If you can't check current prices or links, say so plainly and give me search terms instead. Don't make up products or links.
-Mid-range quality with good reviews. My rough budget for everything is about ${usd(tot)}; tell me where you'd spend more or save.
+- The size matters most: stay within about 1 inch, never bigger.
+- Match the color and style as closely as you can, and say when a pick only comes close.
+- For each piece, give 2 real products you are confident are sold now: name, store, price, and a link to the product page.
+- If you can't check current prices or links, say so and give search terms instead. Don't make up products or links.
 
-`+G.map(g=>`${g.n}:\n`+[...g.list.values()].map(e=>`- ${e.label}${e.cnt>1?` (×${e.cnt})`:""}${e.size?`, ${e.size}`:""}${e.lk?`, ${e.lk}`:""}`).join("\n")).join("\n\n")}
+`+G.map(g=>`${room(g)}:\n`+[...g.list.values()].map(e=>`- ${e.label}${e.cnt>1?` (×${e.cnt})`:""}${e.size?`, ${e.size}`:""}${e.lk?`, ${e.lk}`:""}${e.pr!=null?`, ~${usd(e.pr)}${e.cnt>1?" each":""}`:""}`).join("\n")).join("\n\n")}
 function oneBox(id){["sizes","shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el&&b!==id)el.hidden=true})}
 $("costB").onclick=()=>{const on=$("costBox").hidden;oneBox("costBox");$("costBox").hidden=!on;if(on)renderCost()};
 $("costX").onclick=()=>$("costBox").hidden=true;
