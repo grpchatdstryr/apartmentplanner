@@ -169,6 +169,7 @@ addEventListener("pagehide",flushLocal);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushLocal()});
 const PEND=new Set();   // plans changed since the last online save (a file can add several at once)
 function persist(){
+  if(typeof afSoon==="function")afSoon();   // auto-save file, when one is linked
   clearTimeout(localT);localT=setTimeout(()=>{localT=null;saveLocal()},250);
   if(!db||!remoteReady)return;
   if(P[cur])PEND.add(cur);dirty=true;status("saving…","busy");clearTimeout(saveT);
@@ -1813,7 +1814,45 @@ function backupName(home,layout,d,ext=".json"){const clean=t=>String(t||"").repl
 $("saveF").onclick=()=>{try{
   const blob=new Blob([JSON.stringify({app:"apt3d",v:1,home:HOME,plans:P},null,1)],{type:"application/json"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download=backupName(HOME,plan().name,new Date());
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("backup file saved")}catch(e){msg("could not save a file here — use copy instead")}};
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("backup file saved");afMark()}catch(e){msg("could not save a file here — use copy instead")}};
+/* ---------- auto-save to a file you pick. apartment planner has no servers: the browser writes straight into your own file.
+   put it in your google drive, onedrive or icloud folder and their sync carries it to your cloud, or on a usb drive, nas or network share.
+   only chrome and edge on a computer can keep writing to a file; everywhere else the backup file and a reminder do the job ---------- */
+var AF_OK=typeof window.showSaveFilePicker==="function"&&!TOUCH;
+var afH=null,afOn=false,afT=null,afAt=0,afBad="";   // var, not let: persist() can run before this line on start
+const afDB=(mode,fn)=>new Promise((ok,no)=>{try{const r=indexedDB.open("apt3d-file",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");
+  r.onsuccess=()=>{const t=r.result.transaction("h",mode),q=fn(t.objectStore("h"));t.oncomplete=()=>{ok(q&&q.result);r.result.close()};t.onerror=()=>no(t.error)};r.onerror=()=>no(r.error)}catch(e){no(e)}});
+function afMark(){try{localStorage.setItem("apt3d-lastbak",String(Date.now()))}catch(e){}afUI()}
+const ago=t=>{const s=(Date.now()-t)/1000;return s<10?"just now":s<60?Math.round(s)+"s ago":s<3600?Math.round(s/60)+" min ago":s<86400?Math.round(s/3600)+" h ago":Math.round(s/86400)+" days ago"};
+async function afWrite(){clearTimeout(afT);afT=null;if(!afH||!afOn)return;
+  try{const w=await afH.createWritable();await w.write(JSON.stringify({app:"apt3d",v:1,home:HOME,plans:P},null,1));await w.close();afAt=Date.now();afBad="";afMark()}
+  catch(e){afOn=false;afBad=e&&e.name==="NotAllowedError"?"paused":"couldn't write";msg(`auto-save stopped: couldn't write to ${afH.name}. click it at the top to try again`,8000);afUI()}}
+function afSoon(){if(afOn){clearTimeout(afT);afT=setTimeout(afWrite,1200)}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&afT)afWrite()});
+async function afLink(){try{
+  const h=await showSaveFilePicker({suggestedName:backupName(HOME,"",new Date(),"").replace(/ - \d\d-\d\d-\d{4}/,"")+" auto-save.json",types:[{description:"apartment planner plans",accept:{"application/json":[".json"]}}]});
+  afH=h;afOn=true;await afDB("readwrite",st=>st.put(h,"file"));await afWrite();if(afOn)msg(`auto-saving to ${h.name}. every change goes into that file`)}catch(e){if(e&&e.name!=="AbortError")msg("couldn't link that file")}afUI()}
+async function afResume(){if(!afH)return;try{if(await afH.requestPermission({mode:"readwrite"})==="granted"){afOn=true;await afWrite()}}catch(e){}afUI()}
+async function afStop(){afOn=false;afH=null;clearTimeout(afT);try{await afDB("readwrite",st=>st.delete("file"))}catch(e){}afUI();msg("auto-save stopped. your file stays where it is")}
+function afUI(){const box=$("afBox"),b=$("afB");if(!box)return;
+  let last=0;try{last=+localStorage.getItem("apt3d-lastbak")||0}catch(e){}
+  const own=`<p class="note" style="margin:0">apartment planner has no servers. your plans live in this browser, and in files you save yourself.</p>`;
+  if(!AF_OK){box.innerHTML=own+`<p style="margin:4px 0 0">chrome and edge on a computer can keep saving into a file you pick. here, save a backup file now and then.</p><p class="note" style="margin:2px 0 0">last backup: ${last?ago(last):"never"}</p>`;b.hidden=true;return}
+  if(!afH)box.innerHTML=`<p style="margin:0">pick a file once and every change saves into it. keep it in your google drive, onedrive or icloud folder and it syncs to your own cloud, or on a usb drive, nas or network share (it has to show up as a folder in the file picker).</p>${own}<div class="row"><button id="afL">link a file…</button></div>`;
+  else box.innerHTML=`<p style="margin:0">${afOn?"saving every change to":"auto-save is paused for"} <b>${esc(afH.name)}</b>${afOn&&afAt?` · saved ${ago(afAt)}`:""}</p>${afOn?"":`<p class="note" style="margin:2px 0 0">the browser asks again after a restart. one click turns it back on.</p>`}${own}<div class="row">${afOn?"":`<button id="afR" class="pri">resume</button>`}<button id="afL">link another file…</button><button id="afS">stop</button></div>`;
+  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};on("afL",afLink);on("afR",afResume);on("afS",afStop);
+  b.hidden=!afH;if(afH){b.textContent=afOn?(afAt?"auto-saved "+ago(afAt):"auto-saving"):"auto-save paused · resume";b.className="afb"+(afOn?"":" warn");
+    b.title=afOn?`every change saves to ${afH.name} (a file you picked)`:`click to keep saving to ${afH.name}`}}
+$("afB").onclick=()=>{if(afH&&!afOn)afResume();else $("backupB").onclick()};
+setInterval(()=>{if(afH&&afOn&&afAt)afUI()},15000);
+(async()=>{if(AF_OK){try{const h=await afDB("readonly",st=>st.get("file"));
+    if(h){afH=h;afOn=await h.queryPermission({mode:"readwrite"})==="granted"}}catch(e){}}
+  afUI();
+  /* no auto-save: a nudge, at most once a week, once you've had plans here a while without a backup */
+  try{const now=Date.now(),first=+localStorage.getItem("apt3d-first")||now,last=+localStorage.getItem("apt3d-lastbak")||0,nud=+localStorage.getItem("apt3d-nudge")||0;
+    if(!localStorage.getItem("apt3d-first"))localStorage.setItem("apt3d-first",String(now));
+    if(!afOn&&now-Math.max(last,first)>14*864e5&&now-nud>7*864e5&&plan().rooms.length){localStorage.setItem("apt3d-nudge",String(now));
+      setTimeout(()=>msg(`last backup: ${last?ago(last):"never"}. export → save file keeps a copy outside this browser`,7000),4000)}}catch(e){}})();
 /* ---------- save picture: a clean png of the 3d view, named like the backups ----------
    drawn once at up to 4k with the same camera. tape lines, door warnings, hover and the selection tint are left out,
    and the page color goes behind it (the 3d canvas itself is see-through) */

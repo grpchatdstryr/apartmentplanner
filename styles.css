@@ -625,3 +625,9 @@ body.viewing #mlist,body.walking #mlist,body.starting #mlist{display:none!import
   #tools .tb.addb{padding:0 12px 0 8px}
   .tb.wl input{width:64px}
 }
+
+/* auto-save file chip, top bar */
+.afb{border:0;background:var(--accs);color:var(--acc);border-radius:999px;font-size:12.5px;font-weight:600;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.afb.warn{background:color-mix(in srgb,#e8a33a 22%,transparent);color:light-dark(#8a5a10,#f0c070)}
+#afBox .row{margin-top:6px}
+body.starting #afB{display:none}
