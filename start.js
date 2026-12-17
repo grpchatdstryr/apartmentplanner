@@ -105,6 +105,7 @@ ONLY THE FLOOR PLAN
 
 UNITS AND COORDINATES
 - Feet, as numbers with up to 2 decimals. Turn inches into decimals: 1″=.08 2″=.17 3″=.25 4″=.33 5″=.42 6″=.5 7″=.58 8″=.67 9″=.75 10″=.83 11″=.92. Example: 11'7" = 11.58.
+- Metric sizes (like 3.53 m or 353 cm): feet = meters × 3.28084, with 4 decimals. Example: 3.53 m = 11.5814. Don't round them to inches.
 - Origin (0,0) is the TOP-LEFT corner of the whole unit. x grows to the RIGHT, y grows DOWN.
 - Keep the picture's orientation: top of the picture = small y. Do not rotate or mirror it.
 
@@ -184,7 +185,7 @@ MY APARTMENT
 
 /* ---------- auto-fix for ai layouts: snap small gaps, move to 0,0, put doors on real walls ---------- */
 function fixLayout(p){
-  const R=p.rooms,fixed=[],q=v=>Math.round(v*12)/12;   // to the inch
+  const R=p.rooms,fixed=[],q=v=>MET?Math.round(v*CM)/CM:Math.round(v*12)/12;   // to the inch, or the cm in metric
   R.forEach(r=>{r.x=q(r.x);r.y=q(r.y);r.w=Math.max(1,q(r.w));r.d=Math.max(1,q(r.d))});
   // line up edges that are almost touching: group nearby edge values, move every member onto one shared line
   const snap=axis=>{const a=axis?"y":"x",z=axis?"d":"w",E=[];
@@ -276,7 +277,7 @@ startEl.innerHTML=`
   <div id="stTpl" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>pick a template</h2><p class="note">a starting shape. drag walls and change sizes after.</p></div></div>
     <div class="stg">${Object.entries(TEMPLATES).map(([k,t])=>{const p=t.make();const a=p.rooms.reduce((n,r)=>n+ISZ(r.w)*ISZ(r.d),0);
-      return `<button class="stc tp" data-tpl="${k}"><span class="stm">${planSvg(p)}</span><b>${esc(t.label)}</b><span>${esc(t.sub)}</span><em>${Math.round(a)} sq ft · ${p.rooms.length} room${p.rooms.length>1?"s":""}</em></button>`}).join("")}</div>
+      return `<button class="stc tp" data-tpl="${k}"><span class="stm">${planSvg(p)}</span><b>${esc(t.label)}</b><span>${esc(t.sub)}</span><em>${fmtArea(a)} · ${p.rooms.length} room${p.rooms.length>1?"s":""}</em></button>`}).join("")}</div>
   </div>
   <div id="stAi" class="stp" hidden>
     <div class="sth"><button class="stb" data-go="home" aria-label="back">←</button><div><h2>set up with ai</h2><p class="note">your ai draws the walls and doors. you add the furniture.</p></div></div>
@@ -501,7 +502,7 @@ function looksOf(f){const n=String(f.n||"").toLowerCase(),fam=palOf(f),out=[];
   return out.join(", ")}
 const ART_PRICE=a=>a.t==="shelf"?40:a.t==="clock"?30:a.t==="lights"?25:40;
 const inch=v=>Math.round(v*12);
-const sizeIn=f=>`${inch(f.w)}×${inch(f.d)}${inch(f.h||0)>=1?`×${inch(f.h)}`:""} in`;   // a rug has no height worth naming
+const cmR=v=>Math.round(v*CM),sizeIn=f=>MET?`${cmR(f.w)}×${cmR(f.d)}${cmR(f.h||0)>=1?`×${cmR(f.h)}`:""} cm`:`${inch(f.w)}×${inch(f.d)}${inch(f.h||0)>=1?`×${inch(f.h)}`:""} in`;   // a rug has no height worth naming
 const usd=v=>"$"+Math.round(v).toLocaleString("en-US");
 function costRooms(){const p=plan(),R=p.rooms.map((r,i)=>({n:r.n,ri:i,list:new Map(),tot:0,unk:0})),rest={n:"not in a room",list:new Map(),tot:0,unk:0};
   const add=(i,key,label,size,pr,lk)=>{const g=i<0?rest:R[i],e=g.list.get(key)||{label,size,pr,lk:lk||"",cnt:0};e.cnt++;g.list.set(key,e);if(pr==null)g.unk++;else g.tot+=pr};
@@ -510,7 +511,7 @@ function costRooms(){const p=plan(),R=p.rooms.map((r,i)=>({n:r.n,ri:i,list:new M
     add(ri(f.x+f.w/2,f.y+f.d/2),label+"|"+size+"|"+lk+"|"+pr,label,size,pr,lk)});
   (p.art||[]).forEach(a=>{const h=a.o==="h",sd=a.side||1,i=h?ri(a.c,a.k+sd*.3):ri(a.k+sd*.3,a.c),lab=a.t?(a.t==="lights"?"string lights":a.t):"framed art",
       lk=a.t?"":(a.frame||"")+" frame";
-    add(i,"art|"+lab+"|"+lk,lab,a.t?"":`${inch(a.w)}×${inch(a.h)} in`,ART_PRICE(a),lk)});
+    add(i,"art|"+lab+"|"+lk,lab,a.t?"":MET?`${cmR(a.w)}×${cmR(a.h)} cm`:`${inch(a.w)}×${inch(a.h)} in`,ART_PRICE(a),lk)});
   return [...R,rest].filter(g=>g.list.size)}
 function costTag(){const t=$("costT");if(!t)return;const tot=costRooms().reduce((s,g)=>s+g.tot,0);t.textContent=tot?"~"+usd(tot):"cost"}
 function renderCost(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0),unk=G.reduce((s,g)=>s+g.unk,0);
@@ -524,9 +525,9 @@ function renderCost(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0),unk=G.r
    app's own rough price. no budget, taste or "renter friendly" words: the app has no setting for those */
 function shopPrompt(){const G=costRooms(),IN=insideOf(plan()).rooms;
   const room=g=>g.ri!=null&&IN[g.ri]?`${g.n} (room is ${fmtFt(IN[g.ri].w)} × ${fmtFt(IN[g.ri].d)})`:g.n;
-  return `Help me shop for the furniture in my apartment plan. Each line is one piece: its size (width × depth × height, inches), then the color and style I picked, then the app's rough price guess for one.
+  return `Help me shop for the furniture in my apartment plan. Each line is one piece: its size (width × depth × height, ${MET?"cm":"inches"}), then the color and style I picked, then the app's rough price guess for one.
 
-- The size matters most: stay within about 1 inch, never bigger.
+- The size matters most: stay within about ${MET?"2 cm":"1 inch"}, never bigger.
 - Match the color and style as closely as you can, and say when a pick only comes close.
 - For each piece, give 2 real products you are confident are sold now: name, store, price, and a link to the product page.
 - If you can't check current prices or links, say so and give search terms instead. Don't make up products or links.
@@ -572,7 +573,7 @@ ${note.trim()||"(I didn't say. Check that every row and column of rooms adds up 
 If I attached a picture of the floor plan, trust its printed sizes over the JSON below.
 
 ROOM SIZES NOW (inside, wall to wall)
-${L.rooms.map(r=>`- ${r.n}: ${fmtFt(r.w)} wide × ${fmtFt(r.d)} deep`).join("\n")}
+${L.rooms.map(r=>`- ${r.n}: ${fmtImp(r.w)} wide × ${fmtImp(r.d)} deep`).join("\n")}
 
 Change ONLY what my note is about, plus anything that must move with it so rooms still touch and never overlap. Keep every other number exactly as it is. Keep every name the same. Keep the windows ("t": "window", same fields as doors) on their walls, and move one only if its wall moves.
 

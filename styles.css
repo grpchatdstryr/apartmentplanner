@@ -152,7 +152,10 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 .useg{display:inline-flex;gap:2px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:2px;margin-top:10px}
 .useg button{min-height:26px;padding:0 9px;border:0;border-radius:7px;font-size:12px;background:none;color:var(--mute)}
 .useg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.useg.wside{margin:0 0 8px}.useg button.acc{color:var(--ink);font-weight:600}   /* walls that have their own color */
+.useg.wside{margin:0 0 8px}
+#szU{margin:0 0 0 auto}                                  /* ft or m, next to done */
+.usys{margin:10px 0 0 6px;min-height:28px;padding:0 9px;border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.usys:hover{color:var(--ink)}.useg button.acc{color:var(--ink);font-weight:600}   /* walls that have their own color */
 #card .ch{margin:10px 0 6px;font-size:12px;font-weight:600;color:var(--mute)}
 #card .sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #card .sw button{height:54px;min-height:0;padding:0;border-radius:10px;border:2px solid transparent;background-size:cover;background-blend-mode:multiply;display:flex;align-items:end;overflow:hidden}

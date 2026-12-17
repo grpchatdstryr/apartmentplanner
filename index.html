@@ -102,7 +102,7 @@
     <div class="hh"><h3>shortcuts</h3><button id="helpX" class="tb" aria-label="close">✕</button></div>
     <div class="hg">
       <div><h4>keys</h4>
-        <p><kbd>a</kbd> add things</p><p><kbd>m</kbd> measure</p><p><kbd>g</kbd> 1 ft grid</p><p><kbd>v</kbd> view mode</p><p><kbd>p</kbd> save a picture</p><p><kbd>k</kbd> walk through</p><p><kbd>r</kbd> rotate selected</p><p><kbd>l</kbd> lock / unlock</p><p><kbd>d</kbd> duplicate</p><p><kbd>c</kbd> next color</p><p><kbd>tab</kbd> next item</p><p><kbd>←↑↓→</kbd> nudge 1″ (<kbd>shift</kbd> 6″)</p>
+        <p><kbd>a</kbd> add things</p><p><kbd>m</kbd> measure</p><p><kbd>g</kbd> grid</p><p><kbd>u</kbd> feet or metric</p><p><kbd>v</kbd> view mode</p><p><kbd>p</kbd> save a picture</p><p><kbd>k</kbd> walk through</p><p><kbd>r</kbd> rotate selected</p><p><kbd>l</kbd> lock / unlock</p><p><kbd>d</kbd> duplicate</p><p><kbd>c</kbd> next color</p><p><kbd>tab</kbd> next item</p><p><kbd>←↑↓→</kbd> nudge 1″ (<kbd>shift</kbd> 6″)</p>
         <p><kbd>delete</kbd> remove selected</p><p><kbd>ctrl</kbd>+<kbd>z</kbd> undo · <kbd>ctrl</kbd>+<kbd>shift</kbd>+<kbd>z</kbd> redo</p><p><kbd>esc</kbd> close / cancel</p><p><kbd>?</kbd> this sheet</p></div>
       <div><h4>mouse</h4>
         <p><b>drag empty space</b> spin</p><p><b>right-drag</b> slide view</p><p><b>scroll</b> zoom</p><p><b>click</b> select & edit</p>
@@ -123,8 +123,8 @@
   </aside>
 
   <aside id="sizes" hidden>
-    <div class="hd"><h2>room sizes</h2><button id="sizesX">done</button></div>
-    <p class="note">all in feet, inside the room, wall to wall. untick lock to change a room.</p>
+    <div class="hd"><h2>room sizes</h2><div class="useg" id="szU" role="group" aria-label="units"><button data-v="ft">ft</button><button data-v="m">m</button></div><button id="sizesX">done</button></div>
+    <p class="note" id="szNote">all in feet, inside the room, wall to wall. untick lock to change a room.</p>
     <p class="note" id="toIn" hidden><button type="button">sizes are wall to wall</button> this plan is from before sizes meant inside the room, so each room is 2.4″ small. tap to fix.</p>
     <div id="rb" class="rooms"></div>
     <div class="row"><button id="addR">+ room</button><button id="reset">reset to the 1 bed template</button></div>
