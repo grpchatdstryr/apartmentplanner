@@ -54,13 +54,14 @@ const CATALOG=[
   ["desk with hutch",4.5,2,2.5,"#b88a5a","hutch"],["bunk bed",3.4,6.6,5.6,"#6c7a8c","bunk"],["chaise sectional",8.5,5.5,2.8,"#9aa3ad","chaise"],
   ["round rug",6,6,.05,"#d8cfc0","round"],["runner rug",2.5,8,.05,"#8aa0b8","runner"],
   ["vase",.45,.45,1.5,"#e9e4da"],["book stack",.8,.6,.35,"#2f3e5c"],["candles",.6,.35,.55,"#efe8da"],["bowl",.9,.9,.3,"#b8735a"],
-  ["picture frame",.6,.15,.75,"#1f1f22"],["table lamp",1.1,1.1,2.1,"#e9e4da"],["small plant",.6,.6,1.1,"#4d7a52","succulent"]
+  ["picture frame",.6,.15,.75,"#1f1f22"],["table lamp",1.1,1.1,2.1,"#e9e4da"],["small plant",.6,.6,1.1,"#4d7a52","succulent"],
+  ["tray",1.2,.7,.1,"#8a6a4a"],["speaker",.4,.4,.65,"#4a4c52"],["mug",.3,.3,.33,"#e9e4da"],["floor basket",1.4,1.4,1.4,"#c8a878"],["blanket ladder",1.7,.6,5.4,"#b88a5a"]
 ].map(([n,w,d,h,c,s])=>s?{n,w,d,h,c,s}:{n,w,d,h,c});
 const SEAT=/chair|stool/i,SURF=/table|desk|counter|peninsula|island|bar(?! stool)/i;
 const tuck=(a,b)=>(SEAT.test(a.n)&&SURF.test(b.n)&&!SEAT.test(b.n))||(SEAT.test(b.n)&&SURF.test(a.n)&&!SEAT.test(a.n));
 /* hung on the wall above other things: never overlaps, blocks doors or walking, no floor shadow */
 const isMount=f=>/wall tv/i.test(f.n||"");
-const isTop=f=>/monitor|laptop|keyboard|\bmouse\b|desk lamp|desk plant|printer|vase|book stack|candle|bowl|picture frame|table lamp|small plant/i.test(f.n||"");
+const isTop=f=>/monitor|laptop|keyboard|\bmouse\b|desk lamp|desk plant|printer|vase|book stack|candle|bowl|picture frame|table lamp|small plant|\btray\b|speaker|\bmug\b/i.test(f.n||"");
 function surfaceUnder(f){const cx=f.x+f.w/2,cy=f.y+f.d/2;let e=0;
   plan().furn.forEach(g=>{if(g===f||isTop(g)||isRug(g)||isMount(g)||/chair|stool|lamp|plant/i.test(g.n))return;
     let px=cx,py=cy;if(g.a){const t=-g.a*Math.PI/180,gx=g.x+g.w/2,gy=g.y+g.d/2,c=Math.cos(t),sn=Math.sin(t);px=gx+(cx-gx)*c-(cy-gy)*sn;py=gy+(cx-gx)*sn+(cy-gy)*c}   // turned desk: look in its own frame
@@ -110,6 +111,7 @@ function expandPlan(p){
   p.iw=1;return p}
 
 let FRESH=false;
+let GRP=new Set();   // shift-click: more pieces picked together. sel stays the one the card shows; dragging any of them moves all
 let P={},cur="",sel=null,hist=[],redo=[],redoBak=null,dirty=false,drag=null;
 try{const s=JSON.parse(localStorage.getItem("apt3d-v3"));if(s&&s.P){P=s.P;cur=s.cur}}catch(e){}
 if(!Object.keys(P).length){
@@ -209,7 +211,9 @@ function persist(){
 /* ---------- home name + stats ---------- */
 const HOME_DEF="My Apartment";let HOME=HOME_DEF;try{HOME=localStorage.getItem("apt3d-home")||HOME}catch(e){}
 const isDefHome=h=>/^my apartment$/i.test(String(h||"").trim());   // the old default was "My apartment"
-function showHome(){if(isDefHome(HOME))HOME=HOME_DEF;$("homeN").textContent=HOME;document.title=HOME+" · apartment planner"}
+function showHome(){if(isDefHome(HOME))HOME=HOME_DEF;$("homeN").textContent=HOME;setTitle()}
+/* browser tab: place · open plan (falls back to the site name before a plan exists) */
+function setTitle(){let n="";try{n=P&&P[cur]?bareName(plan().name):""}catch(e){}document.title=(HOME||HOME_DEF)+" · "+(n||"apartment planner")}
 function editHome(){const i=$("homeI");i.value=HOME;i.hidden=false;$("homeN").hidden=true;i.focus();i.select()}
 function endHome(ok){const i=$("homeI");if(i.hidden)return;if(ok&&i.value.trim()){HOME=i.value.trim().slice(0,40);try{localStorage.setItem("apt3d-home",HOME)}catch(e){}
   if(db&&remoteReady)db.doc("meta/home").set({name:HOME}).catch(()=>{})}i.hidden=true;$("homeN").hidden=false;showHome()}
@@ -223,7 +227,7 @@ showHome();
 /* ---------- plan picker ---------- */
 function planUI(){
   $("plan").innerHTML=Object.entries(P).map(([id,p])=>`<option value="${esc(id)}"${id===cur?" selected":""}>${esc(p.name)}</option>`).join("");
-  $("plan").title=`plan: ${plan().name}. pick another layout of this apartment`;
+  $("plan").title=`plan: ${plan().name}. pick another layout of this apartment`;setTitle();
 }
 $("plan").onchange=e=>{cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
 function persistLocal(){clearTimeout(localT);localT=null;saveLocal()}
@@ -260,6 +264,7 @@ let lowRes=false,lastMove=0,MOVE_DPR=Math.min(1.25,FULL_DPR),emaDt=16,lastT=0;re
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 let GRID=false;try{GRID=localStorage.getItem("apt3d-grid")==="1"}catch(e){}
+let HOVL=null,MSIG="";   // measure list: hovered line, last drawn list
 let VIEW=false,WALK=false,hov=null,hovSaved=[],hovPend=null;const showLabels=()=>WALK?false:$("lbl").checked;
 let needs=true;const req=()=>{needs=true},reqS=()=>{needs=true;renderer.shadowMap.needsUpdate=true};
 view.appendChild(renderer.domElement);$("load").remove();
@@ -457,10 +462,15 @@ function bounds(){
 /* lamps: the first 4 light the room from a reused pool. DARK (0 day to 1 night, set by the time of day view) turns them
    and every shade, bulb and flame up at night. only numbers change: no new lights, no shader rebuilds */
 const LAMPS=[];let GLOWS=[],DARK=0;
-function lightLamps(){group.updateMatrixWorld(true);const pts=[],gm=new Set();group.traverse(o=>{if(o.userData.lamp&&pts.length<4)pts.push(o.getWorldPosition(new THREE.Vector3()));if(o.material&&o.material.userData&&o.material.userData.glow!=null)gm.add(o.material)});
-  while(LAMPS.length<pts.length){const l=new THREE.PointLight(0xffd39a,0,16,2);LAMPS.push(l);scene.add(l)}  // pool only grows: no recompiles after
-  LAMPS.forEach((l,i)=>{if(pts[i])l.position.copy(pts[i]);l.userData.on=!!pts[i]});GLOWS=[...gm];lampLevel()}
-function lampLevel(){LAMPS.forEach(l=>{l.intensity=l.userData.on?.55+.85*DARK:0;l.distance=16-4*DARK});GLOWS.forEach(m=>{m.emissiveIntensity=m.userData.glow*(1+.9*DARK)})}
+let LPTS=[];
+function lightLamps(){group.updateMatrixWorld(true);const pts=[],gm=new Set();group.traverse(o=>{if(o.userData.lamp)pts.push(o.getWorldPosition(new THREE.Vector3()));if(o.material&&o.material.userData&&o.material.userData.glow!=null)gm.add(o.material)});
+  while(LAMPS.length<Math.min(4,pts.length)){const l=new THREE.PointLight(0xffd39a,0,16,2);LAMPS.push(l);scene.add(l)}  // pool only grows: no recompiles after
+  LPTS=pts;GLOWS=[...gm];pickLamps()}
+/* more than 4 lamps: the 4 real lights go to the lamps nearest where you're looking (rechecked when the camera stops), the rest still glow */
+function pickLamps(){const c=WALK?cam.position:ctl.target,o=LPTS.map((p,k)=>[p.distanceToSquared(c),k]).sort((a,b)=>a[0]-b[0]);
+  LAMPS.forEach((l,i)=>{const h=o[i];if(h)l.position.copy(LPTS[h[1]]);l.userData.on=!!h});lampLevel()}
+ctl.addEventListener("end",()=>{if(LPTS.length>4){pickLamps();needs=true}});setInterval(()=>{if(WALK&&LPTS.length>4){pickLamps();needs=true}},900);
+function lampLevel(){LAMPS.forEach(l=>{l.intensity=l.userData.on?.55+.85*DARK:0;l.distance=16-4*DARK});GLOWS.forEach(m=>{m.emissiveIntensity=m.userData.glow*(1+.9*DARK)});POOLM.opacity=.1+.4*DARK;HALOM.opacity=.28+.5*DARK;STRIPM.opacity=.06+.3*DARK}
 /* many edits a frame (typing a name, scrolling a size, dragging the color picker): rebuild once, on the next frame */
 let buildRaf=0;
 function buildSoon(){if(!buildRaf)buildRaf=requestAnimationFrame(()=>{buildRaf=0;build()})}
@@ -578,11 +588,12 @@ function build(){
       feetUV(me,b-a,h);me.receiveShadow=true;group.add(me);
       const w=r.w||{};WMESH.push({me,y0:r.y0,y1:r.y1,h,tr:w.tr,max:w.max,vis:w.vis})})))}
   furnObjs=[];
+  if(!sel||sel.k!=="furn")GRP.clear();else{GRP.forEach(j=>{if(!p.furn[j])GRP.delete(j)});if(GRP.size<2)GRP.clear()}
   p.furn.forEach((f,i)=>{
-    ST={on:!VIEW&&!!(sel&&sel.k==="furn"&&sel.i===i),bad:!VIEW&&BAD_SET.has(i)};
+    ST={on:!VIEW&&(!!(sel&&sel.k==="furn"&&sel.i===i)||GRP.has(i)),bad:!VIEW&&BAD_SET.has(i)};
     if(isTop(f))f.e=surfaceUnder(f);
     const nn=String(f.n).toLowerCase();BOXR=/crib|coat rack|cat tree|treadmill|bar cart|shoe rack/.test(nn)?0:/bed|couch|sofa|loveseat|chair|bean|pillow|ottoman/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
-    const g=piece(f,i);BOXR=0;if(ST.on)selCage(g,ST.bad);g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);if(f.a)g.rotation.y=-tilt(f);group.add(g);furnObjs[i]=g;
+    const g=piece(f,i);BOXR=0;if(ST.on)selCage(g,ST.bad);g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);if(f.a)g.rotation.y-=tilt(f);group.add(g);furnObjs[i]=g;
   });
   ST={on:false,bad:false};
   artGroup=new THREE.Group();group.add(artGroup);drawAllArt();
@@ -810,10 +821,16 @@ cv.addEventListener("pointerdown",e=>{
     if(!(sel&&sel.k==="open"&&sel.i===i)){sel={k:"open",i};build();renderCard()}
     return;
   }
+  if(e.shiftKey&&hit&&hit.object.userData.k==="furn"){const i=hit.object.userData.i;down=null;
+    if(locked("furn",plan().furn[i])){msg("it's locked — unlock it to move it with others");return}
+    if(sel&&sel.k==="furn"&&!GRP.size)GRP.add(sel.i);
+    if(GRP.has(i)){GRP.delete(i);if(sel&&sel.i===i){const r=[...GRP];sel=r.length?{k:"furn",i:r[r.length-1]}:null}}else{GRP.add(i);sel={k:"furn",i}}
+    if(GRP.size<2)GRP.clear();build();renderCard();msg(GRP.size?`${GRP.size} pieces picked · drag any one to move them all`:"one piece picked");return}
   if(hit&&hit.object.userData.k==="furn"&&grab("furn",hit.object.userData.i)&&!locked("furn",plan().furn[hit.object.userData.i])){
     const i=hit.object.userData.i,f=plan().furn[i],fp=floorAt(e);
     if(!fp)return;
-    snap();drag={i,ox:fp.x-f.x,oy:fp.y-f.y,moved:false};
+    if(!GRP.has(i))GRP.clear();
+    snap();drag={i,ox:fp.x-f.x,oy:fp.y-f.y,moved:false,x0:f.x,y0:f.y,grp:[...GRP].filter(j=>j!==i).map(j=>({j,x:plan().furn[j].x,y:plan().furn[j].y}))};
     ctl.enabled=false;cv.setPointerCapture(e.pointerId);view.className="drag";
     if(!(sel&&sel.k==="furn"&&sel.i===i)){sel={k:"furn",i};build();renderCard()}
   }
@@ -835,7 +852,11 @@ cv.addEventListener("pointermove",e=>{
   else if(e.shiftKey){const [ax,ay]=wallClamp(f,Math.round(fp.x-drag.ox),Math.round(fp.y-drag.oy));f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}   // shift = whole feet
   else snapItem(f,fp.x-drag.ox,fp.y-drag.oy);
   if(f.x===x0&&f.y===y0)return;   // same snapped spot: no new contact shadows, no shadow map redraw
-  drag.moved=true;moveObj(drag.i);clrDraw(drag.i);
+  drag.moved=true;
+  if(drag.grp&&drag.grp.length){const dx=f.x-drag.x0,dy=f.y-drag.y0;   // the others keep their spacing: same step as the piece under the mouse
+    drag.grp.forEach(m=>{const g=plan().furn[m.j],o=furnObjs[m.j];if(!g)return;const [ax,ay]=wallClamp(g,m.x+dx,m.y+dy);g.x=+ax.toFixed(3);g.y=+ay.toFixed(3);
+      if(isTop(g))g.e=surfaceUnder(g);if(o){o.position.y=FLOOR+(g.e||0);glideTo(o,g.x-BC.cx+g.w/2,g.y-BC.cy+g.d/2)}})}
+  moveObj(drag.i);clrDraw(drag.i);
 });
 cv.addEventListener("pointerup",e=>{
   if(!e.isPrimary)return;
@@ -845,7 +866,7 @@ cv.addEventListener("pointerup",e=>{
   if(MODE){if(down&&!moved)modeClick(e);down=null;return}
   if(drag){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
     if(d.moved&&moved){persist();build();renderCard()}else{hist.pop();if(redoBak)redo=redoBak;updUR()}down=null;return}
-  if(down&&!moved){aim(e);const hit=ray.intersectObjects(group.children,true).find(h=>h.object.userData.k);
+  if(down&&!moved){aim(e);const hit=ray.intersectObjects(group.children,true).find(h=>h.object.userData.k);GRP.clear();
     sel=hit?{k:hit.object.userData.k,i:hit.object.userData.i}:null;build();renderCard();renderSizes()}
   down=null;
 });
@@ -873,7 +894,7 @@ function placeArt(a,along){
 }
 function setMode(m,keep){
   MODE=keep?m:MODE===m?null:m;mPend=null;mHover=null;mLaser=null;
-  if(MODE!=="measure"){if(mLines.length&&!TIPPED){TIPPED=1;msg("unpinned tape lines cleared · tap a line's size and pin it to keep it")}mLines=[];tmClose()}
+  if(MODE!=="measure"){mLines=[];HOVL=null;tmClose()}
   $("mKind").hidden=MODE!=="measure";$("mKind").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===MKIND));
   $("mMeas").classList.toggle("on",MODE==="measure");
   $("mode").hidden=!MODE;view.className=MODE?"place":"grab";
@@ -1025,7 +1046,7 @@ const wallN=w=>w.o==="h"?new THREE.Vector3(0,0,w.s):new THREE.Vector3(w.s,0,0);
 const tLen=L=>L.w?Math.hypot(wAl(L.b,L.w)-wAl(L.a,L.w),(L.b.h||0)-(L.a.h||0)):Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y);
 const sameFace=(a,b)=>a&&b&&a.o===b.o&&Math.abs(a.k-b.k)<.01&&a.s===b.s;
 function wallTapeHit(q){let best=null,bd=.16;   // a click on a wall tape's band, away from its ends
-  pins().concat(mLines).forEach(L=>{if(!sameFace(L.w,q.w))return;const ax=wAl(L.a,L.w),ay=L.a.h||0,dx=wAl(L.b,L.w)-ax,dy=(L.b.h||0)-ay,l2=dx*dx+dy*dy;if(l2<.01)return;
+  pins().concat(mLines).forEach(L=>{if(L.off||!sameFace(L.w,q.w))return;const ax=wAl(L.a,L.w),ay=L.a.h||0,dx=wAl(L.b,L.w)-ax,dy=(L.b.h||0)-ay,l2=dx*dx+dy*dy;if(l2<.01)return;
     const t=((q.al-ax)*dx+(q.h-ay)*dy)/l2,len=Math.sqrt(l2);if(t*len<.3||(1-t)*len<.3)return;
     const d=Math.hypot(q.al-ax-t*dx,q.h-ay-t*dy);if(d<bd){bd=d;best=L}});return best}
 const wPlain=q=>({x:q.x,y:q.y,h:q.h,snap:q.snap||undefined});
@@ -1048,17 +1069,17 @@ function modeMove(e){
   ghost.position.set((d.o==="h"?d.c:d.k)-BC.cx,FLOOR+h/2,(d.o==="h"?d.k:d.c)-BC.cy);scene.add(ghost);req();
 }
 function modeClick(e){
-  if(MODE==="measure"&&MKIND==="laser"){const fp=floorAt(e),hit=fp&&tapeHit(fp);if(hit){tmOpen(hit);return}tmClose();const L=fp?laserAt(fp):[];
+  if(MODE==="measure"&&MKIND==="laser"){const fp=floorAt(e),hit=fp&&tapeHit(fp);if(hit){tapeTap(hit);return}tmClose();const L=fp?laserAt(fp):[];
     if(!L.length){msg(TOUCH?"tap inside a room":"click inside a room");return}
-    mLines.push(...L);mLaser=null;clearBtn();drawMeasures();return}
+    addLines(L,true);mLaser=null;return}
   if(MODE==="measure"&&MKIND==="wall"){
-    if(!mPend){const q=wallPt(e);if(!q){tmClose();msg(TOUCH?"tap a wall":"point at a wall");return}const hit=wallTapeHit(q);if(hit){tmOpen(hit);return}tmClose();mPend={a:wPlain(q),b:wPlain(q),w:q.w,q:{...q},q2:q};mHover=null}
-    else{const q=wallPt(e,mPend.q,e.shiftKey)||mPend.q2,L={a:mPend.a,b:wPlain(q),w:{...mPend.w}};if(tLen(L)>.05){mLines.push(L);clearBtn()}mPend=null}
+    if(!mPend){const q=wallPt(e);if(!q){tmClose();msg(TOUCH?"tap a wall":"point at a wall");return}const hit=wallTapeHit(q);if(hit){tapeTap(hit);return}tmClose();mPend={a:wPlain(q),b:wPlain(q),w:q.w,q:{...q},q2:q};mHover=null}
+    else{const q=wallPt(e,mPend.q,e.shiftKey)||mPend.q2,L={a:mPend.a,b:wPlain(q),w:{...mPend.w}};mPend=null;if(tLen(L)>.05)addLines([L])}
     drawMeasures();return}
   const fp=hitAt(e);if(!fp)return;
   if(MODE==="measure"){
-    if(!mPend){const hit=tapeHit(fp);if(hit){tmOpen(hit);return}tmClose();const p=measPt(fp);mPend={a:p,b:p};mHover=null}
-    else{const p=measPt(fp,mPend.a,e.shiftKey);if(Math.hypot(p.x-mPend.a.x,p.y-mPend.a.y)>.05){mLines.push({a:mPend.a,b:p});clearBtn()}mPend=null}
+    if(!mPend){const hit=tapeHit(fp);if(hit){tapeTap(hit);return}tmClose();const p=measPt(fp);mPend={a:p,b:p};mHover=null}
+    else{const p=measPt(fp,mPend.a,e.shiftKey);const a=mPend.a;mPend=null;if(Math.hypot(p.x-a.x,p.y-a.y)>.05)addLines([{a,b:p}])}
     drawMeasures();return}
   const d=placeAt(fp);if(!d){msg(TOUCH?"tap closer to a wall":"click closer to a wall");return}
   snap();plan().open.push(d);sel={k:"open",i:plan().open.length-1};persist();dropGhost();
@@ -1086,6 +1107,7 @@ function bbTrim(p,dx,dy){let t=0;
 const MTICK=new THREE.MeshBasicMaterial({color:0x1d1a10,transparent:true,opacity:.72,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   MHOOK=new THREE.MeshBasicMaterial({color:0x8d9198,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   MEDGE=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.14,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
+  MGLOW=new THREE.MeshBasicMaterial({color:0x7fa8d8,transparent:true,opacity:.55,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
   TAPEN=new Map(),TAPENG=new THREE.PlaneGeometry(.26,.13),TAPENGW=new THREE.PlaneGeometry(.26,.13);TAPENG.rotateX(-Math.PI/2);KEEPG.add(TAPENG);KEEPG.add(TAPENGW);
 function tapeNum(t){let m=TAPEN.get(t);if(m)return m;
   const c=document.createElement("canvas");c.width=96;c.height=48;const g=c.getContext("2d");
@@ -1094,13 +1116,13 @@ function tapeNum(t){let m=TAPEN.get(t);if(m)return m;
   m=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});TAPEN.set(t,m);return m}
 /* t0, t1: how much of each end to leave undrawn (the baseboard). ticks still count from A, so inches stay true */
 /* N: the surface the tape lies on (up for the floor, the wall's face direction for wall tape) */
-function mTape(A,B,live,c,t0=0,t1=0,N=null){
+function mTape(A,B,live,c,t0=0,t1=0,N=null,hi=false){
   const d=B.clone().sub(A),len=d.length();if(len<1e-4)return [];d.normalize();const n=N?d.clone().cross(N).normalize():new THREE.Vector3(-d.z,0,d.x),w=.13,band=[],edge=[],tick=[],hook=[],out=[];
   if(t0+t1>len-.02)t0=t1=0;const e0=t0,e1=len-t1;
   const quad=(arr,a,b,h0,h1)=>{const q=[a.clone().addScaledVector(n,h0),a.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h1),b.clone().addScaledVector(n,h0)];[0,1,2,0,2,3].forEach(j=>arr.push(q[j].x,q[j].y,q[j].z))};
   const at=t=>A.clone().addScaledVector(d,t);
   quad(band,at(e0),at(e1),-w,w);
-  quad(edge,at(e0-.01),at(e1+.01),-w-.012,w+.012);                              // faint soft edge, so the tape reads on light floors
+  quad(edge,at(e0-.01),at(e1+.01),-w-(hi?.07:.012),w+(hi?.07:.012));            // faint soft edge, so the tape reads on light floors. hovered in the list: a wide glow
   quad(hook,at(e0),at(e0+.07),-w-.02,w+.02);                                    // metal hook at the start
   quad(tick,at(e1-.012),at(e1+.012),-w,w);                                      // end mark
   const inch=len<=40;                                                           // very long tapes skip inch ticks (too small to see anyway)
@@ -1108,7 +1130,7 @@ function mTape(A,B,live,c,t0=0,t1=0,N=null){
     const hw=ft?.012:.006,h=ft?2*w:half?.12:.07;quad(tick,at(t-hw),at(t+hw),-w,-w+h)}
   const mk=(arr,m,ro)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));
     const me=new THREE.Mesh(g,m);me.renderOrder=ro;me.userData.own=true;out.push(me)};
-  mk(band,tapeMat(c,live),20);mk(edge,MEDGE,19);mk(hook,MHOOK,21);mk(tick,MTICK,21);
+  mk(band,tapeMat(c,live),20);mk(edge,hi?MGLOW:MEDGE,19);mk(hook,MHOOK,21);mk(tick,MTICK,21);
   /* foot numbers, read left to right, sitting beside the foot tick */
   const ang=Math.atan2(-d.z,d.x)+(d.x<-1e-6?Math.PI:0),step=len>60?5:1;
   let q=null,back=d.x<-1e-6;
@@ -1119,20 +1141,21 @@ function mTape(A,B,live,c,t0=0,t1=0,N=null){
 function drawMeasures(){
   mGroup.children.slice().forEach(o=>{mGroup.remove(o);if(o.isLine||o.userData.own)o.geometry.dispose()});   // dots share one geometry, lines and tape own theirs
   if(MODE==="measure"&&MKIND!=="laser"&&!mPend&&mHover)mGroup.add(MKIND==="wall"?(mHover.w?mDot(wallV(mHover,mHover.w),mHover.snap,mHover.w):new THREE.Group()):mDot(new THREE.Vector3(mHover.x-BC.cx,TAPEY,mHover.y-BC.cy),mHover.snap));
-  const live=mLaser&&MODE==="measure"?mLaser:mPend?[mPend]:[],pin=pins(),all=pin.concat(mLines,live),html=[];MLAB=[];
+  const live=mLaser&&MODE==="measure"?mLaser:mPend?[mPend]:[],pin=pins().filter(L=>!L.off),all=pin.concat(mLines,live),html=[];MLAB=[];
   if(TM&&!pin.includes(TM)&&!mLines.includes(TM))tmClose();
   all.forEach(L=>{
     const isLive=live.includes(L);let A,B;
-    if(L.w){A=wallV(L.a,L.w);B=wallV(L.b,L.w);mTape(A,B,isLive,L.c,0,0,wallN(L.w)).forEach(o=>mGroup.add(o))}
+    if(L.w){A=wallV(L.a,L.w);B=wallV(L.b,L.w);mTape(A,B,isLive,L.c,0,0,wallN(L.w),L===HOVL).forEach(o=>mGroup.add(o))}
     else{A=new THREE.Vector3(L.a.x-BC.cx,TAPEY,L.a.y-BC.cy);B=new THREE.Vector3(L.b.x-BC.cx,TAPEY,L.b.y-BC.cy);
       const dl=Math.hypot(L.b.x-L.a.x,L.b.y-L.a.y)||1,ux=(L.b.x-L.a.x)/dl,uy=(L.b.y-L.a.y)/dl;
-      mTape(A,B,isLive,L.c,bbTrim(L.a,ux,uy),bbTrim(L.b,-ux,-uy)).forEach(o=>mGroup.add(o))}
+      mTape(A,B,isLive,L.c,bbTrim(L.a,ux,uy),bbTrim(L.b,-ux,-uy),null,L===HOVL).forEach(o=>mGroup.add(o))}
     [[A,L.a],[B,L.b]].forEach(([P,q])=>{if(!(L.laser&&P===B))mGroup.add(mDot(P,q.snap,L.w))});
     const len=tLen(L);if(len<.05)return;
     MLAB.push({p:A.clone().add(B).multiplyScalar(.5),L});
-    html.push(`<div class="ml${isLive?" live":""}${L.c&&TCOL[L.c]?" c"+L.c:""}${pin.includes(L)?" pin":""}${L===TM?" on":""}"${isLive?"":` data-i="${MLAB.length-1}" title="tap for pin, color, delete"`}>${pin.includes(L)?PINI:""}${fmtFt(len)}</div>`);
+    html.push(`<div class="ml${isLive?" live":""}${L.c&&TCOL[L.c]?" c"+L.c:""}${L===TM||L===HOVL?" on":""}"${isLive?"":` data-i="${MLAB.length-1}" title="tap for color or delete"`}>${L.n&&!isLive?`<b>${esc(L.n)}</b>`:""}${fmtFt(len)}</div>`);
   });
   $("mlabels").innerHTML=html.join("");req();MLAB.forEach((l,k)=>l.el=$("mlabels").children[k]);
+  mList();
 }
 let MLAB=[];
 /* ---------- tape line menu: pin, color, delete ----------
@@ -1142,14 +1165,45 @@ const TCOL={y:0xf5c518,r:0xe5484d,b:0x3e8ed0,g:0x30a46c},TMAT={},PINI='<svg view
 function tapeMat(c,live){c=TCOL[c]?c:"y";const k=c+(live?"l":"");return TMAT[k]||(TMAT[k]=new THREE.MeshBasicMaterial({color:TCOL[c],transparent:!!live,opacity:live?.8:1,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}))}
 const pins=()=>plan().tape||[];
 let TM=null,TIPPED=0;
-function clearBtn(){$("mClear").hidden=MODE!=="measure"||!(mLines.length||pins().length)}
+function clearBtn(){$("mClear").hidden=true;$("mSave").hidden=true}
+/* every line you draw saves itself into the list (plan.tape), named "line 1", "line 2"... until you give it a name.
+   a new laser click replaces the last laser lines you didn't name, so the list doesn't fill up with them */
+const lineName=L=>L.n||"line "+(L.k||"");
+function addLines(ls,laser){if(!ls.length)return;snap();let t=pins();if(laser)t=t.filter(L=>!(L.laser&&!L.n));
+  let k=t.reduce((m,L)=>Math.max(m,L.k||0),0);ls.forEach(L=>{delete L.live;L.k=++k});plan().tape=t.concat(ls).slice(-100);persist();drawMeasures()}
+function tapeTap(L){tmOpen(L)}
+function mList(force){const el=$("mlist"),show=MODE==="measure"&&!VIEW;el.hidden=!show;if(!show)return;
+  const t=pins();let k=t.reduce((m,L)=>Math.max(m,L.k||0),0);t.forEach(L=>{if(!L.k)L.k=++k});   // older saved lines get a number too
+  const sig=t.map(L=>[L.k,L.n,L.off,L.c,fmtFt(tLen(L))].join("|")).join(";");
+  if(!force&&sig===MSIG)return;if(!force&&el.contains(document.activeElement))return;MSIG=sig;
+  const un=t.filter(L=>!L.n).length;
+  el.innerHTML=`<div class="hd"><b>tape lines</b>${un?`<button class="ab" data-x="un" title="remove every line you didn't name">clear unnamed</button>`:""}</div>`+
+    (t.length?`<ul>${t.map((L,i)=>`<li data-i="${i}" class="${L.off?"off":""}${L===HOVL?" on":""}"><button class="eye" data-x="eye" aria-label="${L.off?"show":"hide"} ${esc(lineName(L))}" title="${L.off?"show it":"hide it"}">${L.off?EYE0:EYE1}</button><span class="dot${L.c&&TCOL[L.c]?" c"+L.c:""}"></span><input value="${esc(L.n||"")}" placeholder="${esc(lineName(L))}" maxlength="40" aria-label="name"><span class="len">${fmtFt(tLen(L))}</span><button class="del" data-x="del" aria-label="delete ${esc(lineName(L))}" title="delete">${DELI}</button></li>`).join("")}</ul>`
+      :`<p class="tip">${TOUCH?"tap":"click"} two spots to measure. each line lands here · name it to keep it apart</p>`)}
+const EYE1='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  EYE0='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/></svg>',
+  DELI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const mRow=e=>{const li=e.target.closest("li[data-i]");return li?pins()[+li.dataset.i]:null};
+function mHov(L){if(L===HOVL)return;HOVL=L;$("mlist").querySelectorAll("li").forEach(li=>li.classList.toggle("on",pins()[+li.dataset.i]===L));drawMeasures()}
+$("mlist").addEventListener("pointerover",e=>{if(e.pointerType!=="touch")mHov(mRow(e))});
+$("mlist").addEventListener("pointerleave",()=>{if(!$("mlist").contains(document.activeElement))mHov(null)});
+$("mlist").addEventListener("focusin",e=>mHov(mRow(e)));
+$("mlist").addEventListener("focusout",e=>{if(!$("mlist").contains(e.relatedTarget))mHov(null)});
+$("mlist").addEventListener("pointerdown",e=>e.stopPropagation());
+$("mlist").addEventListener("click",e=>{const b=e.target.closest("button[data-x]");if(!b)return;const x=b.dataset.x;
+  if(x==="un"){const n=pins().filter(L=>!L.n).length;snap();plan().tape=pins().filter(L=>L.n);if(!plan().tape.length)delete plan().tape;persist();HOVL=null;tmClose();drawMeasures();msg(`${n} unnamed line${n>1?"s":""} cleared · undo brings them back`);return}
+  const L=mRow(e);if(!L)return;
+  if(x==="eye"){snap();if(L.off)delete L.off;else L.off=1;persist();if(TM===L)tmClose();drawMeasures();return}
+  if(x==="del"){snap();plan().tape=pins().filter(q=>q!==L);if(!plan().tape.length)delete plan().tape;persist();if(HOVL===L)HOVL=null;if(TM===L)tmClose();drawMeasures();msg(`${lineName(L)} deleted · undo brings it back`)}});
+$("mlist").addEventListener("keydown",e=>{if(e.target.tagName!=="INPUT")return;if(e.key==="Enter"||e.key==="Escape"){if(e.key==="Escape")e.target.value=(mRow(e)||{}).n||"";e.target.blur()}e.stopPropagation()});
+$("mlist").addEventListener("change",e=>{if(e.target.tagName!=="INPUT")return;const L=mRow(e);if(!L)return;const v=e.target.value.trim().slice(0,40);if(v===(L.n||""))return;
+  snap();if(v)L.n=v;else delete L.n;persist();drawMeasures();mList(true)});
 /* a click on the tape band (not on its ends, so you can still start a line at an end) */
 function tapeHit(fp){let best=null,bd=.16;
-  pins().concat(mLines).forEach(L=>{if(L.w)return;const dx=L.b.x-L.a.x,dy=L.b.y-L.a.y,l2=dx*dx+dy*dy;if(l2<.01)return;
+  pins().concat(mLines).forEach(L=>{if(L.w||L.off)return;const dx=L.b.x-L.a.x,dy=L.b.y-L.a.y,l2=dx*dx+dy*dy;if(l2<.01)return;
     const t=((fp.x-L.a.x)*dx+(fp.y-L.a.y)*dy)/l2,len=Math.sqrt(l2);if(t*len<.3||(1-t)*len<.3)return;
     const d=Math.hypot(fp.x-L.a.x-t*dx,fp.y-L.a.y-t*dy);if(d<bd){bd=d;best=L}});return best}
-function tmOpen(L){TM=L;const m=$("tmenu"),p=pins().includes(L);
-  m.querySelector('[data-t="pin"]').classList.toggle("on",p);m.querySelector('[data-t="pin"] span').textContent=p?"pinned":"pin";
+function tmOpen(L){TM=L;const m=$("tmenu");
   m.querySelectorAll("[data-c]").forEach(b=>b.classList.toggle("on",(L.c||"y")===b.dataset.c));
   m.hidden=false;mPend=null;drawMeasures()}
 function tmClose(){if(!TM&&$("tmenu").hidden)return;TM=null;$("tmenu").hidden=true;if(MLAB.length)MLAB.forEach(l=>l.el&&l.el.classList.remove("on"));req()}
@@ -1158,11 +1212,7 @@ $("mlabels").addEventListener("click",e=>{const el=e.target.closest(".ml[data-i]
   e.stopPropagation();if(TM===l.L){tmClose();return}tmOpen(l.L)});
 $("tmenu").addEventListener("pointerdown",e=>e.stopPropagation());
 $("tmenu").onclick=e=>{const b=e.target.closest("button");if(!b||!TM)return;const L=TM,pin=pins().includes(L);
-  if(b.dataset.t==="pin"){snap();
-    if(pin){plan().tape=pins().filter(x=>x!==L);if(!plan().tape.length)delete plan().tape;if(MODE!=="measure")setMode("measure",true);mLines.push(L);msg("unpinned · it goes when you leave measure")}
-    else{mLines=mLines.filter(x=>x!==L);delete L.live;plan().tape=pins().concat([L]);msg("pinned · it stays with the plan, in backups and share links")}
-    persist();tmOpen(L);clearBtn();return}
-  if(b.dataset.c){if(pin)snap();if(b.dataset.c==="y")delete L.c;else L.c=b.dataset.c;if(pin)persist();tmOpen(L);return}
+  if(b.dataset.c){if(pin)snap();if(b.dataset.c==="y")delete L.c;else L.c=b.dataset.c;if(pin)persist();tmOpen(L);mList();return}
   if(b.dataset.t==="del"){if(pin){snap();plan().tape=pins().filter(x=>x!==L);if(!plan().tape.length)delete plan().tape;persist()}else mLines=mLines.filter(x=>x!==L);
     tmClose();drawMeasures();clearBtn();msg("tape line deleted"+(pin?" · undo brings it back":""))}
   if(b.dataset.t==="x")tmClose()};
@@ -1283,7 +1333,7 @@ function setAccent(o,k,v){v=String(v).toLowerCase();if(v===(o.wc||PAINT[0][1]).t
 const FPAL_NAME={decor:"color",fabric:"fabric",lamp:"finish",wood:"wood & finish",appliance:"finish",plant:"leaves",piano:"finish",other:"color"};
 const palOf=o=>{const n=String(o.n||"").toLowerCase();
   if(/^chair$|^chair \d|dining chair|kitchen chair|side chair/.test(n))return "wood";
-  if(/vase|bowl|candle|picture frame|book stack|table lamp/.test(n))return "decor";
+  if(/vase|bowl|candle|picture frame|book stack|table lamp|\btray\b|speaker|\bmug\b|floor basket|blanket ladder/.test(n))return "decor";
   return /bed|couch|sofa|loveseat|armchair|chair|rug|bean|ottoman|cat tree/.test(n)?"fabric":/plant/.test(n)?"plant":/lamp/.test(n)?"lamp":/piano/.test(n)?"piano":
     /fridge|washer|dryer|counter|peninsula|vanity|tub|toilet|stove|printer|monitor|laptop|keyboard|mouse|island|trash|treadmill/.test(n)?"appliance":/table|desk|dresser|nightstand|shelf|book|tv|stand|stool|wardrobe|sideboard|bench|crib|rack/.test(n)?"wood":"other"};
 const thumbs={};
@@ -1311,7 +1361,7 @@ function renderCard(){
       ${o.t==="shelf"?`<h4 class="ch">wood & finish</h4>${dotsOf("scol",FPAL.wood,o.col||"#b88a5a")}`:""}
       ${o.t==="clock"?`<h4 class="ch">rim</h4>${dotsOf("frame",FRAMES,o.frame||"black")}`:""}
       ${lk?"":`<div class="acts">${B("aflip",I.flip,"flip","","hang it on the other side of the wall")}${B("del",I.del,"delete","bad")}</div>`}
-      <p class="tip">${o.t==="shelf"?"vases, books, candles and the rest sit on it · drag to slide or raise it":o.t==="lights"?"drag to slide or raise them · up to 4 lamps light up the room":"drag to slide or raise it"}</p>`;
+      <p class="tip">${o.t==="shelf"?"vases, books, candles and the rest sit on it · drag to slide or raise it":o.t==="lights"?"drag to slide or raise them · they glow softly along the wall":"drag to slide or raise it"}</p>`;
     c.hidden=false;return;
   }
   if(sel.k==="art"){
@@ -1351,10 +1401,11 @@ function renderCard(){
       <h4 class="ch">room</h4>${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}<label>area<input value="${esc(Math.round(ISZ(o.w)*ISZ(o.d)*10)/10)} sq ft" disabled></label></div>
       ${lk?'<p class="tip">floor, color and paint still change while locked</p>':`<div class="acts one">${B("sizes","","move room…")}</div>`}`;
   }
+  if(sel.k==="furn"&&GRP.size>1)c.insertAdjacentHTML("afterbegin",`<p class="tip grp">${GRP.size} pieces picked · drag any one to move them all · delete removes all · shift-click one to drop it</p>`);
   c.hidden=false;
 }
 function rotateSel(){if(!sel||sel.k!=="furn"||selLocked()){if(selLocked())msg("it's locked");return}const f=plan().furn[sel.i];snap();const cx=f.x+f.w/2,cy=f.y+f.d/2;
-  const NX={N:"E",E:"S",S:"W",W:"N"};f.b=NX[f.b||autoB(f)];[f.w,f.d]=[f.d,f.w];snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard();
+  const NX={N:"E",E:"S",S:"W",W:"N"},was={...f};f.b=NX[f.b||autoB(f)];[f.w,f.d]=[f.d,f.w];keepHand(f,was);snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard();
   /* the new piece starts where the old one stood, a quarter turn back, then turns into place (n→e→s→w is clockwise from above) */
   const o=furnObjs[sel.i];if(o&&!CALM){const nx=o.position.x,nz=o.position.z;o.position.x=cx-BC.cx;o.position.z=cy-BC.cy;glideTo(o,nx,nz);spinIn(o,Math.PI/2,220)}}
 /* ---------- turn to any angle ----------
@@ -1363,20 +1414,28 @@ function rotateSel(){if(!sel||sel.k!=="furn"||selLocked()){if(selLocked())msg("i
 const QDEG={N:0,E:90,S:180,W:270},QB=["N","E","S","W"];
 const turnOf=f=>Math.round(((QDEG[f.b||autoB(f)]||0)+(f.a||0)+360)%360);
 let SHIFT=false;addEventListener("keydown",e=>{if(e.key==="Shift")SHIFT=true});addEventListener("keyup",e=>{if(e.key==="Shift")SHIFT=false});addEventListener("blur",()=>{SHIFT=false});
-function setTurn(i,T){const f=plan().furn[i];if(!f)return;T=((Math.round(T)%360)+360)%360;
-  const q0=QB.indexOf(f.b||autoB(f)),q=Math.round(T/90)%4,a=T-q*90>180?T-q*90-360:T-q*90,cx=f.x+f.w/2,cy=f.y+f.d/2;
-  if((q-q0+4)%2)[f.w,f.d]=[f.d,f.w];f.b=QB[q];if(Math.abs(a)>.01)f.a=a;else delete f.a;
-  snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard()}
+/* where a piece ends up at angle T: same center, no grid or wall magnet (those made it jump on release), only kept inside the walls.
+   the slider preview uses this too, so what you see while dragging is exactly where it lands */
+/* after a turn: remember the back side the piece was first built for, so it keeps its look (see piece()) */
+function keepHand(n,f){const ob=f.ob||f.b||autoB(f);if(n.b!==ob)n.ob=ob;else delete n.ob}
+function turnPlace(f,T){T=((Math.round(T)%360)+360)%360;
+  const q0=QB.indexOf(f.b||autoB(f)),q=Math.round(T/90)%4,a=T-q*90>180?T-q*90-360:T-q*90,cx=f.x+f.w/2,cy=f.y+f.d/2,sw=(q-q0+4)%2;
+  const n={...f,b:QB[q],w:sw?f.d:f.w,d:sw?f.w:f.d};if(Math.abs(a)>.01)n.a=a;else delete n.a;keepHand(n,f);
+  const [x,y]=wallClamp(n,cx-n.w/2,cy-n.d/2);n.x=+x.toFixed(3);n.y=+y.toFixed(3);return n}
+function setTurn(i,T){const f=plan().furn[i];if(!f)return;const n=turnPlace(f,T);
+  ["b","w","d","x","y"].forEach(k=>f[k]=n[k]);["a","ob"].forEach(k=>{if(n[k]!=null)f[k]=n[k];else delete f[k]});persist();build();renderCard()}
 let turnLive=null;
 $("card").addEventListener("input",e=>{const t=e.target.dataset.t;if(t!=="turn"||!sel||sel.k!=="furn"||selLocked())return;const f=plan().furn[sel.i],o=furnObjs[sel.i];
   let T=+e.target.value;if(SHIFT)T=Math.round(T/15)*15%360;e.target.value=T;
   if(!turnLive||turnLive.i!==sel.i||turnLive.o!==o){snap();turnLive={i:sel.i,o,T0:turnOf(f),r0:o?o.rotation.y:0}}   // a rebuild or another piece starts fresh
-  if(o){o.rotation.y=turnLive.r0-(T-turnLive.T0)*Math.PI/180;reqS()}
+  if(o){o.rotation.y=turnLive.r0-(T-turnLive.T0)*Math.PI/180;const n=turnPlace(f,T);o.position.x=n.x+n.w/2-BC.cx;o.position.z=n.y+n.d/2-BC.cy;glides=glides.filter(m=>m.o!==o);spins=spins.filter(m=>m.o!==o);reqS()}
   const n=$("card").querySelector('[data-t="turnN"]');if(n)n.value=T});
 $("card").addEventListener("change",e=>{const t=e.target.dataset.t;if(!t||!sel||sel.k!=="furn"||selLocked())return;
   if(t==="turnN"){const v=parseFloat(e.target.value);if(!isFinite(v)){renderCard();return}snap()}
   turnLive=null;setTurn(sel.i,parseFloat(e.target.value)||0)});
-function deleteSel(){if(!sel)return;if(selLocked()){msg("it's locked — unlock it first");return}snap();plan()[sel.k].splice(sel.i,1);sel=null;persist();build();renderCard();renderSizes()}
+function deleteSel(){if(!sel)return;if(selLocked()){msg("it's locked — unlock it first");return}
+  if(sel.k==="furn"&&GRP.size>1){const ids=[...GRP].sort((a,b)=>b-a),n=ids.length;snap();ids.forEach(j=>plan().furn.splice(j,1));GRP.clear();sel=null;persist();build();renderCard();renderSizes();msg(`${n} pieces deleted · undo brings them back`);return}
+  snap();plan()[sel.k].splice(sel.i,1);sel=null;persist();build();renderCard();renderSizes()}
 let cardTyping=false;
 $("card").addEventListener("focusin",e=>{if(e.target.dataset.f&&!cardTyping){snap();cardTyping=true}});
 $("card").addEventListener("focusin",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(inp&&TOUCH)setTimeout(()=>{try{inp.select()}catch(_){}},0)});   // phones: tap a size, type the new one (no fighting the old 6′ 8″)
@@ -1469,13 +1528,12 @@ function act(k,a){
 function setView(on){
   VIEW=on;
   if(on){if(MODE)setMode(MODE);openAdd(false);openSizes(false);sel=null;renderCard()}
-  else{ctl.autoRotate=false;$("spinB").classList.remove("on")}
+  else ctl.autoRotate=false;
   document.body.classList.toggle("viewing",on);$("viewB").classList.toggle("on",on);mGroup.visible=!on;
   try{if(on){if(location.hash!=="#view")location.hash="view"}else if(location.hash==="#view")history.replaceState(null,"",location.pathname+location.search)}catch(_){}
   build();size();
 }
-$("viewB").onclick=()=>setView(!VIEW);$("vexit").onclick=()=>setView(false);
-$("spinB").onclick=()=>{ctl.autoRotate=!ctl.autoRotate;$("spinB").classList.toggle("on",ctl.autoRotate);req()};
+$("viewB").onclick=()=>setView(!VIEW);   // view mode has no side buttons: the same button (or v, or esc) leaves it, the camera button saves a picture
 window.addEventListener("hashchange",()=>{const want=location.hash==="#view";if(want!==VIEW)setView(want)});
 document.addEventListener("keydown",e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||PREVIEW)return;   // PREVIEW = start screen is up
@@ -1552,6 +1610,11 @@ function icon(t){
   else if(/candle/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="15" y="16" width="8" height="22"/><rect x="26" y="22" width="8" height="16"/><rect x="37" y="28" width="8" height="10"/><path d="M19 9q-2 3 0 5q2-2 0-5M30 15q-2 3 0 5q2-2 0-5M41 21q-2 3 0 5q2-2 0-5" fill="#ffd27a"/></svg>`;
   else if(/bowl/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="25" cy="21" r="5" fill="#e9883a" fill-opacity=".6"/><circle cx="34" cy="20" r="5" fill="#9cbf4a" fill-opacity=".6"/><path d="M12 24h36a18 13 0 0 1-36 0z" fill="${esc(t.c)}" fill-opacity=".35"/></svg>`;
   else if(/picture frame/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="19" y="7" width="22" height="28" rx="1.5"/><rect x="23" y="11" width="14" height="20" fill="#86a397" fill-opacity=".5"/><path d="M30 35l6 5"/></svg>`;
+  else if(/\btray\b/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="14" width="42" height="18" rx="3" fill="${esc(t.c)}" fill-opacity=".35"/><rect x="13" y="18" width="34" height="10" rx="1.5"/><circle cx="38" cy="23" r="3" fill="#ffd9a0"/></svg>`;
+  else if(/speaker/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="21" y="6" width="18" height="32" rx="7" fill="${esc(t.c)}" fill-opacity=".3"/><path d="M24 12h12" stroke-width="2.4"/></svg>`;
+  else if(/\bmug\b/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 12h20v20a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4z" fill="${esc(t.c)}" fill-opacity=".35"/><path d="M38 16h3a5 5 0 0 1 0 10h-3M24 4q-2 3 0 5M30 4q-2 3 0 5"/></svg>`;
+  else if(/floor basket/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 16h32l-4 22H18z" fill="${esc(t.c)}" fill-opacity=".35"/><path d="M16 24h28M17 31h26"/><ellipse cx="25" cy="13" rx="4" ry="6" fill="#d8cfc0"/><ellipse cx="34" cy="13" rx="4" ry="6" fill="#b8735a" fill-opacity=".7"/></svg>`;
+  else if(/blanket ladder/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 40l3-36M40 40l-3-36M22 30h16M22.6 22h14.8M23.3 14h13.4"/><path d="M23 22h14v12H23z" fill="#d8cfc0" fill-opacity=".7"/></svg>`;
   else if(/keyboard/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="14" width="44" height="16" rx="2" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M13 19h2M19 19h2M25 19h2M31 19h2M37 19h2M43 19h2M13 24h2M43 24h2M19 24h20" stroke-linecap="round"/></svg>`;
   else if(/\bmouse\b/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="22" y="7" width="16" height="30" rx="8" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M30 7v10M30 11v3" stroke-linecap="round"/></svg>`;
   else if(/monitor/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="12" y="8" width="36" height="22" rx="2" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M30 30v6M22 37h16"/></svg>`;
@@ -1581,8 +1644,8 @@ const GROUPS=[
   ["bedroom","",["queen bed","bunk bed","dresser","nightstand","wardrobe","bench","crib"]],
   ["dining & office","",["dining table","chair","bar stool","desk","desk with hutch","office chair"]],
   ["kitchen, bath & laundry","",["fridge","kitchen island","trash can","bathtub","toilet","vanity","washer/dryer","stacked washer/dryer"]],
-  ["decor","walls & floor",["small art","medium art","large art","wide art","mirror","wall shelf","wall clock","string lights","floor mirror","rug","round rug","runner rug","plant","coat rack","shoe rack"]],
-  ["tabletop","on surfaces",["vase","book stack","candles","bowl","picture frame","table lamp","small plant"]],
+  ["decor","walls & floor",["small art","medium art","large art","wide art","mirror","wall shelf","wall clock","string lights","floor mirror","rug","round rug","runner rug","plant","floor basket","blanket ladder","coat rack","shoe rack"]],
+  ["tabletop","on surfaces",["vase","book stack","candles","bowl","picture frame","table lamp","small plant","tray","speaker","mug"]],
   ["desk setup","on desks",["monitor","laptop","keyboard","mouse","desk lamp","desk plant","3d printer"]],
   ["tech & hobby","",["piano","treadmill"]],
   ["pets","",["cat tree","dog bed"]]
@@ -1713,7 +1776,7 @@ function renderSizes(){
   $("js").value=JSON.stringify(plan(),null,1);
   $("toIn").hidden=!!plan().iw;
 }
-function openSizes(on){$("sizes").hidden=!on;if(on){$("shareBox").hidden=true;$("backupBox").hidden=true}renderSizes()}   // one thing on the right side at a time
+function openSizes(on){$("sizes").hidden=!on;if(on)["shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el)el.hidden=true});renderSizes()}   // one thing on the right side at a time
 $("sizesB").onclick=()=>openSizes($("sizes").hidden);$("sizesX").onclick=()=>openSizes(false);
 let sTyping=false;
 $("rb").addEventListener("focusin",e=>{if(e.target.dataset.f&&!sTyping){snap();sTyping=true}});
@@ -1763,7 +1826,7 @@ function savePhoto(){
     const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=backupName(HOME,plan().name,new Date(),".png");
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("picture saved")},"image/png");
 }
-$("photoB").onclick=savePhoto;$("vphoto").onclick=savePhoto;
+$("photoB").onclick=savePhoto;
 $("openF").onclick=()=>$("fileI").click();
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const v=JSON.parse(await f.text()),src=v&&v.plans&&typeof v.plans==="object"?v.plans:(v&&Array.isArray(v.rooms)?{x:v}:null);if(!src)throw 0;
@@ -1774,12 +1837,47 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
     if(!n)throw 0;cur=first;tidyPlans();sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
     msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};
 
-$("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;$("shareBox").hidden=true;if(!$("backupBox").hidden)openSizes(false)};
+$("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;["shareBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("backupBox").hidden)openSizes(false)};
+/* ---------- export: printable floor plan. one landscape page, drawn as plain svg, then the browser's own print dialog
+   saves it as a pdf (phones too: share → print, or "save as pdf"). nothing to download, no library, nothing leaves the device */
+const PR_W=263,PR_H=168;   // mm left on a landscape page (letter and a4) after margins and the title lines
+function planSVG(){
+  const p=plan(),b=bounds(),pad=1.6,vx=b.x0-pad,vy=b.y0-pad,vw=b.x1-b.x0+pad*2,vh=b.y1-b.y0+pad*2,mm=Math.min(PR_W/vw,PR_H/vh),fs=2.6/mm,n=v=>+v.toFixed(3);
+  const T=(x,y,t,size,o="")=>`<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" ${o}>${esc(t)}</text>`,out=[];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" preserveAspectRatio="xMidYMid meet" font-family="Inter,Helvetica,Arial,sans-serif" text-anchor="middle" dominant-baseline="central">`);
+  p.rooms.forEach(r=>out.push(`<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" fill="${r.c||"#ddd"}" fill-opacity=".16"/>`));
+  // furniture first, walls over them: what you see from above. rugs dashed and pale, things that sit on tables left out
+  p.furn.forEach(f=>{if(isTop(f))return;const c=corners(f).map(q=>n(q[0])+","+n(q[1])).join(" "),rug=isRug(f);
+    out.push(`<polygon points="${c}" fill="${f.c||"#999"}" fill-opacity="${rug?.08:.22}" stroke="#333" stroke-width="${n(fs*.12)}"${rug?` stroke-dasharray="${n(fs*.5)} ${n(fs*.35)}"`:""}/>`)});
+  WALLS.forEach(w=>out.push((w.o==="h"?`<line x1="${n(w.a)}" y1="${n(w.k)}" x2="${n(w.b)}" y2="${n(w.k)}"`:`<line x1="${n(w.k)}" y1="${n(w.a)}" x2="${n(w.k)}" y2="${n(w.b)}"`)+` stroke="#1d1d1f" stroke-width=".34" stroke-linecap="square"/>`));
+  (p.open||[]).forEach(d=>{const a=d.c-d.w/2,z=d.c+d.w/2,L=(c,wd,o="")=>out.push((d.o==="h"?`<line x1="${n(a)}" y1="${n(d.k)}" x2="${n(z)}" y2="${n(d.k)}"`:`<line x1="${n(d.k)}" y1="${n(a)}" x2="${n(d.k)}" y2="${n(z)}"`)+` stroke="${c}" stroke-width="${wd}"${o}/>`);
+    L("#fff",.4);if(d.t==="window"){L("#1d1d1f",.03);L("#5b8fc4",.14)}});   // doors and openings: a gap in the wall. windows: a thin blue line
+  // names and sizes: rooms in their middle, each piece on itself (shrunk to fit, turned with long thin pieces)
+  p.furn.forEach(f=>{if(isTop(f))return;const nm=String(f.n||"").trim();if(!nm)return;const up=f.d>f.w*1.15,len=up?f.d:f.w,thk=up?f.w:f.d;
+    const sz=Math.min(fs*.85,len*.86/(nm.length*.56),thk*.5);if(sz<fs*.38)return;
+    const deg=(f.a||0)+(up?90:0),cy=isRug(f)&&!up&&!f.a?f.y+f.d-sz*1.1:f.y+f.d/2;   // a rug's name sits by its edge, clear of what stands on it
+    out.push(T(f.x+f.w/2,cy,nm,sz,`fill="#222"${deg?` transform="rotate(${n(deg)} ${n(f.x+f.w/2)} ${n(cy)})"`:""}`))});
+  p.rooms.forEach(r=>{const cx=r.x+r.w/2,cy=r.y+r.d/2,nm=String(r.n||"room"),big=Math.min(fs*1.25,r.w*.8/(nm.length*.58)),sm=Math.min(fs,r.w*.8/9);
+    const rt=T(cx,cy-big*.62,nm,big,'font-weight="700"')+T(cx,cy+sm*.75,`${fmtFt(r.w)} × ${fmtFt(r.d)} · ${Math.round(r.w*r.d)} sq ft`,sm);
+    out.push(`<g fill="#fff" stroke="#fff" stroke-width="${n(fs*.32)}" stroke-linejoin="round">${rt}</g><g fill="#111">${rt}</g>`);   // white halo under the words, so furniture lines don't cut them
+    // wall lengths: inside each room, along its top and left walls
+    const e=fs*.85+.2;out.push(`<g fill="#555" font-size="${n(fs*.8)}">${T(cx,r.y+e,fmtFt(r.w),fs*.8)}${T(r.x+e,cy,fmtFt(r.d),fs*.8,`transform="rotate(-90 ${n(r.x+e)} ${n(cy)})"`)}</g>`)});
+  // scale bar, bottom left: a round length near a sixth of the page
+  const bl=[1,2,5,10,20,25,50].find(v=>v>=vw/7)||50,sx=vx+pad*.5,sy=vy+vh-pad*.45;
+  out.push(`<g stroke="#1d1d1f" stroke-width="${n(fs*.12)}"><line x1="${n(sx)}" y1="${n(sy)}" x2="${n(sx+bl)}" y2="${n(sy)}"/><line x1="${n(sx)}" y1="${n(sy-fs*.4)}" x2="${n(sx)}" y2="${n(sy+fs*.4)}"/><line x1="${n(sx+bl)}" y1="${n(sy-fs*.4)}" x2="${n(sx+bl)}" y2="${n(sy+fs*.4)}"/></g>${T(sx+bl/2,sy-fs*.75,bl+" ft",fs*.75,'fill="#333"')}`);
+  out.push("</svg>");return out.join("")}
+function printPlan(){
+  const p=plan(),el=$("printSheet"),area=Math.round(p.rooms.reduce((s,r)=>s+r.w*r.d,0)),day=new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});
+  el.innerHTML=`<header><b>${esc(p.name||"floor plan")}</b><span>${p.rooms.length} room${p.rooms.length===1?"":"s"} · ${area} sq ft · ${esc(day)}</span></header>${planSVG()}<footer>apartmentplanner.org · sizes are inside wall to wall</footer>`;
+  const was=document.title;document.title=(p.name||"floor plan")+" floor plan";   // the browser names the pdf after the page title
+  const back=()=>{document.title=was;removeEventListener("afterprint",back)};addEventListener("afterprint",back);setTimeout(back,60000);
+  $("backupBox").hidden=true;setTimeout(()=>print(),30)}
+$("printF").onclick=printPlan;
 $("saveF2").onclick=()=>$("saveF").click();$("openF2").onclick=()=>$("openF").click();$("backupX").onclick=()=>$("backupBox").hidden=true;
 /* ---------- share ---------- */
 $("shareB").onclick=()=>{
   $("shareTxt").textContent=db&&remoteReady?"your plans save to this page by themselves, so anyone you share it with sees your latest layouts.":(window.claude?"right now plans save only on this device. open this page from its claude link to save them for sharing.":"plans save in this browser only. to move a layout to another device, open room sizes, copy the backup text, and paste it there.");
-  $("shareBox").hidden=!$("shareBox").hidden;$("backupBox").hidden=true;if(!$("shareBox").hidden)openSizes(false);
+  $("shareBox").hidden=!$("shareBox").hidden;["backupBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("shareBox").hidden)openSizes(false);
 };
 $("shareX").onclick=()=>$("shareBox").hidden=true;
 
