@@ -1850,35 +1850,96 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
 $("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;["shareBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("backupBox").hidden)openSizes(false)};
 /* ---------- export: printable floor plan. one landscape page, drawn as plain svg, then the browser's own print dialog
    saves it as a pdf (phones too: share → print, or "save as pdf"). nothing to download, no library, nothing leaves the device */
-const PR_W=263,PR_H=168;   // mm left on a landscape page (letter and a4) after margins and the title lines
-function planSVG(){
-  const p=plan(),b=bounds(),pad=1.6,vx=b.x0-pad,vy=b.y0-pad,vw=b.x1-b.x0+pad*2,vh=b.y1-b.y0+pad*2,mm=Math.min(PR_W/vw,PR_H/vh),fs=2.6/mm,n=v=>+v.toFixed(3);
-  const T=(x,y,t,size,o="")=>`<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" ${o}>${esc(t)}</text>`,out=[];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" preserveAspectRatio="xMidYMid meet" font-family="Inter,Helvetica,Arial,sans-serif" text-anchor="middle" dominant-baseline="central">`);
-  p.rooms.forEach(r=>out.push(`<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" fill="${r.c||"#ddd"}" fill-opacity=".16"/>`));
-  // furniture first, walls over them: what you see from above. rugs dashed and pale, things that sit on tables left out
-  p.furn.forEach(f=>{if(isTop(f))return;const c=corners(f).map(q=>n(q[0])+","+n(q[1])).join(" "),rug=isRug(f);
-    out.push(`<polygon points="${c}" fill="${f.c||"#999"}" fill-opacity="${rug?.08:.22}" stroke="#333" stroke-width="${n(fs*.12)}"${rug?` stroke-dasharray="${n(fs*.5)} ${n(fs*.35)}"`:""}/>`)});
+const PR_KEY=50,PR_M=13;   // mm: key column on the right, margin round the plan for the outside wall lengths
+/* page layout: whichever of four (landscape or portrait, key beside or under) draws the plan biggest.
+   sizes are mm of printable area that fit both letter and a4 after 8mm margins */
+function prLayout(){const b=bounds(),W=b.x1-b.x0,H=b.y1-b.y0,p=plan();
+  const lines=p.rooms.length+4+p.furn.filter(f=>!isTop(f)&&!isRug(f)&&f.w*f.d<6).length,under=Math.ceil(lines/3)*3.7+10;   // key height when it runs in 3 columns under the plan
+  const opts=[];[["landscape",263,194],["portrait",194,263]].forEach(([o,pw,ph])=>{
+    [["side",pw-PR_KEY-5,ph-17],["under",pw,ph-17-under]].forEach(([k,aw,ah])=>opts.push({o,k,pw,ph,aw,ah,s:Math.min((aw-2*PR_M)/W,(ah-2*PR_M)/H)}))});
+  return opts.sort((a,b)=>b.s-a.s)[0]}
+/* the floor plan from above as svg, in feet. words never sit on each other: anything that doesn't fit gets a number, listed in the key */
+function planSVG(L=prLayout()){
+  const p=plan(),b=bounds(),s=L.s,u=v=>v/s,n=v=>+v.toFixed(3),out=[],keyR=[],keyF=[],placed=[];
+  const vx=b.x0-u(PR_M),vy=b.y0-u(PR_M),vw=b.x1-b.x0+u(2*PR_M),vh=b.y1-b.y0+u(2*PR_M);
+  const tw=(t,sz,bold)=>String(t).length*sz*(bold?.6:.56);   // close enough for Inter / Helvetica
+  const hit=(q,list=placed)=>list.some(z=>q[0]<z[2]&&q[2]>z[0]&&q[1]<z[3]&&q[3]>z[1]);
+  const ov=(q,f)=>{const x=Math.max(0,Math.min(q[2],f.x+f.w)-Math.max(q[0],f.x)),y=Math.max(0,Math.min(q[3],f.y+f.d)-Math.max(q[1],f.y));return x*y};
+  const T=(x,y,t,sz,o="")=>`<text x="${n(x)}" y="${n(y)}" font-size="${n(sz)}" ${o}>${esc(t)}</text>`;
+  const halo=t=>`<g fill="#fff" stroke="#fff" stroke-width="${n(u(.9))}" stroke-linejoin="round">${t}</g>${t}`;
+  const FU=p.furn.filter(f=>!isTop(f)),solid=FU.filter(f=>!isRug(f));
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${n(vw*s)}mm" height="${n(vh*s)}mm" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" font-family="Inter,Helvetica,Arial,sans-serif" text-anchor="middle" dominant-baseline="central">`);
+  p.rooms.forEach(r=>out.push(`<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" fill="${r.c||"#ddd"}" fill-opacity=".12"/>`));
+  FU.forEach(f=>{const c=corners(f).map(q=>n(q[0])+","+n(q[1])).join(" "),rug=isRug(f);
+    out.push(`<polygon points="${c}" fill="${f.c||"#999"}" fill-opacity="${rug?.06:.2}" stroke="#444" stroke-width="${n(u(.22))}"${rug?` stroke-dasharray="${n(u(1))} ${n(u(.7))}"`:""}/>`)});
   WALLS.forEach(w=>out.push((w.o==="h"?`<line x1="${n(w.a)}" y1="${n(w.k)}" x2="${n(w.b)}" y2="${n(w.k)}"`:`<line x1="${n(w.k)}" y1="${n(w.a)}" x2="${n(w.k)}" y2="${n(w.b)}"`)+` stroke="#1d1d1f" stroke-width=".34" stroke-linecap="square"/>`));
-  (p.open||[]).forEach(d=>{const a=d.c-d.w/2,z=d.c+d.w/2,L=(c,wd,o="")=>out.push((d.o==="h"?`<line x1="${n(a)}" y1="${n(d.k)}" x2="${n(z)}" y2="${n(d.k)}"`:`<line x1="${n(d.k)}" y1="${n(a)}" x2="${n(d.k)}" y2="${n(z)}"`)+` stroke="${c}" stroke-width="${wd}"${o}/>`);
-    L("#fff",.4);if(d.t==="window"){L("#1d1d1f",.03);L("#5b8fc4",.14)}});   // doors and openings: a gap in the wall. windows: a thin blue line
-  // names and sizes: rooms in their middle, each piece on itself (shrunk to fit, turned with long thin pieces)
-  p.furn.forEach(f=>{if(isTop(f))return;const nm=String(f.n||"").trim();if(!nm)return;const up=f.d>f.w*1.15,len=up?f.d:f.w,thk=up?f.w:f.d;
-    const sz=Math.min(fs*.85,len*.86/(nm.length*.56),thk*.5);if(sz<fs*.38)return;
-    const deg=(f.a||0)+(up?90:0),cy=isRug(f)&&!up&&!f.a?f.y+f.d-sz*1.1:f.y+f.d/2;   // a rug's name sits by its edge, clear of what stands on it
-    out.push(T(f.x+f.w/2,cy,nm,sz,`fill="#222"${deg?` transform="rotate(${n(deg)} ${n(f.x+f.w/2)} ${n(cy)})"`:""}`))});
-  p.rooms.forEach(r=>{const cx=r.x+r.w/2,cy=r.y+r.d/2,nm=String(r.n||"room"),big=Math.min(fs*1.25,r.w*.8/(nm.length*.58)),sm=Math.min(fs,r.w*.8/9);
-    const rt=T(cx,cy-big*.62,nm,big,'font-weight="700"')+T(cx,cy+sm*.75,`${fmtFt(r.w)} × ${fmtFt(r.d)} · ${Math.round(r.w*r.d)} sq ft`,sm);
-    out.push(`<g fill="#fff" stroke="#fff" stroke-width="${n(fs*.32)}" stroke-linejoin="round">${rt}</g><g fill="#111">${rt}</g>`);   // white halo under the words, so furniture lines don't cut them
-    // wall lengths: inside each room, along its top and left walls
-    const e=fs*.85+.2;out.push(`<g fill="#555" font-size="${n(fs*.8)}">${T(cx,r.y+e,fmtFt(r.w),fs*.8)}${T(r.x+e,cy,fmtFt(r.d),fs*.8,`transform="rotate(-90 ${n(r.x+e)} ${n(cy)})"`)}</g>`)});
-  // scale bar, bottom left: a round length near a sixth of the page
-  const bl=[1,2,5,10,20,25,50].find(v=>v>=vw/7)||50,sx=vx+pad*.5,sy=vy+vh-pad*.45;
-  out.push(`<g stroke="#1d1d1f" stroke-width="${n(fs*.12)}"><line x1="${n(sx)}" y1="${n(sy)}" x2="${n(sx+bl)}" y2="${n(sy)}"/><line x1="${n(sx)}" y1="${n(sy-fs*.4)}" x2="${n(sx)}" y2="${n(sy+fs*.4)}"/><line x1="${n(sx+bl)}" y1="${n(sy-fs*.4)}" x2="${n(sx+bl)}" y2="${n(sy+fs*.4)}"/></g>${T(sx+bl/2,sy-fs*.75,bl+" ft",fs*.75,'fill="#333"')}`);
-  out.push("</svg>");return out.join("")}
+  (p.open||[]).forEach(d=>{const a=d.c-d.w/2,z=d.c+d.w/2,Ln=(c,wd)=>out.push((d.o==="h"?`<line x1="${n(a)}" y1="${n(d.k)}" x2="${n(z)}" y2="${n(d.k)}"`:`<line x1="${n(d.k)}" y1="${n(a)}" x2="${n(d.k)}" y2="${n(z)}"`)+` stroke="${c}" stroke-width="${wd}"/>`);
+    Ln("#fff",.4);if(d.t==="window"){Ln("#1d1d1f",.03);Ln("#5b8fc4",.14)}});   // doors and openings: a gap in the wall. windows: a thin blue line
+  /* room names: biggest room first. try name + size, then smaller, then name alone, anywhere in the room, keeping off furniture.
+     a room with no room for words gets a letter, and its name and size go in the key */
+  const RL=p.rooms.map((r,i)=>({r,i})).sort((a,b)=>b.r.w*b.r.d-a.r.w*a.r.d),wallIn=.17+u(.6);let letter=0;
+  RL.forEach(({r})=>{const nm=String(r.n||"room"),sz=`${fmtFt(r.w)} × ${fmtFt(r.d)}`,ix0=r.x+wallIn,iy0=r.y+wallIn,ix1=r.x+r.w-wallIn,iy1=r.y+r.d-wallIn;
+    const tries=[[3.2,2.3,1],[2.6,2,1],[3.2,0,1],[2.4,0,1],[2,0,1]];let done=null;
+    for(const [bm,sm] of tries){const B=u(bm),S=u(sm),wd=Math.max(tw(nm,B,1),sm?tw(sz,S):0),ht=B*1.2+(sm?S*1.25:0);
+      if(wd>ix1-ix0||ht>iy1-iy0)continue;
+      let best=null;
+      for(let gy=0;gy<=6;gy++)for(let gx=0;gx<=6;gx++){const cx=ix0+wd/2+(ix1-ix0-wd)*gx/6,cy=iy0+ht/2+(iy1-iy0-ht)*gy/6,q=[cx-wd/2,cy-ht/2,cx+wd/2,cy+ht/2];
+        if(hit(q))continue;const cover=solid.reduce((a,f)=>a+ov(q,f),0)+FU.filter(isRug).reduce((a,f)=>a+ov(q,f)*.35,0);
+        const sc=cover/(wd*ht)*100+Math.hypot(cx-(r.x+r.w/2),cy-(r.y+r.d/2))/Math.max(r.w,r.d)*8;if(!best||sc<best.sc)best={sc,cx,cy,q}}
+      if(best&&best.sc<60){done={...best,B,S,ht};break}}
+    if(done){const {cx,cy,B,S,ht}=done,top=cy-ht/2;placed.push(done.q);
+      let t=T(cx,top+B*.6,nm,B,'font-weight="700"');if(S)t+=T(cx,top+B*1.2+S*.62,sz,S,'fill="#444"');out.push(halo(`<g fill="#111">${t}</g>`));keyR.push({r,mark:""})}
+    else{const m=String.fromCharCode(65+letter++),R=u(1.7),cx=r.x+r.w/2,cy=r.y+r.d/2;placed.push([cx-R,cy-R,cx+R,cy+R]);
+      out.push(`<rect x="${n(cx-R)}" y="${n(cy-R)}" width="${n(2*R)}" height="${n(2*R)}" rx="${n(R*.35)}" fill="#111"/>`+T(cx,cy,m,u(2.2),'fill="#fff" font-weight="700"'));keyR.push({r,mark:m})}});
+  /* furniture names: on the piece, turned with long thin ones. anything too small or crowded gets a number for the key */
+  const marks=[];
+  FU.slice().sort((a,b)=>b.w*b.d-a.w*a.d).forEach(f=>{const nm=String(f.n||"").trim();if(!nm)return;
+    const up=f.d>f.w*1.15,len=up?f.d:f.w,thk=up?f.w:f.d,deg=(f.a||0)+(up?90:0),cx=f.x+f.w/2,rug=isRug(f);
+    for(const mm of [2.2,1.9,1.6]){const z=u(mm),tl=tw(nm,z);if(tl>len*.9||z*1.3>thk*.8)continue;
+      const cy=rug&&!up&&!f.a?f.y+f.d-z*1.2:f.y+f.d/2,t=Math.abs(Math.sin(deg*Math.PI/180)),c=Math.abs(Math.cos(deg*Math.PI/180)),hw=(tl*c+z*1.2*t)/2,hh=(tl*t+z*1.2*c)/2,q=[cx-hw,cy-hh,cx+hw,cy+hh];
+      if(hit(q))continue;placed.push(q);out.push(T(cx,cy,nm,z,`fill="#222"${deg?` transform="rotate(${n(deg)} ${n(cx)} ${n(cy)})"`:""}`));return}
+    if(rug)return;   // a rug too small for its name is just a rug
+    marks.push(f)});
+  // numbers go top to bottom, left to right, so the key reads like the plan
+  marks.sort((a,b)=>(a.y+a.d/2)-(b.y+b.d/2)||(a.x+a.w/2)-(b.x+b.w/2)).forEach((f,k)=>{const R=u(1.55),cx=f.x+f.w/2,cy=f.y+f.d/2,no=String(k+1);
+    let at=null;for(const [dx,dy] of [[0,0],[0,-1],[1,0],[0,1],[-1,0],[1,-1],[1,1],[-1,1],[-1,-1]]){const x=cx+dx*(f.w/2+R*1.1),y=cy+dy*(f.d/2+R*1.1);if(!hit([x-R,y-R,x+R,y+R])){at=[x,y];break}}
+    at=at||[cx,cy];placed.push([at[0]-R,at[1]-R,at[0]+R,at[1]+R]);
+    out.push(`<circle cx="${n(at[0])}" cy="${n(at[1])}" r="${n(R)}" fill="#fff" stroke="#111" stroke-width="${n(u(.25))}"/>`+T(at[0],at[1],no,u(no.length>1?1.75:2.05),'fill="#111" font-weight="700"'));
+    keyF.push({no,f})});
+  /* wall lengths outside the walls, like an architect's drawing: each room along the outside gets a line with ticks and its length, just past its own wall.
+     a room's width shows once (top, else bottom), its depth once (left, else right). the whole plan's size runs along the outer row */
+  const near=(a,b)=>Math.abs(a-b)<.05,olap=(a0,a1,b0,b1)=>Math.min(a1,b1)-Math.max(a0,b0)>.05,R=p.rooms,dimG=[],tick=u(1.1),dz=u(2.1),row1=u(5),row2=u(10);
+  const dim=(o,a,c,k,out1,label)=>{   // o "h": a..c along x at y=k; "v": along y at x=k. out1: which way is outside (-1 up/left, 1 down/right)
+    const ln=(x1,y1,x2,y2,w=.18,col="#333")=>dimG.push(`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${col}" stroke-width="${n(u(w))}"/>`);
+    const tl=tw(label,dz);
+    if(o==="h"){ln(a,k,c,k);ln(a,k-tick,a,k+tick);ln(c,k-tick,c,k+tick);dimG.push(T((a+c)/2,k+out1*dz*.75,label,dz,'fill="#222"'));}
+    else{ln(k,a,k,c);ln(k-tick,a,k+tick,a);ln(k-tick,c,k+tick,c);const x=k+out1*dz*.75,y=(a+c)/2;dimG.push(T(x,y,label,dz,`fill="#222" transform="rotate(-90 ${n(x)} ${n(y)})"`))}
+    return tl};
+  const wDone=new Set(),dDone=new Set();
+  [["top",-1],["bottom",1]].forEach(([side,o])=>{
+    R.forEach((r,i)=>{if(wDone.has(i))return;const e=side==="top"?r.y:r.y+r.d;
+      if(R.some((q,j)=>j!==i&&near(side==="top"?q.y+q.d:q.y,e)&&olap(q.x,q.x+q.w,r.x,r.x+r.w)))return;   // something on the other side of that wall
+      wDone.add(i);if(tw(fmtFt(r.w),dz)>r.w+u(4))return;dim("h",r.x,r.x+r.w,e+o*row1,o,fmtFt(r.w))})});
+  [["left",-1],["right",1]].forEach(([side,o])=>{
+    R.forEach((r,i)=>{if(dDone.has(i))return;const e=side==="left"?r.x:r.x+r.w;
+      if(R.some((q,j)=>j!==i&&near(side==="left"?q.x+q.w:q.x,e)&&olap(q.y,q.y+q.d,r.y,r.y+r.d)))return;
+      dDone.add(i);if(tw(fmtFt(r.d),dz)>r.d+u(4))return;dim("v",r.y,r.y+r.d,e+o*row1,o,fmtFt(r.d))})});
+  dim("h",b.x0,b.x1,b.y0-row2,-1,fmtFt(b.x1-b.x0));dim("v",b.y0,b.y1,b.x0-row2,-1,fmtFt(b.y1-b.y0));
+  out.push(`<g font-size="${n(dz)}">${dimG.join("")}</g>`);
+  // north arrow, only when the plan's direction was set (time of day view)
+  if(typeof p.nor==="number"){const ax=vx+vw-u(5),ay=vy+u(8),A=u(3.2);out.push(`<g transform="rotate(${n(-p.nor)} ${n(ax)} ${n(ay)})"><path d="M${n(ax)} ${n(ay-A)}L${n(ax+A*.45)} ${n(ay+A*.6)}L${n(ax)} ${n(ay+A*.25)}L${n(ax-A*.45)} ${n(ay+A*.6)}Z" fill="#111"/>${T(ax,ay-A-u(2),"N",u(2.4),'font-weight="700" fill="#111"')}</g>`)}
+  out.push("</svg>");
+  return{svg:out.join(""),keyR:keyR.sort((a,b)=>b.r.w*b.r.d-a.r.w*a.r.d),keyF}}
 function printPlan(){
-  const p=plan(),el=$("printSheet"),area=Math.round(p.rooms.reduce((s,r)=>s+r.w*r.d,0)),day=new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});
-  el.innerHTML=`<header><b>${esc(p.name||"floor plan")}</b><span>${p.rooms.length} room${p.rooms.length===1?"":"s"} · ${area} sq ft · ${esc(day)}</span></header>${planSVG()}<footer>apartmentplanner.org · sizes are inside wall to wall</footer>`;
+  const p=plan(),L=prLayout(),el=$("printSheet"),area=Math.round(p.rooms.reduce((s,r)=>s+r.w*r.d,0)),day=new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});
+  const {svg,keyR,keyF}=planSVG(L),bl=[1,2,5,10,20,25].find(v=>v*L.s>=18)||25;   // scale bar: a round length about 2 cm long or more
+  const rows=keyR.map(({r,mark})=>`<tr><td>${mark?`<i class="km">${mark}</i>`:""}${esc(r.n||"room")}</td><td>${esc(fmtFt(r.w))} × ${esc(fmtFt(r.d))}</td><td>${Math.round(r.w*r.d)}</td></tr>`).join("");
+  const items=keyF.map(({no,f})=>`<li><i class="kn">${no}</i><span>${esc(f.n)}</span><em>${esc(fmtFt(f.w))} × ${esc(fmtFt(f.d))}</em></li>`).join("");
+  el.innerHTML=`<style>@page{size:${L.o};margin:8mm}#printSheet{width:${L.pw}mm}#printSheet .pp{height:${L.ah}mm}</style>
+    <header><b>${esc(p.name||"floor plan")}</b><span>${p.rooms.length} room${p.rooms.length===1?"":"s"} · ${area} sq ft · ${esc(day)}</span></header>
+    <div class="pb ${L.k}"><div class="pp">${svg}</div><aside class="key"><h4>rooms</h4><table><thead><tr><th></th><th>size</th><th>sq ft</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>total</td><td></td><td>${area}</td></tr></tfoot></table>
+    ${items?`<h4>pieces</h4><ol>${items}</ol>`:""}<div class="sbar"><i style="width:${(bl*L.s).toFixed(2)}mm"></i><span>${bl} ft</span></div><p>sizes are inside, wall to wall. lengths outside the plan are each room's wall.</p></aside></div>
+    <footer>apartmentplanner.org</footer>`;
   const was=document.title;document.title=(p.name||"floor plan")+" floor plan";   // the browser names the pdf after the page title
   const back=()=>{document.title=was;removeEventListener("afterprint",back)};addEventListener("afterprint",back);setTimeout(back,60000);
   $("backupBox").hidden=true;setTimeout(()=>print(),30)}
