@@ -68,12 +68,13 @@ function sunOn(on) {
     sunLive(false); $("wh").value = SUN.wh; SUN = null; DARK = 0;
     sun.position.copy(SUN_HOME.pos); sun.color.setHex(SUN_HOME.col); sun.intensity = SUN_HOME.int;
     hemi.intensity = SUN_HOME.hemi; hemi.color.setHex(SUN_HOME.sky);
-    $("sunbar").hidden = true; $("sunB").classList.remove("on");
+    $("sunbar").hidden = true; $("sunbar").classList.remove("more"); $("sunB").classList.remove("on");
     build();
   }
 }
 $("sunB").onclick = () => sunOn(!SUN);
 $("sunX").onclick = () => sunOn(false);
+$("sunM").onclick = () => { const b = $("sunbar"), on = !b.classList.contains("more"); b.classList.toggle("more", on); $("sunM").setAttribute("aria-expanded", on) };   // phones: season and direction live in this small menu
 $("sunH").addEventListener("input", e => { if (!SUN) return; sunStop(); sunLive(false); SUN.hour = +e.target.value; sunApply() });   // grabbing the slider stops play
 $("sunS").onchange = e => { if (!SUN) return; sunLive(false); SUN.season = e.target.value; try { localStorage.setItem("apt3d-season", SUN.season) } catch (_) { } sunApply() };
 $("sunN").onchange = e => { const p = plan(), v = SUN_DIRS.indexOf(e.target.value) * 45; if (v < 0) return; snap(); p.nor = v || undefined; if (!v) delete p.nor; persist(); sunApply() };

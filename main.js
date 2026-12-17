@@ -260,7 +260,7 @@ renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();m
 renderer.domElement.addEventListener("webglcontextrestored",()=>{build()});
 const TOUCH=matchMedia("(hover:none) and (pointer:coarse)").matches,PHONE=TOUCH&&Math.min(screen.width,screen.height)<600;
 const FULL_DPR=Math.min(devicePixelRatio,PHONE?1.5:2);   // phones: 1.5x looks the same at arm's length and draws ~45% fewer pixels (cooler, longer battery)
-let lowRes=false,lastMove=0,MOVE_DPR=Math.min(1.25,FULL_DPR),emaDt=16,lastT=0;renderer.setPixelRatio(FULL_DPR);
+let lowRes=false,lastMove=0,MOVE_DPR=Math.min(PHONE?1:1.25,FULL_DPR),emaDt=16,lastT=0;   // phones draw at 1x while the camera moves, then sharpen when it stopsrenderer.setPixelRatio(FULL_DPR);
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 let GRID=false;try{GRID=localStorage.getItem("apt3d-grid")==="1"}catch(e){}
@@ -278,7 +278,7 @@ ctl.addEventListener("change",()=>{needs=true});ctl.autoRotateSpeed=.7;ctl.enabl
 ctl.rotateSpeed=.7;ctl.panSpeed=.7;ctl.maxPolarAngle=Math.PI/2.1;ctl.minDistance=3;ctl.maxDistance=160;
 const hemi=new THREE.HemisphereLight(0xffffff,0xb8b2a8,0.55);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff4e6,1.25);
-sun.position.set(-28,55,32);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0008;sun.shadow.normalBias=0.035;sun.shadow.radius=4;
+sun.position.set(-28,55,32);sun.castShadow=true;sun.shadow.mapSize.set(PHONE?1024:2048,PHONE?1024:2048);sun.shadow.bias=-0.0008;sun.shadow.normalBias=0.035;sun.shadow.radius=4;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:150});scene.add(sun);
 const fill=new THREE.DirectionalLight(0xdfe8ff,0.35);fill.position.set(30,25,-30);scene.add(fill);
 let group=new THREE.Group();scene.add(group);
@@ -496,7 +496,7 @@ function build(){
       for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*r.w/4,uv.getY(k)*r.d/4);}
     if(on&&!VIEW){const b=new THREE.Box3(new THREE.Vector3(-r.w/2+.12,0,-r.d/2+.12),new THREE.Vector3(r.w/2-.12,0,r.d/2-.12)),m=new THREE.Mesh(cageGeo(b,.06,true),SELM);
       m.position.set(x,FLOOR+.02,z);m.raycast=()=>{};group.add(m)}   // selected room: a blue line just inside its walls, floor keeps its real color
-    labels.push({html:`${esc(r.n)}<small>${esc(fmtLen(ISZ(r.w),"ft"))} × ${esc(fmtLen(ISZ(r.d),"ft"))}</small>`,p:new THREE.Vector3(x,Math.max(wh,1)+1.2,z)});
+    labels.push({html:`${esc(r.n)}<small>${esc(fmtLen(ISZ(r.w),"ft"))} × ${esc(fmtLen(ISZ(r.d),"ft"))}</small>`,p:new THREE.Vector3(x,Math.max(wh,1)+1.2,z),a:r.w*r.d});
   });
   BAD_SET=clashes();
   const WR=[];/* solid wall pieces, for the wall grid */
@@ -597,8 +597,10 @@ function build(){
   });
   ST={on:false,bad:false};
   artGroup=new THREE.Group();group.add(artGroup);drawAllArt();
+  labels.sort((a,b)=>b.a-a.a);   // big rooms first: they keep their tag when tags would overlap
   $("labels").innerHTML=showLabels()?labels.map(l=>`<div class="lb" style="display:none">${l.html}</div>`).join(""):"";
   labels.forEach((l,k)=>l.el=$("labels").children[k]);
+  sizeLabels();
   const w=$("warn");w.hidden=!BAD_SET.size;
   w.textContent=BAD_SET.size?"▸ "+`${BAD_SET.size} item${BAD_SET.size>1?"s":""} overlap, poke through a wall${DOOR_HIT.size?", or block a door":""}`:"";
   if(GRID)gridBuild(p,b,cx,cy,WR,dark);
@@ -718,6 +720,14 @@ function applyWH(nw){
     if(w.cap){w.me.visible=nw>.02&&(!w.vis||w.vis(nw));w.me.position.y=FLOOR+nw+(w.y1-w.y0)/2;continue}
     const top=w.tr?Math.min(nw,w.max??Infinity):Math.min(w.y1,nw),hh=top-w.y0;
     if(hh<.01){w.me.visible=false;continue}w.me.visible=true;w.me.scale.y=hh/w.h;w.me.position.y=FLOOR+w.y0+hh/2}}
+/* room tags: measure each tag once per build (full, and name only) so the render loop can dodge overlaps without reading the page */
+function sizeLabels(){const L=labels.filter(l=>l.el);if(!L.length)return;
+  L.forEach(l=>{l.el.style.visibility="hidden";l.el.style.display=""});
+  L.forEach(l=>{l.W=l.el.offsetWidth;l.H=l.el.offsetHeight});
+  L.forEach(l=>l.el.classList.add("nm"));
+  L.forEach(l=>{l.W2=l.el.offsetWidth;l.H2=l.el.offsetHeight});
+  L.forEach(l=>{l.el.classList.remove("nm");l.el.style.display="none";l.el.style.visibility="";l.st=0;l.tf=""})}
+addEventListener("resize",()=>{if(labels.length){sizeLabels();req()}});   // phone rotate: font size can change with the media rules
 function stretchWalls(nw){applyWH(nw);labels.forEach(l=>{l.p.y=Math.max(nw,1)+1.2});syncCeil();req()}   // room names ride along
 $("wh").oninput=()=>{WH_DRAG=true;if(whPend)return;whPend=true;requestAnimationFrame(()=>{whPend=false;if(WH_DRAG)stretchWalls(parseFloat($("wh").value))})};
 $("wh").onchange=()=>{WH_DRAG=false;whPend=false;build()};
@@ -1889,6 +1899,12 @@ planUI();size();if(!FIRST_START){build();frame(false)}renderCard();
 if(FIRST_START)setTimeout(()=>{if(!group.children.length){document.body.classList.remove("starting");build();frame(false)}},2000);   // safety net if the start screen never loads
 if(location.hash==="#view")setView(true);
 const v=new THREE.Vector3();
+/* ?fps in the address: a small readout of real frame rate while you move (frames drawn per second, ms between them, pixel ratio, draw calls) */
+const FPSM=/[?&]fps\b/.test(location.search)?Object.assign(document.createElement("div"),{id:"fpsm"}):null;
+if(FPSM){FPSM.style.cssText="position:absolute;right:8px;bottom:8px;z-index:30;font:12px/1.3 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.7);color:#fff;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:pre";$("stage").appendChild(FPSM)}
+let fpsN=0,fpsT0=0,fpsLast=0,fpsSum=0,fpsMax=0;
+function fpsTick(now){if(fpsLast&&now-fpsLast<250){const d=now-fpsLast;fpsN++;fpsSum+=d;fpsMax=Math.max(fpsMax,d)}fpsLast=now;
+  if(now-fpsT0>1000){FPSM.textContent=fpsN?`${Math.round(1000*fpsN/fpsSum)} fps · avg ${(fpsSum/fpsN).toFixed(1)} ms · worst ${fpsMax.toFixed(0)} ms\n${renderer.getPixelRatio()}x · ${renderer.info.render.calls} draws · ${PHONE?"phone":"desktop"}`:"still (move the camera)";fpsN=0;fpsSum=0;fpsMax=0;fpsT0=now}}
 (function loop(){
   requestAnimationFrame(loop);
   if(tween)stepTween(performance.now());
@@ -1909,13 +1925,23 @@ const v=new THREE.Vector3();
   if(fadeT){const k=1-(performance.now()-fadeT)/450;
     if(k<=0){fadeT=0;clearG(gGroup)}else gGroup.traverse(o=>{if(o.material)o.material.opacity=(o.material.userData.base||.9)*k})}
   mGroup.visible=!(VIEW||PREVIEW);renderer.render(scene,cam);drawMini();
+  if(FPSM)fpsTick(now);
   const w=view.clientWidth,h=view.clientHeight;   // read once, before any label writes (a read after a write forces layout)
   if(labels.length&&showLabels()){
+    /* room tags: biggest room first. a tag that would cover one already placed drops its size line, then hides.
+       tags slide in from the screen edge instead of hanging off it, and stay out from under the toolbar */
+    const M=6,T=$("tools"),placed=T&&T.offsetWidth?[[T.offsetLeft-4,T.offsetTop-4,T.offsetLeft+T.offsetWidth+4,T.offsetTop+T.offsetHeight+4]]:[];
     for(const l of labels){if(!l.el)continue;v.copy(l.p).project(cam);
-      const tf=v.z>1?"":`translate(${((v.x+1)/2*w).toFixed(1)}px,${((1-v.y)/2*h).toFixed(1)}px) translate(-50%,-50%)`;
-      if(tf===l.tf)continue;l.tf=tf;   // camera still (dragging furniture etc.): no style writes
-      if(!tf){l.el.style.display="none";continue}
-      l.el.style.display="";l.el.style.transform=tf}}
+      let st=0,x=(v.x+1)/2*w,y=(1-v.y)/2*h;
+      if(v.z<=1&&x>=0&&x<=w&&y>=0&&y<=h)for(const m of [1,2]){
+        const bw=(m===1?l.W:l.W2)||0,bh=(m===1?l.H:l.H2)||0;if(bw>w-2*M)continue;
+        const cx=Math.min(w-M-bw/2,Math.max(M+bw/2,x)),cy=Math.min(h-M-bh/2,Math.max(M+bh/2,y)),b=[cx-bw/2-3,cy-bh/2-3,cx+bw/2+3,cy+bh/2+3];
+        if(placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;
+        placed.push(b);st=m;x=cx;y=cy;break}
+      if(st!==l.st){l.st=st;l.el.classList.toggle("nm",st===2);l.el.style.display=st?"":"none";if(!st)l.tf=""}
+      if(!st)continue;
+      const tf=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+      if(tf!==l.tf){l.tf=tf;l.el.style.transform=tf}}}   // camera still (dragging furniture etc.): no style writes
   for(const l of CLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
   if(MLAB.length){
     for(const l of MLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";

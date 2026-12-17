@@ -409,8 +409,9 @@ if(!window.claude){
     <div class="row shl"><input id="shLink" readonly aria-label="share link"><button id="shCopy" class="pri">copy link</button><button id="shSend" hidden>send…</button></div>
     <p class="note" id="shInfo" style="margin:0"></p>
     <p class="note" style="margin:0">it's a snapshot: move something later and send a fresh link.</p>
-    <button id="shareX">done</button>`;
+    <div class="row shbk"><button id="shBk">backup file or pdf…</button><button id="shareX">done</button></div>`;
   $("shareX").onclick=()=>$("shareBox").hidden=true;
+  $("shBk").onclick=()=>{$("shareBox").hidden=true;$("backupB").onclick()};   // phones: export folds into share (one button up top)
   const copy=async auto=>{const ok=await copyText($("shLink").value);if(auto===true&&!ok)return;   // the copy-on-open can be blocked (iphone): stay quiet, the button still works
     flash($("shCopy"),ok);if(ok)msg("link copied — paste it anywhere");else{$("shLink").select();msg(COPYK+" to copy")}};
   $("shCopy").onclick=()=>copy();

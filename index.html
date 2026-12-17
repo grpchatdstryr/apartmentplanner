@@ -179,11 +179,11 @@
     <div class="row"><button id="printF" class="pri">print or save pdf</button><button id="backupX">close</button></div>
   </div>
   <div id="pickbar" hidden><span id="pickTxt"></span><button id="pickX">cancel</button></div>
-  <div id="sunbar" hidden><button id="sunP" aria-label="play the day">▶</button><input id="sunH" type="range" min="0" max="24" step="0.25" value="15" aria-label="time of day"><b id="sunT">3:00 pm</b><button id="sunNow" title="follow your clock: the light matches the time right now" aria-label="use the time right now">now</button>
+  <div id="sunbar" hidden><button id="sunP" aria-label="play the day">▶</button><input id="sunH" type="range" min="0" max="24" step="0.25" value="15" aria-label="time of day"><b id="sunT">3:00 pm</b><button id="sunM" aria-label="more time of day options" aria-expanded="false">⋯</button><div id="sunMore"><button id="sunNow" title="follow your clock: the light matches the time right now" aria-label="use the time right now">now</button>
     <select id="sunS" aria-label="season"><option value="summer">summer</option><option value="spring">spring · fall</option><option value="winter">winter</option></select>
-    <label class="sunn">top of plan faces <select id="sunN" aria-label="which way the top of the plan faces"><option>N</option><option>NE</option><option>E</option><option>SE</option><option>S</option><option>SW</option><option>W</option><option>NW</option></select></label>
+    <label class="sunn">top of plan faces <select id="sunN" aria-label="which way the top of the plan faces"><option>N</option><option>NE</option><option>E</option><option>SE</option><option>S</option><option>SW</option><option>W</option><option>NW</option></select></label></div>
     <button id="sunX" aria-label="close time of day">✕</button></div>
-  <div id="walkbar" hidden><span class="tt">drag to look · tap the floor to walk · tap things to edit</span><span class="kb">click things to edit · drag to look · <kbd>w</kbd><kbd>a</kbd><kbd>s</kbd><kbd>d</kbd> or double-click the floor to walk · <kbd>shift</kbd> faster</span><button id="walkX">exit<span class="kb"> · esc</span></button></div>
+  <div id="walkbar" hidden><span class="tt">drag to look · tap the floor to walk</span><span class="kb">click things to edit · drag to look · <kbd>w</kbd><kbd>a</kbd><kbd>s</kbd><kbd>d</kbd> or double-click the floor to walk · <kbd>shift</kbd> faster</span><button id="walkX">exit<span class="kb"> · esc</span></button></div>
 </main>
 
 <script src="vendor/three.min.js"></script>
