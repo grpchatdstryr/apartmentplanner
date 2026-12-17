@@ -483,33 +483,49 @@ const isRugN=n=>/\brug\b/i.test(n);
 function priceOf(f){const n=String(f.n||"").toLowerCase();
   if(isRugN(n))return Math.max(40,Math.round(f.w*f.d*4/10)*10);          // about $4 a square foot
   const hit=PRICE.find(p=>n.includes(p[0]));return hit?hit[1]:null}       // null = not priced (custom name)
+/* what the piece looks like, in shopping words: its color by name (the app's own swatch names, else the nearest one),
+   the style picked on its card, and a rug's pattern. "walnut wood", "padded style", "geometric pattern" */
+const hexRGB=h=>[1,3,5].map(i=>parseInt(String(h).slice(i,i+2),16));
+function colorName(h,fam,mine){if(!/^#[0-9a-f]{6}$/i.test(h||""))return"";h=h.toLowerCase();
+  const own=(FPAL[fam]||[]).find(p=>p[1].toLowerCase()===h);if(own){if(mine)mine.own=1;return own[0]}
+  const all=[...Object.values(FPAL).flat(),...PAINT],c=hexRGB(h);let best="",bd=1e9;
+  all.forEach(p=>{const q=hexRGB(p[1]),d=(c[0]-q[0])**2+(c[1]-q[1])**2+(c[2]-q[2])**2;if(d<bd){bd=d;best=p[0]}});return best}
+const STYLE_SHOP={upholstered:"upholstered",rect:"rectangular",six:"6-drawer",tall:"tall",low:"low",writing:"writing",lshape:"L-shaped"};
+function looksOf(f){const n=String(f.n||"").toLowerCase(),fam=palOf(f),out=[];
+  const rug=isRugN(n),m={},col=colorName(f.c,fam,m);   // "fabric" / "wood" only when the color came from that family's own swatches
+  if(col)out.push(rug||!m.own?col:fam==="fabric"?col+" fabric":fam==="wood"?(/wood|oak|walnut|espresso/.test(col)?col+" wood":col+" finish"):col);
+  const sf=famOf(n);if(sf&&STYLES[sf]){const k=styleOf(f,sf),st=STYLES[sf].find(x=>x.k===k);
+    if(st&&!n.includes(st.n)&&!(sf==="couch"&&k==="sofa"))out.push(rug?(STYLE_SHOP[k]||st.n):(STYLE_SHOP[k]||st.n)+" style")}
+  if(isRugN(n)){const p=RUG_PATS.find(x=>x[0]===(f.pat||"border"));if(p)out.push(p[1]+" pattern"+(f.pc?" in "+colorName(f.pc,"decor"):""))}
+  return out.join(", ")}
 const ART_PRICE=a=>a.t==="shelf"?40:a.t==="clock"?30:a.t==="lights"?25:40;
 const inch=v=>Math.round(v*12);
-const sizeIn=f=>`${inch(f.w)}×${inch(f.d)}${f.h?`×${inch(f.h)}`:""} in`;
+const sizeIn=f=>`${inch(f.w)}×${inch(f.d)}${inch(f.h||0)>=1?`×${inch(f.h)}`:""} in`;   // a rug has no height worth naming
 const usd=v=>"$"+Math.round(v).toLocaleString("en-US");
 function costRooms(){const p=plan(),R=p.rooms.map(r=>({n:r.n,list:new Map(),tot:0,unk:0})),rest={n:"not in a room",list:new Map(),tot:0,unk:0};
-  const add=(i,key,label,size,pr)=>{const g=i<0?rest:R[i],e=g.list.get(key)||{label,size,pr,cnt:0};e.cnt++;g.list.set(key,e);if(pr==null)g.unk++;else g.tot+=pr};
+  const add=(i,key,label,size,pr,lk)=>{const g=i<0?rest:R[i],e=g.list.get(key)||{label,size,pr,lk:lk||"",cnt:0};e.cnt++;g.list.set(key,e);if(pr==null)g.unk++;else g.tot+=pr};
   const ri=(x,y)=>p.rooms.findIndex(q=>inRoom(q,x,y));
-  (p.furn||[]).forEach(f=>{const pr=priceOf(f);if(pr===0)return;const label=bareName(f.n).toLowerCase(),size=sizeIn(f);
-    add(ri(f.x+f.w/2,f.y+f.d/2),label+"|"+size+"|"+pr,label,size,pr)});
-  (p.art||[]).forEach(a=>{const h=a.o==="h",sd=a.side||1,i=h?ri(a.c,a.k+sd*.3):ri(a.k+sd*.3,a.c),lab=a.t?(a.t==="lights"?"string lights":a.t):"framed art";
-    add(i,"art|"+lab,lab,"",ART_PRICE(a))});
+  (p.furn||[]).forEach(f=>{const pr=priceOf(f);if(pr===0)return;const label=bareName(f.n).toLowerCase(),size=sizeIn(f),lk=looksOf(f);
+    add(ri(f.x+f.w/2,f.y+f.d/2),label+"|"+size+"|"+lk+"|"+pr,label,size,pr,lk)});
+  (p.art||[]).forEach(a=>{const h=a.o==="h",sd=a.side||1,i=h?ri(a.c,a.k+sd*.3):ri(a.k+sd*.3,a.c),lab=a.t?(a.t==="lights"?"string lights":a.t):"framed art",
+      lk=a.t?"":(a.frame||"")+" frame";
+    add(i,"art|"+lab+"|"+lk,lab,a.t?"":`${inch(a.w)}×${inch(a.h)} in`,ART_PRICE(a),lk)});
   return [...R,rest].filter(g=>g.list.size)}
 function costTag(){const t=$("costT");if(!t)return;const tot=costRooms().reduce((s,g)=>s+g.tot,0);t.textContent=tot?"~"+usd(tot):"cost"}
 function renderCost(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0),unk=G.reduce((s,g)=>s+g.unk,0);
   const q=s=>"https://www.google.com/search?tbm=shop&q="+encodeURIComponent(s);
   $("costL").innerHTML=(G.length?`<p class="ctot">about <b>${usd(tot)}</b> for everything${unk?` · ${unk} piece${unk>1?"s":""} with a name I don't know, not counted`:""}</p>`:`<p class="note">add some furniture and its cost shows here.</p>`)+
     G.map(g=>`<details${G.length<4?" open":""}><summary><span>${esc(g.n)}</span><b>${g.tot?"~"+usd(g.tot):"—"}</b></summary>`+
-      [...g.list.values()].map(e=>`<div class="ci"><span>${esc(e.label)}${e.cnt>1?` ×${e.cnt}`:""}${e.size?` <i>${e.size}</i>`:""}</span><b>${e.pr==null?"?":"~"+usd(e.pr*e.cnt)}</b><a href="${q(e.label+(e.size?" "+e.size.replace(/×/g," x "):""))}" target="_blank" rel="noopener noreferrer">find</a></div>`).join("")+`</details>`).join("");
+      [...g.list.values()].map(e=>`<div class="ci"><span>${esc(e.label)}${e.cnt>1?` ×${e.cnt}`:""}${e.size||e.lk?` <i>${[e.lk,e.size].filter(Boolean).join(" · ")}</i>`:""}</span><b>${e.pr==null?"?":"~"+usd(e.pr*e.cnt)}</b><a href="${q([e.lk.replace(/ style|, /g," "),e.label,e.size.replace(/×/g," x ")].filter(Boolean).join(" "))}" target="_blank" rel="noopener noreferrer">find</a></div>`).join("")+`</details>`).join("");
   costTag()}
 /* a prompt for any chat ai: the sizes are exact, so it can look for pieces that actually fit */
 function shopPrompt(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0);
-  return `Help me shop for my apartment. Sizes are width × depth × height in inches and they matter: a piece should be within about 1 inch of them, never bigger.
+  return `Help me shop for my apartment. Sizes are width × depth × height in inches and they matter: a piece should be within about 1 inch of them, never bigger. Each line also says the color and style I picked; match those as closely as you can, and say when a pick only comes close.
 
 For each item, suggest 2 real products you are confident are sold now: name, store, price, and a link to the product page. If you can't check current prices or links, say so plainly and give me search terms instead. Don't make up products or links.
 Mid-range quality with good reviews. My rough budget for everything is about ${usd(tot)}; tell me where you'd spend more or save.
 
-`+G.map(g=>`${g.n}:\n`+[...g.list.values()].map(e=>`- ${e.label}${e.cnt>1?` (×${e.cnt})`:""}${e.size?`, ${e.size}`:""}`).join("\n")).join("\n\n")}
+`+G.map(g=>`${g.n}:\n`+[...g.list.values()].map(e=>`- ${e.label}${e.cnt>1?` (×${e.cnt})`:""}${e.size?`, ${e.size}`:""}${e.lk?`, ${e.lk}`:""}`).join("\n")).join("\n\n")}
 function oneBox(id){["sizes","shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el&&b!==id)el.hidden=true})}
 $("costB").onclick=()=>{const on=$("costBox").hidden;oneBox("costBox");$("costBox").hidden=!on;if(on)renderCost()};
 $("costX").onclick=()=>$("costBox").hidden=true;
