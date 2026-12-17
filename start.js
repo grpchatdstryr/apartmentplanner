@@ -41,7 +41,7 @@ function cleanPlan(p){
     const o={n:str(f.n||f.name,"item"),x:num(f.x,-200,200,0),y:num(f.y,-200,200,0),w:num(f.w||f.width,.1,60,2),d:num(f.d||f.depth,.1,60,2),h:num(f.h||f.height,.02,12,2.5),c:hex(f.c)||"#8a8f96"};
     ["b","u"].forEach(k=>{if(typeof f[k]==="string")o[k]=f[k].slice(0,4)});if(typeof f.s==="string"&&/^[a-z0-9]{1,16}$/.test(f.s))o.s=f.s;
     if(f.e!=null)o.e=num(f.e,0,12,0);if(f.lock!=null)o.lock=!!f.lock;
-    if(RUG_PATS.some(p=>p[0]===f.pat))o.pat=f.pat;const pc=hex(f.pc),th=hex(f.th);if(pc)o.pc=pc;if(th)o.th=th;if(f.pl===0)o.pl=0;
+    if(RUG_PATS.some(p=>p[0]===f.pat))o.pat=f.pat;const pc=hex(f.pc),th=hex(f.th);if(pc)o.pc=pc;if(th)o.th=th;if(f.pl===0)o.pl=0;if(/^[NESW]$/.test(f.ob))o.ob=f.ob;
     if(typeof f.a==="number"&&isFinite(f.a)){const t=Math.round(num(f.a,-45,45,0)*10)/10;if(t)o.a=t}
     return o});
   const open=(Array.isArray(p.open)?p.open:[]).filter(d=>d&&/^(door|window|opening)$/.test(d.t)&&/^(h|v)$/.test(d.o)).slice(0,80).map(d=>{
@@ -62,7 +62,7 @@ function cleanPlan(p){
   const pt=q=>{const o={x:num(q.x,-200,200,0),y:num(q.y,-200,200,0)};if(q.h!=null&&isFinite(q.h))o.h=num(q.h,0,30,0);if(q.snap)o.snap=true;return o};
   const face=w=>w&&typeof w==="object"&&(w.o==="h"||w.o==="v")&&(w.s===1||w.s===-1)?{o:w.o,k:num(w.k,-200,200,0),s:w.s}:null;   // wall tape: which wall face it lies on
   const tape=(Array.isArray(p.tape)?p.tape:[]).filter(L=>L&&L.a&&L.b&&typeof L.a==="object"&&typeof L.b==="object").slice(0,100).map(L=>{
-    const o={a:pt(L.a),b:pt(L.b)};if(/^[rbg]$/.test(L.c))o.c=L.c;if(L.laser)o.laser=true;const w=face(L.w);if(w)o.w=w;return o}).filter(L=>Math.hypot(L.a.x-L.b.x,L.a.y-L.b.y,(L.a.h||0)-(L.b.h||0))>.05);
+    const o={a:pt(L.a),b:pt(L.b)};if(/^[rbg]$/.test(L.c))o.c=L.c;if(L.laser)o.laser=true;const w=face(L.w);if(w)o.w=w;if(typeof L.n==="string"&&L.n.trim())o.n=L.n.trim().slice(0,40);if(L.off)o.off=1;if(Number.isInteger(L.k)&&L.k>0&&L.k<1e6)o.k=L.k;return o}).filter(L=>Math.hypot(L.a.x-L.b.x,L.a.y-L.b.y,(L.a.h||0)-(L.b.h||0))>.05);
   if(tape.length)out.tape=tape;   // pinned tape lines
   return out;
 }

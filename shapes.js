@@ -10,6 +10,24 @@ function poolTex(){if(POOLT)return POOLT;const c=document.createElement("canvas"
   POOLT=new THREE.CanvasTexture(c);POOLM.map=POOLT;POOLM.needsUpdate=true;return POOLT}
 function lampMark(g,x,y,z){const m=new THREE.Object3D();m.position.set(x,y,z);m.userData.lamp=1;g.add(m);
   poolTex();const r=Math.min(3,Math.max(1,y*.7)),pl=new THREE.Mesh(POOLG,POOLM);pl.scale.set(r,1,r);pl.position.set(x,y>2.5?.06:.02,z);pl.renderOrder=4;pl.raycast=()=>{};pl.userData.pool=1;g.add(pl)}
+/* candles glow too, without a real light: each flame gets a soft warm halo that always faces you (one shared sprite
+   material, brighter at night) and the set gets a small warm spot on the surface under it */
+const HALOM=new THREE.SpriteMaterial({color:0xffb45e,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+function candleGlow(g,pts,spot){poolTex();KEEP.add(POOLT);if(!HALOM.map){HALOM.map=POOLT;HALOM.needsUpdate=true}
+  pts.forEach(([x,y,z])=>{const s=new THREE.Sprite(HALOM);KEEPG.add(s.geometry);s.scale.set(.42,.42,1);s.position.set(x,y,z);s.renderOrder=5;s.raycast=()=>{};g.add(s)});
+  if(spot){const pl=new THREE.Mesh(POOLG,POOLM);pl.scale.set(spot,1,spot);pl.position.set(0,.02,0);pl.renderOrder=4;pl.raycast=()=>{};pl.userData.pool=1;g.add(pl)}}
+/* string lights: one soft band of light on the wall along the whole string (one see-through strip, one draw call), no real light.
+   it used to put a full lamp light a few inches from the wall at the middle: one hot spot instead of a glow along the string */
+let STRIPT=null;const STRIPM=new THREE.MeshBasicMaterial({color:0xffc070,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+function stripTex(){if(STRIPT)return STRIPT;const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d"),gr=x.createLinearGradient(0,0,0,64);
+  gr.addColorStop(0,"rgba(255,255,255,0)");gr.addColorStop(.6,"rgba(255,255,255,.75)");gr.addColorStop(.72,"rgba(255,255,255,.8)");gr.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=gr;x.fillRect(0,0,64,64);
+  x.globalCompositeOperation="destination-in";const h=x.createLinearGradient(0,0,64,0);h.addColorStop(0,"rgba(0,0,0,0)");h.addColorStop(.12,"#000");h.addColorStop(.88,"#000");h.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=h;x.fillRect(0,0,64,64);   // soft ends too
+  STRIPT=new THREE.CanvasTexture(c);KEEP.add(STRIPT);STRIPM.map=STRIPT;STRIPM.needsUpdate=true;return STRIPT}
+function stringGlow(pv,pts){stripTex();const pos=[],uv=[],ix=[],up=.5,dn=.7,a0=pts[0],a1=pts[pts.length-1];
+  pts=[new THREE.Vector3(a0.x-.5,a0.y,a0.z)].concat(pts,[new THREE.Vector3(a1.x+.5,a1.y,a1.z)]);   // reach a little past each end, where it fades out
+  pts.forEach((p,k)=>{pos.push(p.x,p.y+up,.025,p.x,p.y-dn,.025);const u=k/(pts.length-1);uv.push(u,1,u,0);if(k){const a=2*k-2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}});
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);
+  const m=new THREE.Mesh(g,STRIPM);m.renderOrder=5;m.raycast=()=>{};m.castShadow=m.receiveShadow=false;pv.add(m)}
 // furniture shapes, textures, materials, wall art. loads before main.js
 const texCache={};
 function baseTex(kind){
@@ -140,9 +158,12 @@ function keysTex(){
 let ST={on:false,bad:false};
 const mirrorMat=()=>{const t=baseTex("mirror");KEEP.add(t);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:lin("#ffffff"),emissiveIntensity:.55,roughness:.06,metalness:.15})};
 const mat=(hex,rough=.7)=>new THREE.MeshStandardMaterial({color:lin(hex),roughness:rough,emissive:ST.bad&&!ST.on?BAD:0,emissiveIntensity:ST.bad&&!ST.on?.5:0});
-/* selection: a thin blue frame around the piece instead of tinting it, so the card's colors show true.
-   one mesh, one draw call, only on the selected thing; save picture rebuilds with nothing selected, so it never shows there */
-const SELM=new THREE.MeshBasicMaterial({color:0xf59e0b,toneMapped:false}),SELBAD=new THREE.MeshBasicMaterial({color:0xdc2626,toneMapped:false});   // warm amber reads on wood, fabric and light floors and stays clearly apart from the red overlap frame
+/* selection: a soft slate outline that hugs the piece (each part gets a slightly bigger shell, seen from inside, the classic
+   cartoon-outline trick), so the card's colors show true. walls no longer chop it: where the outline sits behind a wall or
+   another piece, a faint ghost of it shows through. all parts merge into one shell: two draw calls, only on what's selected. */
+const SELC=0x6a8bb3,SELM=new THREE.MeshBasicMaterial({color:SELC,toneMapped:false}),SELBAD=new THREE.MeshBasicMaterial({color:0xdc2626,toneMapped:false}),
+  HULLM=[SELC,0xdc2626].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.BackSide,toneMapped:false})),
+  HULLG=[SELC,0xdc2626].map(c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.16,depthWrite:false,depthFunc:THREE.GreaterDepth,toneMapped:false}));
 function cageGeo(b,t,flat){
   const x0=b.min.x,x1=b.max.x,y0=b.min.y,y1=b.max.y,z0=b.min.z,z1=b.max.z,pos=[];
   const bar=(ax,ay,az,bx,by,bz)=>{const g=new THREE.BoxGeometry(Math.abs(bx-ax)+t,Math.abs(by-ay)+t,Math.abs(bz-az)+t).toNonIndexed();
@@ -150,18 +171,26 @@ function cageGeo(b,t,flat){
   [y0,flat?null:y1].forEach(y=>{if(y==null)return;bar(x0,y,z0,x1,y,z0);bar(x0,y,z1,x1,y,z1);bar(x0,y,z0,x0,y,z1);bar(x1,y,z0,x1,y,z1)});
   if(!flat)[[x0,z0],[x1,z0],[x0,z1],[x1,z1]].forEach(([x,z])=>bar(x,y0,z,x,y1,z));
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));return g}
-const SELV=new THREE.Matrix4(),SELB=new THREE.Box3(),SELB2=new THREE.Box3();
-/* the frame hugs what you see: visible meshes only, measured in the piece's own frame so it turns with it */
-function selCage(g,bad,floor=true,pad=.05){
-  g.updateMatrixWorld(true);SELV.copy(g.matrixWorld).invert();SELB.makeEmpty();
-  g.traverse(o=>{if(!o.isMesh||!o.geometry||(o.material&&o.material.visible===false))return;
-    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
-    SELB2.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(SELV,o.matrixWorld));SELB.union(SELB2)});
-  if(SELB.isEmpty())return null;
-  SELB.min.x-=pad;SELB.max.x+=pad;
-  if(floor){SELB.min.z-=pad;SELB.max.z+=pad;SELB.max.y+=pad*.5;SELB.min.y=Math.max(SELB.min.y,0)+.012}   // furniture: sits just above the floor
-  else{SELB.min.y-=pad;SELB.max.y+=pad;SELB.max.z+=.01}   // wall things: frame around the face, flat to the wall
-  const m=new THREE.Mesh(cageGeo(SELB,.045),bad?SELBAD:SELM);m.castShadow=m.receiveShadow=false;m.userData={sel:1};m.raycast=()=>{};g.add(m);return m}
+/* the outline hugs what you see: every visible solid part, measured in the piece's own frame so it turns with it.
+   each part grows by the same real width (about 3/8 in) on every side, whatever its size, so thin slats and big boxes get the same line */
+const SELT=.032,SELV=new THREE.Matrix4(),SELR=new THREE.Matrix4(),SELS=new THREE.Matrix4(),SELX=new THREE.Vector3(),SELB=new THREE.Box3();
+function selCage(g,bad){
+  g.updateMatrixWorld(true);SELV.copy(g.matrixWorld).invert();const pos=[];let parts=[];
+  g.traverse(o=>{const m=o.material;if(!o.isMesh||!o.geometry||!o.visible||!o.geometry.attributes.position||(m&&(m.visible===false||m.transparent&&m.opacity<.6)))return;
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox,c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
+    SELR.multiplyMatrices(SELV,o.matrixWorld);const e=SELR.elements,ws=[Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10])],k=[1,1,1];
+    let flat=0,thin=0;["x","y","z"].forEach((ax,j)=>{const real=sz[ax]*ws[j];if(real<.004)flat++;else k[j]=(real+2*SELT)/real;if(real<.09)thin++});if(flat)return;   // flat cards and planes have no rim to outline
+    parts.push({o,k,c,thin:thin>=2})});
+  if(parts.filter(p=>!p.thin).length>=6)parts=parts.filter(p=>!p.thin);   // many-part pieces: skip slats, rods and wires, or a crib turns all blue
+  parts.forEach(({o,k,c})=>{SELR.multiplyMatrices(SELV,o.matrixWorld);
+    SELS.makeTranslation(c.x,c.y,c.z).multiply(new THREE.Matrix4().makeScale(k[0],k[1],k[2])).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z));
+    SELR.multiply(SELS);const P=o.geometry.attributes.position,ix=o.geometry.index,n=ix?ix.count:P.count;
+    for(let q=0;q<n;q++){SELX.fromBufferAttribute(P,ix?ix.getX(q):q).applyMatrix4(SELR);pos.push(SELX.x,SELX.y,SELX.z)}});
+  if(!pos.length)return null;
+  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  const b=bad?1:0,hull=new THREE.Mesh(geo,HULLM[b]),ghost=new THREE.Mesh(geo,HULLG[b]);   // ghost: only where something stands in front of the outline
+  [hull,ghost].forEach(m=>{m.castShadow=m.receiveShadow=false;m.userData={sel:1,own:1};m.raycast=()=>{};g.add(m)});ghost.renderOrder=18;
+  return hull}
 let BOXR=0;const RGEO=new Map(),KEEPG=new WeakSet();
 function rgeo(w,h,d,r){
   const key=[w,h,d,r].map(v=>(+v).toFixed(3)).join("|");if(RGEO.has(key))return RGEO.get(key);
@@ -286,7 +315,7 @@ function drawArt(a,i,wh){
   const pic=isMir?new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),mirrorMat()):new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshStandardMaterial({map:a.img?photoTex(a.img):artTex(a.v),roughness:.8}));pic.position.z=.05;pic.userData=ud;pic.renderOrder=2;
   if(!isMir){const gl=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.h),GLASSM);gl.position.z=dep-.012;gl.userData=ud;gl.renderOrder=4;gl.castShadow=false;pv.add(gl)}pv.add(pic);}
   if(ghost)pv.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.35;o.material.depthWrite=false;o.castShadow=false}});
-  artGroup.add(pv);if(on)selCage(pv,false,false,.04);
+  artGroup.add(pv);if(on)selCage(pv,false);
   if(on||(drag&&drag.art&&drag.i===i)){
     const al=alignedTo(a);
     if(al.length){const P=y=>a.o==="h"?new THREE.Vector3(a.c-cx,FLOOR+y,perp-cy+a.side*.08):new THREE.Vector3(perp-cx+a.side*.08,FLOOR+y,a.c-cy);
@@ -351,12 +380,18 @@ function beanGeo(ss){if(BEANG[ss])return BEANG[ss];
     p.setXYZ(k,x,y,z)}
   g.computeBoundingBox();const bb=g.boundingBox,sx=1/(bb.max.x-bb.min.x),sy=1/(bb.max.y-bb.min.y),sz=1/(bb.max.z-bb.min.z);
   g.translate(0,-bb.min.y,0);g.scale(sx,sy,sz);g.computeVertexNormals();KEEPG.add(g);return BEANG[ss]=g}
+/* which way a piece's parts point. ss: the side its back is on. sl: its one-sided parts (for beds and toilets the head end) */
+function sides(f,n){const b=f.b||autoB(f),sq=Math.abs(f.w-f.d)<1e-6,ew=b==="E"||b==="W",rot=sq?(longKind(n)?!ew:ew):f.d>f.w;
+  let ss,sl;if(!rot){ss=b==="S"?1:-1;sl=b==="E"?1:-1}else{ss=b==="E"?1:-1;sl=b==="N"?1:-1}return{b,rot,ss,sl}}
+/* a turned piece keeps the build it had before the turn (f.ob: the back side it was built for), turned by the quarters since.
+   building it fresh from its new back side gave a different look for many pieces (a mirror image: books, plant leaves,
+   a chaise or desk return on the other side), so it jumped the moment you let go of the turn slider */
+const QD={N:0,E:90,S:180,W:270};
 function piece(f,i){
+  if(f.ob&&QD[f.ob]!=null&&f.ob!==(f.b||autoB(f))){const q=((QD[f.b]-QD[f.ob])%360+360)%360,c={...f,b:f.ob};delete c.ob;if(q%180){c.w=f.d;c.d=f.w}
+    const g=piece(c,i);g.rotation.y-=q*Math.PI/180;return g}
   const g=new THREE.Group(),ud={k:"furn",i},n=String(f.n).toLowerCase(),H=f.h||1;
-  const b=f.b||autoB(f),sq=Math.abs(f.w-f.d)<1e-6,ew=b==="E"||b==="W";
-  const rot=sq?(longKind(n)?!ew:ew):f.d>f.w,L=Math.max(f.w,f.d),W=Math.min(f.w,f.d);
-  let sl,ss;
-  if(!rot){ss=b==="S"?1:-1;sl=b==="E"?1:-1}else{ss=b==="E"?1:-1;sl=b==="N"?1:-1}
+  let {b,rot,ss,sl}=sides(f,n);const L=Math.max(f.w,f.d),W=Math.min(f.w,f.d);
   const pk=palOf(f),M=mat(f.c,pk==="fabric"?.95:pk==="wood"?.5:pk==="appliance"?.35:.7),soft=mat(tint(f.c,.82),.95);
   if(pk==="fabric"&&!/rug/.test(n)){const ft=baseTex("fabric");KEEP.add(ft);M.map=ft;soft.map=ft;bumpy(M,"fabric",.012);bumpy(soft,"fabric",.012)}
   if(pk==="wood"){const wt=baseTex("grain");KEEP.add(wt);M.map=wt;bumpy(M,"grain",.006)}

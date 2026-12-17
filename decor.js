@@ -83,8 +83,9 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
       box(g,L*(1-k*.08)-.04,bh*.7,.01,(k%2?.03:-.03),bh*(k+.5),-ss*(W*(1-k*.06)/2-.002),mat("#f3efe4",.9),ud,true).rotation.y=b.rotation.y}   // page edges
   }else if(/candle/.test(n)){
     const fl=glowing(new THREE.MeshStandardMaterial({color:lin("#ffd27a"),emissive:lin("#ffb347"),emissiveIntensity:1.4}));
-    [[-1,1],[0,.72],[1,.5]].forEach(([q,k])=>{const r=Math.min(W*.42,.1),h=Math.max(.08,(H-.08)*k);cyl(g,r,r,h,q*L/3,h/2,0,M,ud);
-      const fm=new THREE.Mesh(sphGeo(.03),fl);fm.scale.set(1,2,1);fm.position.set(q*L/3,h+.05,0);g.add(fm)});
+    const fp=[];[[-1,1],[0,.72],[1,.5]].forEach(([q,k])=>{const r=Math.min(W*.42,.1),h=Math.max(.08,(H-.08)*k);cyl(g,r,r,h,q*L/3,h/2,0,M,ud);
+      const fm=new THREE.Mesh(sphGeo(.03),fl);fm.scale.set(1,2,1);fm.position.set(q*L/3,h+.05,0);g.add(fm);fp.push([q*L/3,h+.06,0])});
+    candleGlow(g,fp,Math.max(.6,L*.9));
   }else if(/bowl/.test(n)){
     const r=Math.min(L,W)/2,bw=new THREE.Mesh(new THREE.SphereGeometry(r,20,8,0,Math.PI*2,Math.PI/2,Math.PI/2),M);bw.material.side=THREE.DoubleSide;
     bw.scale.y=H/r;bw.position.y=H;bw.castShadow=true;bw.userData=ud;g.add(bw);
@@ -105,7 +106,7 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
     const t=.03,rh=Math.max(.06,H);box(g,L,t,W,0,t/2,0,M,ud);
     [[0,W/2-.015,L,.03],[0,-W/2+.015,L,.03]].forEach(([x,z,l,d])=>box(g,l,rh,d,x,rh/2,z,M,ud));[[L/2-.015],[-L/2+.015]].forEach(([x])=>box(g,.03,rh,W-.06,x,rh/2,0,M,ud));
     const r=Math.min(W*.22,.08);cyl(g,r,r,.12,L*.2,t+.06,0,mat("#efe8da",.8),ud);
-    const fm=new THREE.Mesh(sphGeo(.025),glowing(new THREE.MeshStandardMaterial({color:lin("#ffd27a"),emissive:lin("#ffb347"),emissiveIntensity:1.4})));fm.scale.set(1,2,1);fm.position.set(L*.2,t+.17,0);g.add(fm);
+    const fm=new THREE.Mesh(sphGeo(.025),glowing(new THREE.MeshStandardMaterial({color:lin("#ffd27a"),emissive:lin("#ffb347"),emissiveIntensity:1.4})));fm.scale.set(1,2,1);fm.position.set(L*.2,t+.17,0);g.add(fm);candleGlow(g,[[L*.2,t+.18,0]],0);
   }else if(/speaker/.test(n)){      // round smart speaker: fabric body, darker top
     const r=Math.min(L,W)*.45;cyl(g,r*.92,r,H*.94,0,H*.47,0,mat(C,.95),ud);cyl(g,r*.9,r*.92,H*.06,0,H*.97,0,mat(shade(C,.35),.5),ud);
   }else if(/\bmug\b/.test(n)){        // coffee mug with a handle
@@ -175,7 +176,7 @@ function wallThing(pv,a,ud,on){
     const bm=glowing(new THREE.MeshStandardMaterial({color:lin("#fff2cc"),emissive:lin("#ffc864"),emissiveIntensity:1.5})),nb=Math.max(4,Math.round(a.w*2.2));
     for(let k=0;k<nb;k++){const x=-a.w/2+a.w*(k+.5)/nb;const b=new THREE.Mesh(sphGeo(.06),bm);b.position.set(x,y(x)-.08,.07);b.userData=ud;pv.add(b)}
     const pk=new THREE.Mesh(new THREE.BoxGeometry(a.w,sag+.3,.15),new THREE.MeshBasicMaterial({visible:false}));pk.position.set(0,-sag/2-.05,.08);pk.userData=ud;pv.add(pk);   // easy to tap
-    lampMark(pv,0,-sag-.4,.7);
+    stringGlow(pv,pts);
   }
   ST={on:false,bad:false};
 }
