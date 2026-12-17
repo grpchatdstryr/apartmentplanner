@@ -25,7 +25,7 @@ function sunDir(el, az, nor) {
 }
 function sunApply() {
   if (!SUN) return;
-  const p = plan(), { el, az } = sunAt(SUN_DAYS[SUN.season], SUN.hour), d = sunDir(el, az, p.nor || 0);
+  const p = plan(), { el, az } = sunAt(SUN.day || SUN_DAYS[SUN.season], SUN.hour), d = sunDir(el, az, p.nor || 0);
   const up = Math.max(0, Math.sin(el)), low = 1 - Math.min(1, up / .5);          // low: 1 near sunrise and sunset, 0 high in the sky
   // dusk: 0 a little after the sun sets, 1 just after it rises. everything fades through it, so sliding past sunrise
   // or sunset is a smooth fade, not a light switch (the old hard cut flickered when the slider sat right on it)
@@ -37,7 +37,8 @@ function sunApply() {
   hemi.color.setHex(0x8ea4c8).lerp(SUN_WHITE, dusk);                              // night: dim and blue
   DARK = 1 - Math.max(0, Math.min(1, (Math.sin(el) + .05) / .2)); lampLevel();    // lamps come up from late afternoon light to full at night
   const hh = Math.floor(SUN.hour), mm = Math.round((SUN.hour - hh) * 60);
-  $("sunT").textContent = `${(hh + 11) % 12 + 1}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}${el <= 0 ? " · dark" : ""}`;
+  const ch = SUN.live ? clockNow().h : SUN.hour, h2 = Math.floor(ch) % 24, m2 = Math.round((ch - Math.floor(ch)) * 60) % 60;   // live: show the clock time, not sun time
+  $("sunT").textContent = `${(h2 + 11) % 12 + 1}:${String(m2).padStart(2, "0")} ${h2 < 12 ? "am" : "pm"}${el <= 0 ? " · dark" : ""}`;
   reqS();
 }
 // called from build(): shadow-only ceilings over each room while the sun view is on
@@ -61,10 +62,11 @@ function sunOn(on) {
     $("wh").value = CH;                                                            // full walls, or light pours in over the top
     $("sunH").value = SUN.hour; $("sunS").value = SUN.season; $("sunN").value = SUN_DIRS[Math.round(((plan().nor || 0) % 360) / 45) % 8];
     $("sunbar").hidden = false; $("sunB").classList.add("on");
-    build(); sunApply();
+    let lv = false; try { lv = localStorage.getItem("apt3d-sunlive") === "1" } catch (_) { }
+    build(); if (lv) sunLive(true); else sunApply();
     msg("time of day · set which way the top of your plan faces, then slide the time");
   } else {
-    $("wh").value = SUN.wh; SUN = null; DARK = 0;
+    sunLive(false, true); $("wh").value = SUN.wh; SUN = null; DARK = 0;
     sun.position.copy(SUN_HOME.pos); sun.color.setHex(SUN_HOME.col); sun.intensity = SUN_HOME.int;
     hemi.intensity = SUN_HOME.hemi; hemi.color.setHex(SUN_HOME.sky);
     $("sunbar").hidden = true; $("sunB").classList.remove("on");
@@ -73,15 +75,15 @@ function sunOn(on) {
 }
 $("sunB").onclick = () => sunOn(!SUN);
 $("sunX").onclick = () => sunOn(false);
-$("sunH").addEventListener("input", e => { if (!SUN) return; sunStop(); SUN.hour = +e.target.value; sunApply() });   // grabbing the slider stops play
-$("sunS").onchange = e => { if (!SUN) return; SUN.season = e.target.value; try { localStorage.setItem("apt3d-season", SUN.season) } catch (_) { } sunApply() };
+$("sunH").addEventListener("input", e => { if (!SUN) return; sunStop(); sunLive(false); SUN.hour = +e.target.value; sunApply() });   // grabbing the slider stops play
+$("sunS").onchange = e => { if (!SUN) return; sunLive(false); SUN.season = e.target.value; try { localStorage.setItem("apt3d-season", SUN.season) } catch (_) { } sunApply() };
 $("sunN").onchange = e => { const p = plan(), v = SUN_DIRS.indexOf(e.target.value) * 45; if (v < 0) return; snap(); p.nor = v || undefined; if (!v) delete p.nor; persist(); sunApply() };
 // play: sweep sunrise to sunset in about 12 seconds, one frame of shadow work per step
 let sunPlay = 0;
 function sunStop() { if (!sunPlay) return; cancelAnimationFrame(sunPlay); sunPlay = 0; $("sunP").textContent = "▶" }
 $("sunP").onclick = () => {
   if (sunPlay) { sunStop(); return }
-  if (!SUN) return; if (SUN.hour >= 19.9) SUN.hour = 6;
+  if (!SUN) return; sunLive(false); if (SUN.hour >= 19.9) SUN.hour = 6;
   let last = performance.now(); $("sunP").textContent = "❚❚";
   const step = now => {
     if (!SUN) { sunPlay = 0; $("sunP").textContent = "▶"; return }
@@ -91,3 +93,26 @@ $("sunP").onclick = () => {
   };
   sunPlay = requestAnimationFrame(step);
 };
+
+// now: follow this device's clock and today's date, so the light matches the real time. it checks once a minute
+// (one sun move and one shadow redraw a minute, nothing in between). grabbing the slider, season or play stops it.
+// clock time is turned into sun time roughly: an hour back in daylight saving time. close enough to see where light falls
+function clockNow() {
+  const d = new Date(), jan = new Date(d.getFullYear(), 0, 1), jul = new Date(d.getFullYear(), 6, 1);
+  const dst = d.getTimezoneOffset() < Math.max(jan.getTimezoneOffset(), jul.getTimezoneOffset());
+  const h = d.getHours() + d.getMinutes() / 60, day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  return { h, sh: (h - (dst ? 1 : 0) + 24) % 24, day };
+}
+let sunTick = 0;
+function sunLive(on, quiet) {
+  if (!SUN) return;
+  clearInterval(sunTick); sunTick = 0; $("sunNow").classList.toggle("on", !!on);
+  if (!quiet) try { localStorage.setItem("apt3d-sunlive", on ? "1" : "0") } catch (_) { }
+  if (!on) { if (SUN.live) { SUN.live = false; delete SUN.day; sunApply() } return }
+  sunStop(); SUN.live = true;
+  const tick = () => { if (!SUN || !SUN.live) return; const n = clockNow(); SUN.hour = n.sh; SUN.day = n.day;
+    $("sunH").value = Math.max(+$("sunH").min, Math.min(+$("sunH").max, n.sh));
+    $("sunS").value = n.day > 120 && n.day < 244 ? "summer" : n.day < 60 || n.day > 304 ? "winter" : "spring"; sunApply() };
+  tick(); sunTick = setInterval(tick, 60000);
+}
+$("sunNow").onclick = () => { if (!SUN) return; const on = !SUN.live; sunLive(on); if (on) msg("following your clock · the light matches the time right now") };

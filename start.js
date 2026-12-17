@@ -319,7 +319,7 @@ function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!
 new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 /* the start screen is see-through, so close every panel and box first or they show behind it */
 function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openSizes(false);openHelp(false);
-  ["shareBox","backupBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});sel=null;renderCard()}
+  ["shareBox","backupBox","costBox","fixBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});sel=null;renderCard()}
 function openStart(){closeAll();showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
 function closeStart(){if(FRESH)return;startEl.hidden=true}
@@ -466,3 +466,120 @@ document.getElementById("mapdock").prepend(og);   // same dock as the mini map: 
 planUI();
 if(!location.hash.startsWith("#plan=")){if(FRESH)openStart()}else openFromHash();
 if(startEl.hidden){touchTip(2600);try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}   // no start screen (returning visit, share link): still show the finger tip once
+
+/* ---------- rough cost per room (top bar) ----------
+   ballpark new prices for a mid-range US store, before tax and delivery. made-up precision would mislead,
+   so numbers are round and the panel says so. built-ins that come with an apartment are not counted.
+   "find" is a plain web search for the item and its size: no store deals, no affiliate links. */
+const PRICE=[["chaise sectional",1600],["desk with hutch",450],["stacked washer",0],["washer",0],["fridge",0],["bathtub",0],["toilet",0],["vanity",0],["kitchen island",0],
+  ["king bed",1400],["queen bed",1100],["full bed",850],["twin bed",550],["bunk bed",900],["crib",300],["sectional",1600],["loveseat",750],["couch",1100],["sofa",1100],
+  ["armchair",400],["bean bag",150],["coffee table",200],["tv stand",250],["dining table",450],["bar stool",90],["office chair",300],["desk chair",150],["chair",90],
+  ["floor mirror",150],["desk lamp",40],["desk plant",25],["desk",250],["dresser",450],["nightstand",120],["small bookshelf",80],["bookshelf",150],["piano",800],
+  ["3d printer",900],["small plant",25],["plant",60],["monitor",250],["laptop",1000],["keyboard",80],["mouse",40],["floor lamp",80],["table lamp",50],["side table",80],["ottoman",120],
+  ["sideboard",450],["wardrobe",400],["bench",150],["trash can",40],["coat rack",60],["cat tree",120],["dog bed",70],["treadmill",900],["wall tv",500],["tv",500],
+  ["bar cart",150],["shoe rack",50],["vase",30],["book stack",40],["candle",25],["bowl",25],["picture frame",25],["tray",30],["speaker",100],["mug",12],
+  ["floor basket",50],["blanket ladder",60]];
+const isRugN=n=>/\brug\b/i.test(n);
+function priceOf(f){const n=String(f.n||"").toLowerCase();
+  if(isRugN(n))return Math.max(40,Math.round(f.w*f.d*4/10)*10);          // about $4 a square foot
+  const hit=PRICE.find(p=>n.includes(p[0]));return hit?hit[1]:null}       // null = not priced (custom name)
+const ART_PRICE=a=>a.t==="shelf"?40:a.t==="clock"?30:a.t==="lights"?25:40;
+const inch=v=>Math.round(v*12);
+const sizeIn=f=>`${inch(f.w)}×${inch(f.d)}${f.h?`×${inch(f.h)}`:""} in`;
+const usd=v=>"$"+Math.round(v).toLocaleString("en-US");
+function costRooms(){const p=plan(),R=p.rooms.map(r=>({n:r.n,list:new Map(),tot:0,unk:0})),rest={n:"not in a room",list:new Map(),tot:0,unk:0};
+  const add=(i,key,label,size,pr)=>{const g=i<0?rest:R[i],e=g.list.get(key)||{label,size,pr,cnt:0};e.cnt++;g.list.set(key,e);if(pr==null)g.unk++;else g.tot+=pr};
+  const ri=(x,y)=>p.rooms.findIndex(q=>inRoom(q,x,y));
+  (p.furn||[]).forEach(f=>{const pr=priceOf(f);if(pr===0)return;const label=bareName(f.n).toLowerCase(),size=sizeIn(f);
+    add(ri(f.x+f.w/2,f.y+f.d/2),label+"|"+size+"|"+pr,label,size,pr)});
+  (p.art||[]).forEach(a=>{const h=a.o==="h",sd=a.side||1,i=h?ri(a.c,a.k+sd*.3):ri(a.k+sd*.3,a.c),lab=a.t?(a.t==="lights"?"string lights":a.t):"framed art";
+    add(i,"art|"+lab,lab,"",ART_PRICE(a))});
+  return [...R,rest].filter(g=>g.list.size)}
+function costTag(){const t=$("costT");if(!t)return;const tot=costRooms().reduce((s,g)=>s+g.tot,0);t.textContent=tot?"~"+usd(tot):"cost"}
+function renderCost(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0),unk=G.reduce((s,g)=>s+g.unk,0);
+  const q=s=>"https://www.google.com/search?tbm=shop&q="+encodeURIComponent(s);
+  $("costL").innerHTML=(G.length?`<p class="ctot">about <b>${usd(tot)}</b> for everything${unk?` · ${unk} piece${unk>1?"s":""} with a name I don't know, not counted`:""}</p>`:`<p class="note">add some furniture and its cost shows here.</p>`)+
+    G.map(g=>`<details${G.length<4?" open":""}><summary><span>${esc(g.n)}</span><b>${g.tot?"~"+usd(g.tot):"—"}</b></summary>`+
+      [...g.list.values()].map(e=>`<div class="ci"><span>${esc(e.label)}${e.cnt>1?` ×${e.cnt}`:""}${e.size?` <i>${e.size}</i>`:""}</span><b>${e.pr==null?"?":"~"+usd(e.pr*e.cnt)}</b><a href="${q(e.label+(e.size?" "+e.size.replace(/×/g," x "):""))}" target="_blank" rel="noopener noreferrer">find</a></div>`).join("")+`</details>`).join("");
+  costTag()}
+/* a prompt for any chat ai: the sizes are exact, so it can look for pieces that actually fit */
+function shopPrompt(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0);
+  return `Help me shop for my apartment. Sizes are width × depth × height in inches and they matter: a piece should be within about 1 inch of them, never bigger.
+
+For each item, suggest 2 real products you are confident are sold now: name, store, price, and a link to the product page. If you can't check current prices or links, say so plainly and give me search terms instead. Don't make up products or links.
+Mid-range quality with good reviews. My rough budget for everything is about ${usd(tot)}; tell me where you'd spend more or save.
+
+`+G.map(g=>`${g.n}:\n`+[...g.list.values()].map(e=>`- ${e.label}${e.cnt>1?` (×${e.cnt})`:""}${e.size?`, ${e.size}`:""}`).join("\n")).join("\n\n")}
+function oneBox(id){["sizes","shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el&&b!==id)el.hidden=true})}
+$("costB").onclick=()=>{const on=$("costBox").hidden;oneBox("costBox");$("costBox").hidden=!on;if(on)renderCost()};
+$("costX").onclick=()=>$("costBox").hidden=true;
+/* copy, and if the browser won't, show the text selected so it can be copied by hand */
+async function copyOr(btn,txt,box,okMsg){const ok=await copyText(txt);flash(btn,ok);const ta=$(box);ta.hidden=ok;
+  if(ok){msg(okMsg)}else{ta.value=txt;ta.focus();ta.select();msg(COPYK+" to copy")}}
+$("costAI").onclick=e=>copyOr(e.currentTarget,shopPrompt(),"costP","shopping prompt copied · paste it into claude or chatgpt");
+const _build=build;build=function(){_build.apply(this,arguments);costTag();if(!$("costBox").hidden)renderCost()};
+
+/* ---------- walls look wrong? ask any chat ai, paste the answer back ----------
+   walls, doors and windows only. the plan goes out in the same inside-size format the start screen's
+   "build walls with ai" uses (rooms touching, no wall thickness), so the ai sees the sizes you typed.
+   the answer comes back through the same checker (readPlans) and lining-up (fixLayout), and undo brings the old walls back.
+   nothing is sent anywhere: copy, paste. */
+/* the inside-size layout of a plan: undoes expandPlan (each room T smaller, slid back by T per room before it) */
+function insideOf(p){const e=1e-3,r4=v=>+v.toFixed(4),R=p.rooms;
+  if(!p.iw)return {rooms:R.map(r=>({...r})),open:(p.open||[]).map(d=>({...d}))};
+  const sh=R.map(r=>({x:T*R.filter(q=>q.x+q.w<=r.x+e&&q.y<r.y+r.d/2&&q.y+q.d>r.y+r.d/2).length,
+                      y:T*R.filter(q=>q.y+q.d<=r.y+e&&q.x<r.x+r.w/2&&q.x+q.w>r.x+r.w/2).length}));
+  const at=(x,y)=>R.findIndex(r=>x>=r.x-e&&x<=r.x+r.w+e&&y>=r.y-e&&y<=r.y+r.d+e);
+  const back=(i,ax,v)=>{const r=R[i],lo=r[ax],hi=lo+(ax==="x"?r.w:r.d),s=sh[i][ax];return Math.abs(v-lo)<e?lo-s:Math.abs(v-hi)<e?hi-s-T:null};
+  const open=(p.open||[]).map(d0=>{const d={...d0},h=d.o==="h",i=[1,-1].map(sd=>h?at(d.c,d.k+sd*.3):at(d.k+sd*.3,d.c)).find(j=>j>=0);if(i==null)return d;
+    const al=h?"x":"y",r=R[i],lo=r[al],hi=lo+(h?r.w:r.d),s=sh[i][al],a=d.c-d.w/2,b=d.c+d.w/2;
+    let na=back(i,al,a),nb=back(i,al,b);
+    if(na!=null&&nb!=null){}else if(nb!=null)na=nb-d.w;else if(na!=null)nb=na+d.w;else{na=a-s-(d.c-lo>hi-d.c?T:0);nb=na+d.w}
+    const k=back(i,h?"y":"x",d.k);if(k!=null)d.k=r4(k);d.c=r4((na+nb)/2);d.w=r4(nb-na);return d});
+  return {rooms:R.map((r,i)=>({...r,x:r4(r.x-sh[i].x),y:r4(r.y-sh[i].y),w:r4(r.w-T),d:r4(r.d-T)})),open}}
+function wallJson(p){const L=insideOf(p);
+  const rooms=L.rooms.map(r=>{const o={n:r.n,x:r.x,y:r.y,w:r.w,d:r.d};if(r.f)o.f=r.f;return o});
+  const open=L.open.map(d=>{const o={t:d.t,o:d.o,k:d.k,c:d.c,w:d.w,n:d.n};if(d.t==="door"){o.s=d.s||1;o.hg=d.hg||1;if(d.pair)o.pair=true}if(d.nowall)o.nowall=true;return o});
+  return JSON.stringify({rooms,open},null,1).replace(/\n\s+(?=[^{\[\s])/g," ").replace(/\n\s+}/g," }")}
+function fixPrompt(note){const p=plan(),L=insideOf(p),rules=AI_PROMPT.slice(AI_PROMPT.indexOf("UNITS AND COORDINATES"),AI_PROMPT.indexOf("HOW TO WORK")).trim();
+  return `The walls of my apartment floor plan look wrong in a 3D planner. Please fix them.
+
+WHAT LOOKS WRONG (my words)
+${note.trim()||"(I didn't say. Check that every row and column of rooms adds up and the sizes are believable, and fix only clear mistakes.)"}
+
+If I attached a picture of the floor plan, trust its printed sizes over the JSON below.
+
+ROOM SIZES NOW (inside, wall to wall)
+${L.rooms.map(r=>`- ${r.n}: ${fmtFt(r.w)} wide × ${fmtFt(r.d)} deep`).join("\n")}
+
+Change ONLY what my note is about, plus anything that must move with it so rooms still touch and never overlap. Keep every other number exactly as it is. Keep every name the same. Keep the windows ("t": "window", same fields as doors) on their walls, and move one only if its wall moves.
+
+${rules}
+
+ANSWER
+1. A short list: what you changed and why, in feet and inches.
+2. The whole corrected JSON in ONE code block: { "rooms": [...], "open": [...] }, every room and every door, window and opening, not only the changed ones. Nothing after the code block.
+
+CURRENT LAYOUT
+\`\`\`json
+${wallJson(p)}
+\`\`\``}
+function applyWallFix(text){
+  const n=readPlans(text)[0],old=plan(),L=insideOf(old);
+  const np={rooms:n.rooms,open:n.open,furn:[],art:[]};
+  const mx=Math.min(...L.rooms.map(r=>r.x)),my=Math.min(...L.rooms.map(r=>r.y));
+  const r=fixLayout(np);
+  np.rooms.forEach(q=>{q.x+=mx;q.y+=my});np.open.forEach(d=>{if(d.o==="h"){d.k+=my;d.c+=mx}else{d.k+=mx;d.c+=my}});   // fixLayout moves the corner to 0,0: put it back where the furniture expects it
+  if(old.iw)expandPlan(np);
+  const used=new Set();np.rooms.forEach(q=>{const o=old.rooms.find((x,i)=>!used.has(i)&&x.n===q.n&&used.add(i));
+    if(o)["c","wc","aw","u","lock"].forEach(k=>{if(o[k]!=null&&q[k]==null)q[k]=o[k]})});              // colors, wall colors, units come along by room name
+  np.open.forEach(d=>{const o=(old.open||[]).find(x=>x.t===d.t&&x.n===d.n);if(o)["cu","cc","lock"].forEach(k=>{if(o[k]!=null&&d[k]==null)d[k]=o[k]})});
+  snap();old.rooms=np.rooms;old.open=np.open;P[cur]=fixPlan(old);sel=null;persist();build();renderCard();renderSizes();
+  return {rooms:np.rooms.length,...r}}
+$("fixB").onclick=()=>{oneBox("fixBox");$("fixBox").hidden=false;$("fixErr").hidden=true;$("fixN").focus()};
+$("fixX").onclick=()=>$("fixBox").hidden=true;
+$("fixC").onclick=e=>copyOr(e.currentTarget,fixPrompt($("fixN").value),"fixP","prompt copied · paste it into claude or chatgpt, with your floor plan picture if you have one");
+$("fixGo").onclick=()=>{try{const r=applyWallFix($("fixA").value);$("fixA").value="";$("fixBox").hidden=true;
+    msg(`walls updated · ${r.rooms} rooms${r.fixed?` · lined up ${r.fixed}`:""}${r.dropped?` · removed ${r.dropped} door${r.dropped>1?"s":""} not on a wall`:""} · undo puts the old walls back`)}
+  catch(err){$("fixErr").textContent="that didn't load: "+(err.message||"not valid json")+". ask the ai for the whole json in one code block, then paste again.";$("fixErr").hidden=false}};
+costTag();

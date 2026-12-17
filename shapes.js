@@ -1,7 +1,15 @@
 /* lamps only mark where light goes; main.js lights the first few from a reused pool
    (new lights = every material recompiles = stutter, and each light costs every pixel) */
 const glowing=m=>{m.userData.glow=m.emissiveIntensity;return m};   // lamp shades, bulbs, flames: brighter when the room is dark
-function lampMark(g,x,y,z){const m=new THREE.Object3D();m.position.set(x,y,z);m.userData.lamp=1;g.add(m)}
+/* every lamp also gets a soft warm pool of light on the surface under it: one flat see-through circle, one shared texture and material.
+   it costs about nothing (no real light), so every lamp in the room looks on, not just the 4 that get a real light */
+let POOLT=null;const POOLM=new THREE.MeshBasicMaterial({color:0xffc98a,transparent:true,opacity:.12,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2});
+const POOLG=new THREE.CircleGeometry(1,32);POOLG.rotateX(-Math.PI/2);
+function poolTex(){if(POOLT)return POOLT;const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d"),gr=x.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.35,"rgba(255,255,255,.55)");gr.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=gr;x.fillRect(0,0,128,128);
+  POOLT=new THREE.CanvasTexture(c);POOLM.map=POOLT;POOLM.needsUpdate=true;return POOLT}
+function lampMark(g,x,y,z){const m=new THREE.Object3D();m.position.set(x,y,z);m.userData.lamp=1;g.add(m);
+  poolTex();const r=Math.min(3,Math.max(1,y*.7)),pl=new THREE.Mesh(POOLG,POOLM);pl.scale.set(r,1,r);pl.position.set(x,y>2.5?.06:.02,z);pl.renderOrder=4;pl.raycast=()=>{};pl.userData.pool=1;g.add(pl)}
 // furniture shapes, textures, materials, wall art. loads before main.js
 const texCache={};
 function baseTex(kind){
@@ -134,7 +142,7 @@ const mirrorMat=()=>{const t=baseTex("mirror");KEEP.add(t);return new THREE.Mesh
 const mat=(hex,rough=.7)=>new THREE.MeshStandardMaterial({color:lin(hex),roughness:rough,emissive:ST.bad&&!ST.on?BAD:0,emissiveIntensity:ST.bad&&!ST.on?.5:0});
 /* selection: a thin blue frame around the piece instead of tinting it, so the card's colors show true.
    one mesh, one draw call, only on the selected thing; save picture rebuilds with nothing selected, so it never shows there */
-const SELM=new THREE.MeshBasicMaterial({color:0x2563eb,toneMapped:false}),SELBAD=new THREE.MeshBasicMaterial({color:0xdc2626,toneMapped:false});
+const SELM=new THREE.MeshBasicMaterial({color:0xf59e0b,toneMapped:false}),SELBAD=new THREE.MeshBasicMaterial({color:0xdc2626,toneMapped:false});   // warm amber reads on wood, fabric and light floors and stays clearly apart from the red overlap frame
 function cageGeo(b,t,flat){
   const x0=b.min.x,x1=b.max.x,y0=b.min.y,y1=b.max.y,z0=b.min.z,z1=b.max.z,pos=[];
   const bar=(ax,ay,az,bx,by,bz)=>{const g=new THREE.BoxGeometry(Math.abs(bx-ax)+t,Math.abs(by-ay)+t,Math.abs(bz-az)+t).toNonIndexed();

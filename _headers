@@ -11,3 +11,26 @@
 # three.js r128 never changes. if you ever update a file in vendor/, give it a new name so visitors get the new one
 /vendor/*
   Cache-Control: public, max-age=2592000
+
+# the site's own code and page: the browser asks "changed?" on every visit (a tiny 304 when not), so after a deploy
+# nobody runs old js next to new js. these files have no version in their name, so they must not be cached blind
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/main.js
+  Cache-Control: no-cache
+/shapes.js
+  Cache-Control: no-cache
+/decor.js
+  Cache-Control: no-cache
+/walk.js
+  Cache-Control: no-cache
+/sun.js
+  Cache-Control: no-cache
+/start.js
+  Cache-Control: no-cache
+/styles.css
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache

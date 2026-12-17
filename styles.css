@@ -54,7 +54,7 @@ header h1:hover{background:var(--field)}
 #view.grab canvas{cursor:grab}#view.drag canvas{cursor:grabbing}
 .lb{position:absolute;left:0;top:0;white-space:nowrap;background:rgba(32,38,46,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:600;line-height:1.25;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .lb small{display:block;font-weight:400;opacity:.72;font-size:11px}
-#spinB.on{background:var(--ink);color:var(--panel)}
+
 #tools{background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);border-radius:var(--r);padding:5px;box-shadow:var(--sh);align-items:center;gap:2px!important;width:max-content}
 #tools .sep{width:1px;height:24px;background:var(--line);margin:0 4px;display:block}
 .tb{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:40px;min-height:40px;padding:0 9px;border:0;border-radius:var(--rb);background:none;color:var(--ink);cursor:pointer;font-size:14px;font-weight:600}
@@ -72,9 +72,6 @@ header h1:hover{background:var(--field)}
 .tb.tg:has(input:focus-visible){outline:2px solid var(--acc)}
 [data-tip]:hover::after{animation:fadein .15s .25s both;content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--tip);color:#fff;font-size:12px;font-weight:500;padding:5px 11px;border-radius:999px;white-space:nowrap;pointer-events:none;z-index:9}
 @media(hover:none){[data-tip]:hover::after{display:none}}
-#vbar{display:none;position:absolute;right:14px;top:14px;gap:8px;flex-wrap:wrap;justify-content:end;z-index:6;max-width:calc(100% - 28px)}
-#vbar .chip{box-shadow:var(--sh)}
-body.viewing #vbar{display:flex}
 /* mini map dock: the compass and height bar sit left of the mini map, all in one group */
 #mapdock{position:absolute;right:14px;bottom:14px;display:flex;gap:10px;z-index:2}
 #mapdock.off{display:none}
@@ -190,7 +187,7 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 .it svg{width:56px;height:40px;color:var(--ink)}
 .it b{font-size:12.5px;font-weight:600;line-height:1.2}
 .it span{font-size:11px;color:var(--mute)}
-#sizes{position:absolute;right:0;top:0;bottom:0;width:min(470px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:var(--sh);padding:16px 18px;overflow-y:auto;z-index:6}
+#sizes{position:absolute;right:14px;top:14px;width:min(440px,calc(100% - 28px));max-height:calc(100% - 28px);background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;overflow-y:auto;z-index:6}   /* floats like the add panel, so the room stays in view around it */
 #sizes .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #sizes h2{margin:0;font:700 20px "Inter Tight",sans-serif}
 .note{font-size:13px;color:var(--mute);margin:6px 0 10px}
@@ -212,7 +209,7 @@ textarea{width:100%;min-height:160px;font:12.5px/1.45 ui-monospace,monospace;pad
 #walkbar kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;margin-right:2px}
 .tt{display:none}
 @media(max-width:700px){#walkbar>.kb{display:none}}
-body.walking #hint,body.walking #warn,body.walking #sizes,body.walking #labels,body.walking #vbar{display:none!important}
+body.walking #hint,body.walking #warn,body.walking #sizes,body.walking #labels{display:none!important}
 /* walking: the walk bar sits at the bottom, the tape bar above it, time of day above both */
 body.walking #mode{bottom:calc(76px + var(--sb,0px))}body.walking #sunbar{bottom:calc(76px + var(--sb,0px))}body.walking #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(132px + var(--sb,0px))}
 body.walking #view canvas,body.walking #view.grab canvas{cursor:crosshair}
@@ -220,7 +217,7 @@ body.walking #view.drag canvas{cursor:grabbing}
 body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#mMeas):not(#sunB):not(#undo):not(#redoB):not(#walkB):not(#helpB):not(#photoB){display:none!important}
 #pickbar{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:7;max-width:calc(100% - 28px);animation:fadein .2s}
 #view.place canvas{cursor:crosshair}
-@media(max-width:700px),(max-height:500px){header{padding:8px 12px;gap:6px 8px}#status,#hstats{display:none}#sizesB span,#shareB span,#backupB span{display:none}#sizesB,#shareB,#backupB{padding:0 10px}.logo{width:32px;height:32px}header h1{font-size:17px}#plan{min-width:90px}#tools{left:8px;top:8px;max-width:calc(100% - 16px)}}
+@media(max-width:700px),(max-height:500px){header{padding:8px 12px;gap:6px 8px}#status,#hstats{display:none}#sizesB span,#shareB span,#backupB span,#costB span{display:none}#sizesB,#shareB,#backupB,#costB{padding:0 10px}.logo{width:32px;height:32px}header h1{font-size:17px}#plan{min-width:90px}#tools{left:8px;top:8px;max-width:calc(100% - 16px)}}
 #walkB{touch-action:none}
 #wghost{position:fixed;left:-16px;top:-34px;width:32px;height:32px;pointer-events:none;z-index:50;color:#fff;background:var(--accf);border-radius:50%;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 #wghost svg{width:20px;height:20px}
@@ -229,7 +226,7 @@ body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#mMeas):not
 #plan{appearance:none;-webkit-appearance:none;field-sizing:content;min-width:0;padding:0 26px 0 8px;cursor:pointer;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%238a919b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center/12px}
 #plan:hover{background-color:var(--accs)}
 #plan option{background:var(--panel);color:var(--ink)}
-body.viewing #backupBox{display:none!important}
+body.viewing #backupBox,body.viewing #costBox,body.viewing #fixBox{display:none!important}
 
 /* ---------- start screen ---------- */
 #start{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 62%,transparent);backdrop-filter:blur(10px) saturate(1.1);-webkit-backdrop-filter:blur(10px) saturate(1.1)}
@@ -293,7 +290,7 @@ button.ok{background:#3f7d58!important;border-color:#3f7d58!important;color:#fff
 #start .stalt a:hover,#start .stf a:hover{text-decoration:underline}
 #start #stHome .stf{text-align:left;margin-top:34px;font-size:13px;letter-spacing:.01em}
 #start .sc.bare .stx{position:fixed;top:84px;right:24px}
-body.starting #tools,body.starting #mapdock,body.starting #hint,body.starting #card,body.starting #labels,body.starting #mlabels,body.starting #warn,body.starting #vbar,body.starting #hstats{visibility:hidden}
+body.starting #tools,body.starting #mapdock,body.starting #hint,body.starting #card,body.starting #labels,body.starting #mlabels,body.starting #warn,body.starting #hstats{visibility:hidden}
 @media (max-width:700px){#start{background:color-mix(in srgb,var(--bg) 80%,transparent);place-items:end center}}
 /* #19 drag ghost */
 #ighost{position:fixed;left:-28px;top:-28px;width:56px;height:56px;pointer-events:none;z-index:50;background:var(--panel);border:1px solid var(--acc);border-radius:14px;display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.25);opacity:.95;color:var(--ink)}
@@ -366,8 +363,6 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   /* mini map is hidden on phones, so its button does nothing */
   #mapB{display:none}
   #ghB{display:none}
-  /* view mode: spin / exit go to the bottom so they don't sit on top of the toolbar */
-  #vbar{top:auto;right:50%;bottom:calc(16px + var(--sb));transform:translateX(50%);max-width:none}
 }
 @media(max-height:500px){#card{max-height:calc(100% - 20px)}#mapdock,#mapB,#mouseHelp{display:none}}
 @media(hover:none) and (pointer:coarse){
@@ -379,17 +374,24 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   .tt{display:inline!important}
   /* hover lifts get stuck after a tap */
   .it:hover,#start .stc:hover,#start .stcard:hover,#start .stsec:hover,#start .stgo:hover{transform:none;box-shadow:none}
-  /* bigger targets */
-  .grp .tb{min-width:38px;height:38px}
+  /* bigger targets, one size family: 40 for main buttons, 38 for pills and small ones (was 30 to 36 here and there) */
+  .grp .tb{min-width:40px;height:40px;min-height:40px}
   #card .ab{min-height:42px}
   #card .dot{width:38px;height:38px}
+  #card .sty button,#card .x,#add .ahd #addX{min-height:38px}
+  #tmenu .ab{min-height:40px}
+  #sizes .rt button{min-height:38px;width:38px}
+  #mode>button,#walkbar button,#pickbar button,#sunbar button,#hint button{min-height:38px}
+  #mode .seg button{min-height:36px}
+  #sunbar select,#sunbar input[type=range]{min-height:38px;height:38px}
+  #costBox .ci a{display:inline-flex;align-items:center;min-height:32px;padding:0 4px}
 }
 /* floating bars sized to their text. (left:50% alone only lets them use half the screen, so they wrapped into tall narrow pills) */
 #msg,#mode,#pickbar,#walkbar,#hint{width:max-content;max-width:calc(100% - 28px)}
 #msg{text-align:center}
 @media(max-width:700px){
   /* header: two tidy rows. 1: name left, actions right. 2: plan picker, full width */
-  .brand{flex:0 1 auto;min-width:0;margin-right:0;max-width:calc(100% - 150px)}   /* a long home name shrinks with "…" instead of pushing the buttons down */
+  .brand{flex:0 1 auto;min-width:0;margin-right:0;max-width:calc(100% - 196px)}   /* a long home name shrinks with "…" instead of pushing the 4 buttons (cost, sizes, backup, share) down */
   .bt{min-width:0}
   header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #plans{order:1;flex:1 1 100%}
@@ -400,11 +402,12 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   #tools>*{flex:none}
   #tools .sep{display:none}
   /* boxes: centered with even margins */
-  #shareBox,#backupBox{left:10px;right:10px;width:auto;max-width:none}
+  #shareBox,#backupBox,#costBox,#fixBox{left:8px;right:8px;width:auto;max-width:none}
   /* bars and toasts: use the width, soften the pill when text wraps */
   #msg,#mode,#pickbar,#walkbar,#hint{max-width:calc(100% - 20px);border-radius:16px}
   /* add drawer: whole screen. tap a tile, then tap the floor */
   #add{left:8px;right:8px;width:auto;max-height:calc(100% - var(--addtop,64px) - 8px)}
+  #sizes{left:8px;right:8px;top:8px;width:auto;max-height:calc(100% - 16px)}
 }
 /* ---------- start screen: fixes + phones ---------- */
 /* scrolls when it doesn't fit (landscape phone, short window). auto margins center it but never push the top out of reach */
@@ -412,8 +415,8 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
 #start>.sc{margin:auto auto auto 0;flex:none}
 #start .sc.bare{max-height:none}
 /* while the start screen is up the scene behind is the waiting room, not your plan: hide the buttons that would act on it */
-body.starting #plans,body.starting #sizesB,body.starting #backupB,body.starting #shareB,body.starting #status{display:none}
-body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #backupBox,body.starting #help,body.starting #mode,body.starting #walkbar,body.starting #pickbar{display:none!important}   /* nothing shows through the see-through start screen */
+body.starting #plans,body.starting #sizesB,body.starting #costB,body.starting #backupB,body.starting #shareB,body.starting #status{display:none}
+body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #backupBox,body.starting #costBox,body.starting #fixBox,body.starting #help,body.starting #mode,body.starting #walkbar,body.starting #pickbar{display:none!important}   /* nothing shows through the see-through start screen */
 @media (max-height:500px){
   #start{padding-top:16px;padding-bottom:calc(16px + var(--sb))}
   #start .stpic{display:none}
@@ -462,6 +465,7 @@ body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #b
 /* sun view bar */
 #sunbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--tip);color:#fff;border-radius:999px;padding:6px 8px 6px 8px;font-size:14px;box-shadow:var(--sh);z-index:6;width:max-content;max-width:calc(100% - 28px);animation:fadein .2s}
 #sunbar[hidden]{display:none}
+#sunbar #sunNow.on{background:#f5c518;color:#111;font-weight:700}
 #sunbar button{min-width:34px}#sunbar #sunP,#sunbar #sunX{width:34px;padding:0}   /* round play and close buttons */
 #sunbar input[type=range]{width:min(220px,40vw);accent-color:#f5c518;min-height:34px;height:34px;padding:0;margin:0;border:0;background:none}
 #sunbar select{font-size:14px;min-height:34px;height:34px}   /* the app-wide input size (38px, 16px text) made this bar taller than the other bars */
@@ -475,6 +479,7 @@ body.starting #sunbar,body.viewing #sunbar{display:none!important}
 /* tape lines: tap a size to pin, recolor or delete it */
 .ml[data-i]{pointer-events:auto;cursor:pointer}
 .ml svg{width:12px;height:12px;flex:none}
+.ml .sv{font-style:normal;font-size:11px;font-weight:700;background:rgba(255,255,255,.22);border-radius:999px;padding:1px 7px;margin-left:2px}
 .ml.cr{--tc:#e5484d}.ml.cb{--tc:#3e8ed0}.ml.cg{--tc:#30a46c}.ml.cy{--tc:#f0a030}
 .ml.on{outline:2px solid var(--acc);outline-offset:2px}
 #tmenu{position:absolute;left:0;top:0;z-index:4;display:flex;align-items:center;gap:6px;padding:6px;background:var(--glass);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);animation:pop .15s ease-out}
@@ -509,3 +514,21 @@ body.viewing #tmenu,body.starting #tmenu{display:none!important}
 #sizes .rg input,#sizes .rg select{width:100%;min-height:34px;font-size:14px;color:var(--ink)}
 #sizes .rg input[type=color]{padding:3px}
 #sizes .rg :disabled{opacity:.6}
+
+/* rough cost + walls fix: floating panels like room sizes */
+#costBox,#fixBox{position:absolute;right:14px;top:14px;width:min(400px,calc(100% - 28px));max-height:calc(100% - 28px);overflow-y:auto;background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;z-index:7;font-size:14px}
+#costBox .hd,#fixBox .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#costBox h3,#fixBox h3{margin:0;font:700 18px "Inter Tight",sans-serif}
+#fixBox ol{margin:8px 0;padding-left:20px}
+#costBox textarea,#fixBox textarea{width:100%;box-sizing:border-box;font:12.5px/1.4 ui-monospace,Menlo,monospace;margin:6px 0}
+#fixBox #fixN{font-size:14px;font-family:inherit}
+#costBox .ctot{margin:8px 0}
+#costBox details{border:1px solid var(--line);border-radius:12px;background:var(--g1);margin:6px 0;padding:0 10px}
+#costBox summary{display:flex;justify-content:space-between;gap:8px;padding:8px 0;cursor:pointer;font-weight:600}
+#costBox .ci{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+#costBox .ci i{color:var(--mute);font-style:normal;font-size:12px;white-space:nowrap}
+#costBox .ci a{color:var(--acc);font-weight:600;text-decoration:none}
+#costBox .ci a:hover{text-decoration:underline}
+#costT{font-variant-numeric:tabular-nums}
+.note.bad{color:var(--bad)}
+@media(max-width:700px),(max-height:500px){#costBox,#fixBox{left:8px;right:8px;top:8px;width:auto;max-height:calc(100% - 16px)}}

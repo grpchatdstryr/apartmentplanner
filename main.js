@@ -54,13 +54,14 @@ const CATALOG=[
   ["desk with hutch",4.5,2,2.5,"#b88a5a","hutch"],["bunk bed",3.4,6.6,5.6,"#6c7a8c","bunk"],["chaise sectional",8.5,5.5,2.8,"#9aa3ad","chaise"],
   ["round rug",6,6,.05,"#d8cfc0","round"],["runner rug",2.5,8,.05,"#8aa0b8","runner"],
   ["vase",.45,.45,1.5,"#e9e4da"],["book stack",.8,.6,.35,"#2f3e5c"],["candles",.6,.35,.55,"#efe8da"],["bowl",.9,.9,.3,"#b8735a"],
-  ["picture frame",.6,.15,.75,"#1f1f22"],["table lamp",1.1,1.1,2.1,"#e9e4da"],["small plant",.6,.6,1.1,"#4d7a52","succulent"]
+  ["picture frame",.6,.15,.75,"#1f1f22"],["table lamp",1.1,1.1,2.1,"#e9e4da"],["small plant",.6,.6,1.1,"#4d7a52","succulent"],
+  ["tray",1.2,.7,.1,"#8a6a4a"],["speaker",.4,.4,.65,"#4a4c52"],["mug",.3,.3,.33,"#e9e4da"],["floor basket",1.4,1.4,1.4,"#c8a878"],["blanket ladder",1.7,.6,5.4,"#b88a5a"]
 ].map(([n,w,d,h,c,s])=>s?{n,w,d,h,c,s}:{n,w,d,h,c});
 const SEAT=/chair|stool/i,SURF=/table|desk|counter|peninsula|island|bar(?! stool)/i;
 const tuck=(a,b)=>(SEAT.test(a.n)&&SURF.test(b.n)&&!SEAT.test(b.n))||(SEAT.test(b.n)&&SURF.test(a.n)&&!SEAT.test(a.n));
 /* hung on the wall above other things: never overlaps, blocks doors or walking, no floor shadow */
 const isMount=f=>/wall tv/i.test(f.n||"");
-const isTop=f=>/monitor|laptop|keyboard|\bmouse\b|desk lamp|desk plant|printer|vase|book stack|candle|bowl|picture frame|table lamp|small plant/i.test(f.n||"");
+const isTop=f=>/monitor|laptop|keyboard|\bmouse\b|desk lamp|desk plant|printer|vase|book stack|candle|bowl|picture frame|table lamp|small plant|\btray\b|speaker|\bmug\b/i.test(f.n||"");
 function surfaceUnder(f){const cx=f.x+f.w/2,cy=f.y+f.d/2;let e=0;
   plan().furn.forEach(g=>{if(g===f||isTop(g)||isRug(g)||isMount(g)||/chair|stool|lamp|plant/i.test(g.n))return;
     let px=cx,py=cy;if(g.a){const t=-g.a*Math.PI/180,gx=g.x+g.w/2,gy=g.y+g.d/2,c=Math.cos(t),sn=Math.sin(t);px=gx+(cx-gx)*c-(cy-gy)*sn;py=gy+(cx-gx)*sn+(cy-gy)*c}   // turned desk: look in its own frame
@@ -110,6 +111,7 @@ function expandPlan(p){
   p.iw=1;return p}
 
 let FRESH=false;
+let GRP=new Set();   // shift-click: more pieces picked together. sel stays the one the card shows; dragging any of them moves all
 let P={},cur="",sel=null,hist=[],redo=[],redoBak=null,dirty=false,drag=null;
 try{const s=JSON.parse(localStorage.getItem("apt3d-v3"));if(s&&s.P){P=s.P;cur=s.cur}}catch(e){}
 if(!Object.keys(P).length){
@@ -209,7 +211,9 @@ function persist(){
 /* ---------- home name + stats ---------- */
 const HOME_DEF="My Apartment";let HOME=HOME_DEF;try{HOME=localStorage.getItem("apt3d-home")||HOME}catch(e){}
 const isDefHome=h=>/^my apartment$/i.test(String(h||"").trim());   // the old default was "My apartment"
-function showHome(){if(isDefHome(HOME))HOME=HOME_DEF;$("homeN").textContent=HOME;document.title=HOME+" · apartment planner"}
+function showHome(){if(isDefHome(HOME))HOME=HOME_DEF;$("homeN").textContent=HOME;setTitle()}
+/* browser tab: place · open plan (falls back to the site name before a plan exists) */
+function setTitle(){let n="";try{n=P&&P[cur]?bareName(plan().name):""}catch(e){}document.title=(HOME||HOME_DEF)+" · "+(n||"apartment planner")}
 function editHome(){const i=$("homeI");i.value=HOME;i.hidden=false;$("homeN").hidden=true;i.focus();i.select()}
 function endHome(ok){const i=$("homeI");if(i.hidden)return;if(ok&&i.value.trim()){HOME=i.value.trim().slice(0,40);try{localStorage.setItem("apt3d-home",HOME)}catch(e){}
   if(db&&remoteReady)db.doc("meta/home").set({name:HOME}).catch(()=>{})}i.hidden=true;$("homeN").hidden=false;showHome()}
@@ -223,7 +227,7 @@ showHome();
 /* ---------- plan picker ---------- */
 function planUI(){
   $("plan").innerHTML=Object.entries(P).map(([id,p])=>`<option value="${esc(id)}"${id===cur?" selected":""}>${esc(p.name)}</option>`).join("");
-  $("plan").title=`plan: ${plan().name}. pick another layout of this apartment`;
+  $("plan").title=`plan: ${plan().name}. pick another layout of this apartment`;setTitle();
 }
 $("plan").onchange=e=>{cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
 function persistLocal(){clearTimeout(localT);localT=null;saveLocal()}
@@ -457,10 +461,15 @@ function bounds(){
 /* lamps: the first 4 light the room from a reused pool. DARK (0 day to 1 night, set by the time of day view) turns them
    and every shade, bulb and flame up at night. only numbers change: no new lights, no shader rebuilds */
 const LAMPS=[];let GLOWS=[],DARK=0;
-function lightLamps(){group.updateMatrixWorld(true);const pts=[],gm=new Set();group.traverse(o=>{if(o.userData.lamp&&pts.length<4)pts.push(o.getWorldPosition(new THREE.Vector3()));if(o.material&&o.material.userData&&o.material.userData.glow!=null)gm.add(o.material)});
-  while(LAMPS.length<pts.length){const l=new THREE.PointLight(0xffd39a,0,16,2);LAMPS.push(l);scene.add(l)}  // pool only grows: no recompiles after
-  LAMPS.forEach((l,i)=>{if(pts[i])l.position.copy(pts[i]);l.userData.on=!!pts[i]});GLOWS=[...gm];lampLevel()}
-function lampLevel(){LAMPS.forEach(l=>{l.intensity=l.userData.on?.55+.85*DARK:0;l.distance=16-4*DARK});GLOWS.forEach(m=>{m.emissiveIntensity=m.userData.glow*(1+.9*DARK)})}
+let LPTS=[];
+function lightLamps(){group.updateMatrixWorld(true);const pts=[],gm=new Set();group.traverse(o=>{if(o.userData.lamp)pts.push(o.getWorldPosition(new THREE.Vector3()));if(o.material&&o.material.userData&&o.material.userData.glow!=null)gm.add(o.material)});
+  while(LAMPS.length<Math.min(4,pts.length)){const l=new THREE.PointLight(0xffd39a,0,16,2);LAMPS.push(l);scene.add(l)}  // pool only grows: no recompiles after
+  LPTS=pts;GLOWS=[...gm];pickLamps()}
+/* more than 4 lamps: the 4 real lights go to the lamps nearest where you're looking (rechecked when the camera stops), the rest still glow */
+function pickLamps(){const c=WALK?cam.position:ctl.target,o=LPTS.map((p,k)=>[p.distanceToSquared(c),k]).sort((a,b)=>a[0]-b[0]);
+  LAMPS.forEach((l,i)=>{const h=o[i];if(h)l.position.copy(LPTS[h[1]]);l.userData.on=!!h});lampLevel()}
+ctl.addEventListener("end",()=>{if(LPTS.length>4){pickLamps();needs=true}});setInterval(()=>{if(WALK&&LPTS.length>4){pickLamps();needs=true}},900);
+function lampLevel(){LAMPS.forEach(l=>{l.intensity=l.userData.on?.55+.85*DARK:0;l.distance=16-4*DARK});GLOWS.forEach(m=>{m.emissiveIntensity=m.userData.glow*(1+.9*DARK)});POOLM.opacity=.1+.4*DARK}
 /* many edits a frame (typing a name, scrolling a size, dragging the color picker): rebuild once, on the next frame */
 let buildRaf=0;
 function buildSoon(){if(!buildRaf)buildRaf=requestAnimationFrame(()=>{buildRaf=0;build()})}
@@ -578,8 +587,9 @@ function build(){
       feetUV(me,b-a,h);me.receiveShadow=true;group.add(me);
       const w=r.w||{};WMESH.push({me,y0:r.y0,y1:r.y1,h,tr:w.tr,max:w.max,vis:w.vis})})))}
   furnObjs=[];
+  if(!sel||sel.k!=="furn")GRP.clear();else{GRP.forEach(j=>{if(!p.furn[j])GRP.delete(j)});if(GRP.size<2)GRP.clear()}
   p.furn.forEach((f,i)=>{
-    ST={on:!VIEW&&!!(sel&&sel.k==="furn"&&sel.i===i),bad:!VIEW&&BAD_SET.has(i)};
+    ST={on:!VIEW&&(!!(sel&&sel.k==="furn"&&sel.i===i)||GRP.has(i)),bad:!VIEW&&BAD_SET.has(i)};
     if(isTop(f))f.e=surfaceUnder(f);
     const nn=String(f.n).toLowerCase();BOXR=/crib|coat rack|cat tree|treadmill|bar cart|shoe rack/.test(nn)?0:/bed|couch|sofa|loveseat|chair|bean|pillow|ottoman/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
     const g=piece(f,i);BOXR=0;if(ST.on)selCage(g,ST.bad);g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);if(f.a)g.rotation.y=-tilt(f);group.add(g);furnObjs[i]=g;
@@ -810,10 +820,16 @@ cv.addEventListener("pointerdown",e=>{
     if(!(sel&&sel.k==="open"&&sel.i===i)){sel={k:"open",i};build();renderCard()}
     return;
   }
+  if(e.shiftKey&&hit&&hit.object.userData.k==="furn"){const i=hit.object.userData.i;down=null;
+    if(locked("furn",plan().furn[i])){msg("it's locked — unlock it to move it with others");return}
+    if(sel&&sel.k==="furn"&&!GRP.size)GRP.add(sel.i);
+    if(GRP.has(i)){GRP.delete(i);if(sel&&sel.i===i){const r=[...GRP];sel=r.length?{k:"furn",i:r[r.length-1]}:null}}else{GRP.add(i);sel={k:"furn",i}}
+    if(GRP.size<2)GRP.clear();build();renderCard();msg(GRP.size?`${GRP.size} pieces picked · drag any one to move them all`:"one piece picked");return}
   if(hit&&hit.object.userData.k==="furn"&&grab("furn",hit.object.userData.i)&&!locked("furn",plan().furn[hit.object.userData.i])){
     const i=hit.object.userData.i,f=plan().furn[i],fp=floorAt(e);
     if(!fp)return;
-    snap();drag={i,ox:fp.x-f.x,oy:fp.y-f.y,moved:false};
+    if(!GRP.has(i))GRP.clear();
+    snap();drag={i,ox:fp.x-f.x,oy:fp.y-f.y,moved:false,x0:f.x,y0:f.y,grp:[...GRP].filter(j=>j!==i).map(j=>({j,x:plan().furn[j].x,y:plan().furn[j].y}))};
     ctl.enabled=false;cv.setPointerCapture(e.pointerId);view.className="drag";
     if(!(sel&&sel.k==="furn"&&sel.i===i)){sel={k:"furn",i};build();renderCard()}
   }
@@ -835,7 +851,11 @@ cv.addEventListener("pointermove",e=>{
   else if(e.shiftKey){const [ax,ay]=wallClamp(f,Math.round(fp.x-drag.ox),Math.round(fp.y-drag.oy));f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}   // shift = whole feet
   else snapItem(f,fp.x-drag.ox,fp.y-drag.oy);
   if(f.x===x0&&f.y===y0)return;   // same snapped spot: no new contact shadows, no shadow map redraw
-  drag.moved=true;moveObj(drag.i);clrDraw(drag.i);
+  drag.moved=true;
+  if(drag.grp&&drag.grp.length){const dx=f.x-drag.x0,dy=f.y-drag.y0;   // the others keep their spacing: same step as the piece under the mouse
+    drag.grp.forEach(m=>{const g=plan().furn[m.j],o=furnObjs[m.j];if(!g)return;const [ax,ay]=wallClamp(g,m.x+dx,m.y+dy);g.x=+ax.toFixed(3);g.y=+ay.toFixed(3);
+      if(isTop(g))g.e=surfaceUnder(g);if(o){o.position.y=FLOOR+(g.e||0);glideTo(o,g.x-BC.cx+g.w/2,g.y-BC.cy+g.d/2)}})}
+  moveObj(drag.i);clrDraw(drag.i);
 });
 cv.addEventListener("pointerup",e=>{
   if(!e.isPrimary)return;
@@ -845,7 +865,7 @@ cv.addEventListener("pointerup",e=>{
   if(MODE){if(down&&!moved)modeClick(e);down=null;return}
   if(drag){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
     if(d.moved&&moved){persist();build();renderCard()}else{hist.pop();if(redoBak)redo=redoBak;updUR()}down=null;return}
-  if(down&&!moved){aim(e);const hit=ray.intersectObjects(group.children,true).find(h=>h.object.userData.k);
+  if(down&&!moved){aim(e);const hit=ray.intersectObjects(group.children,true).find(h=>h.object.userData.k);GRP.clear();
     sel=hit?{k:hit.object.userData.k,i:hit.object.userData.i}:null;build();renderCard();renderSizes()}
   down=null;
 });
@@ -873,7 +893,7 @@ function placeArt(a,along){
 }
 function setMode(m,keep){
   MODE=keep?m:MODE===m?null:m;mPend=null;mHover=null;mLaser=null;
-  if(MODE!=="measure"){if(mLines.length&&!TIPPED){TIPPED=1;msg("unpinned tape lines cleared · tap a line's size and pin it to keep it")}mLines=[];tmClose()}
+  if(MODE!=="measure"){if(mLines.length&&!TIPPED){TIPPED=1;msg(TOUCH?"unsaved lines cleared · next time tap a line to keep it":"unsaved lines cleared · next time click a line (or save all) to keep it")}mLines=[];tmClose()}
   $("mKind").hidden=MODE!=="measure";$("mKind").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===MKIND));
   $("mMeas").classList.toggle("on",MODE==="measure");
   $("mode").hidden=!MODE;view.className=MODE?"place":"grab";
@@ -1048,17 +1068,17 @@ function modeMove(e){
   ghost.position.set((d.o==="h"?d.c:d.k)-BC.cx,FLOOR+h/2,(d.o==="h"?d.k:d.c)-BC.cy);scene.add(ghost);req();
 }
 function modeClick(e){
-  if(MODE==="measure"&&MKIND==="laser"){const fp=floorAt(e),hit=fp&&tapeHit(fp);if(hit){tmOpen(hit);return}tmClose();const L=fp?laserAt(fp):[];
+  if(MODE==="measure"&&MKIND==="laser"){const fp=floorAt(e),hit=fp&&tapeHit(fp);if(hit){tapeTap(hit);return}tmClose();const L=fp?laserAt(fp):[];
     if(!L.length){msg(TOUCH?"tap inside a room":"click inside a room");return}
-    mLines.push(...L);mLaser=null;clearBtn();drawMeasures();return}
+    mLines=mLines.filter(l=>!l.laser).concat(L);mLaser=null;clearBtn();drawMeasures();tipSave();return}
   if(MODE==="measure"&&MKIND==="wall"){
-    if(!mPend){const q=wallPt(e);if(!q){tmClose();msg(TOUCH?"tap a wall":"point at a wall");return}const hit=wallTapeHit(q);if(hit){tmOpen(hit);return}tmClose();mPend={a:wPlain(q),b:wPlain(q),w:q.w,q:{...q},q2:q};mHover=null}
-    else{const q=wallPt(e,mPend.q,e.shiftKey)||mPend.q2,L={a:mPend.a,b:wPlain(q),w:{...mPend.w}};if(tLen(L)>.05){mLines.push(L);clearBtn()}mPend=null}
+    if(!mPend){const q=wallPt(e);if(!q){tmClose();msg(TOUCH?"tap a wall":"point at a wall");return}const hit=wallTapeHit(q);if(hit){tapeTap(hit);return}tmClose();mPend={a:wPlain(q),b:wPlain(q),w:q.w,q:{...q},q2:q};mHover=null}
+    else{const q=wallPt(e,mPend.q,e.shiftKey)||mPend.q2,L={a:mPend.a,b:wPlain(q),w:{...mPend.w}};if(tLen(L)>.05){mLines.push(L);clearBtn();tipSave()}mPend=null}
     drawMeasures();return}
   const fp=hitAt(e);if(!fp)return;
   if(MODE==="measure"){
-    if(!mPend){const hit=tapeHit(fp);if(hit){tmOpen(hit);return}tmClose();const p=measPt(fp);mPend={a:p,b:p};mHover=null}
-    else{const p=measPt(fp,mPend.a,e.shiftKey);if(Math.hypot(p.x-mPend.a.x,p.y-mPend.a.y)>.05){mLines.push({a:mPend.a,b:p});clearBtn()}mPend=null}
+    if(!mPend){const hit=tapeHit(fp);if(hit){tapeTap(hit);return}tmClose();const p=measPt(fp);mPend={a:p,b:p};mHover=null}
+    else{const p=measPt(fp,mPend.a,e.shiftKey);if(Math.hypot(p.x-mPend.a.x,p.y-mPend.a.y)>.05){mLines.push({a:mPend.a,b:p});clearBtn();tipSave()}mPend=null}
     drawMeasures();return}
   const d=placeAt(fp);if(!d){msg(TOUCH?"tap closer to a wall":"click closer to a wall");return}
   snap();plan().open.push(d);sel={k:"open",i:plan().open.length-1};persist();dropGhost();
@@ -1130,7 +1150,7 @@ function drawMeasures(){
     [[A,L.a],[B,L.b]].forEach(([P,q])=>{if(!(L.laser&&P===B))mGroup.add(mDot(P,q.snap,L.w))});
     const len=tLen(L);if(len<.05)return;
     MLAB.push({p:A.clone().add(B).multiplyScalar(.5),L});
-    html.push(`<div class="ml${isLive?" live":""}${L.c&&TCOL[L.c]?" c"+L.c:""}${pin.includes(L)?" pin":""}${L===TM?" on":""}"${isLive?"":` data-i="${MLAB.length-1}" title="tap for pin, color, delete"`}>${pin.includes(L)?PINI:""}${fmtFt(len)}</div>`);
+    html.push(`<div class="ml${isLive?" live":""}${L.c&&TCOL[L.c]?" c"+L.c:""}${pin.includes(L)?" pin":""}${L===TM?" on":""}"${isLive?"":` data-i="${MLAB.length-1}" title="${pin.includes(L)?"tap for color or delete":"tap to save it"}"`}>${pin.includes(L)?PINI:""}${fmtFt(len)}${!isLive&&!pin.includes(L)?'<i class="sv">save</i>':""}</div>`);
   });
   $("mlabels").innerHTML=html.join("");req();MLAB.forEach((l,k)=>l.el=$("mlabels").children[k]);
 }
@@ -1142,7 +1162,13 @@ const TCOL={y:0xf5c518,r:0xe5484d,b:0x3e8ed0,g:0x30a46c},TMAT={},PINI='<svg view
 function tapeMat(c,live){c=TCOL[c]?c:"y";const k=c+(live?"l":"");return TMAT[k]||(TMAT[k]=new THREE.MeshBasicMaterial({color:TCOL[c],transparent:!!live,opacity:live?.8:1,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}))}
 const pins=()=>plan().tape||[];
 let TM=null,TIPPED=0;
-function clearBtn(){$("mClear").hidden=MODE!=="measure"||!(mLines.length||pins().length)}
+function clearBtn(){$("mClear").hidden=MODE!=="measure"||!(mLines.length||pins().length);$("mSave").hidden=MODE!=="measure"||!mLines.length}
+/* one click saves: a fresh line (dashed, see-through) is saved the moment you click it or its size. a saved line opens its menu (color, delete) */
+function saveLines(ls){if(!ls.length)return;snap();ls.forEach(L=>{delete L.live});mLines=mLines.filter(x=>!ls.includes(x));plan().tape=pins().concat(ls);persist();clearBtn();drawMeasures()}
+function tapeTap(L){if(pins().includes(L)){tmOpen(L);return}const rest=L.laser?mLines.filter(x=>x.laser&&x!==L):[];saveLines([L]);if(rest.length){mLines=mLines.filter(x=>!rest.includes(x));drawMeasures();clearBtn()}
+  msg("saved · it stays after you leave measure · click it again for color or delete")}
+let SAVETIP=0;function tipSave(){if(SAVETIP)return;SAVETIP=1;msg(TOUCH?"tap a line to save it":"click a line or its size to save it · save all keeps every one")}
+$("mSave").onclick=()=>{const n=mLines.length;saveLines(mLines.slice());msg(n===1?"line saved":n+" lines saved")};
 /* a click on the tape band (not on its ends, so you can still start a line at an end) */
 function tapeHit(fp){let best=null,bd=.16;
   pins().concat(mLines).forEach(L=>{if(L.w)return;const dx=L.b.x-L.a.x,dy=L.b.y-L.a.y,l2=dx*dx+dy*dy;if(l2<.01)return;
@@ -1155,7 +1181,7 @@ function tmOpen(L){TM=L;const m=$("tmenu"),p=pins().includes(L);
 function tmClose(){if(!TM&&$("tmenu").hidden)return;TM=null;$("tmenu").hidden=true;if(MLAB.length)MLAB.forEach(l=>l.el&&l.el.classList.remove("on"));req()}
 cv.addEventListener("pointerdown",()=>{if(TM&&MODE!=="measure")tmClose()});
 $("mlabels").addEventListener("click",e=>{const el=e.target.closest(".ml[data-i]");if(!el)return;const l=MLAB[+el.dataset.i];if(!l)return;
-  e.stopPropagation();if(TM===l.L){tmClose();return}tmOpen(l.L)});
+  e.stopPropagation();if(TM===l.L){tmClose();return}tapeTap(l.L)});
 $("tmenu").addEventListener("pointerdown",e=>e.stopPropagation());
 $("tmenu").onclick=e=>{const b=e.target.closest("button");if(!b||!TM)return;const L=TM,pin=pins().includes(L);
   if(b.dataset.t==="pin"){snap();
@@ -1283,7 +1309,7 @@ function setAccent(o,k,v){v=String(v).toLowerCase();if(v===(o.wc||PAINT[0][1]).t
 const FPAL_NAME={decor:"color",fabric:"fabric",lamp:"finish",wood:"wood & finish",appliance:"finish",plant:"leaves",piano:"finish",other:"color"};
 const palOf=o=>{const n=String(o.n||"").toLowerCase();
   if(/^chair$|^chair \d|dining chair|kitchen chair|side chair/.test(n))return "wood";
-  if(/vase|bowl|candle|picture frame|book stack|table lamp/.test(n))return "decor";
+  if(/vase|bowl|candle|picture frame|book stack|table lamp|\btray\b|speaker|\bmug\b|floor basket|blanket ladder/.test(n))return "decor";
   return /bed|couch|sofa|loveseat|armchair|chair|rug|bean|ottoman|cat tree/.test(n)?"fabric":/plant/.test(n)?"plant":/lamp/.test(n)?"lamp":/piano/.test(n)?"piano":
     /fridge|washer|dryer|counter|peninsula|vanity|tub|toilet|stove|printer|monitor|laptop|keyboard|mouse|island|trash|treadmill/.test(n)?"appliance":/table|desk|dresser|nightstand|shelf|book|tv|stand|stool|wardrobe|sideboard|bench|crib|rack/.test(n)?"wood":"other"};
 const thumbs={};
@@ -1351,6 +1377,7 @@ function renderCard(){
       <h4 class="ch">room</h4>${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}<label>area<input value="${esc(Math.round(ISZ(o.w)*ISZ(o.d)*10)/10)} sq ft" disabled></label></div>
       ${lk?'<p class="tip">floor, color and paint still change while locked</p>':`<div class="acts one">${B("sizes","","move room…")}</div>`}`;
   }
+  if(sel.k==="furn"&&GRP.size>1)c.insertAdjacentHTML("afterbegin",`<p class="tip grp">${GRP.size} pieces picked · drag any one to move them all · delete removes all · shift-click one to drop it</p>`);
   c.hidden=false;
 }
 function rotateSel(){if(!sel||sel.k!=="furn"||selLocked()){if(selLocked())msg("it's locked");return}const f=plan().furn[sel.i];snap();const cx=f.x+f.w/2,cy=f.y+f.d/2;
@@ -1363,20 +1390,26 @@ function rotateSel(){if(!sel||sel.k!=="furn"||selLocked()){if(selLocked())msg("i
 const QDEG={N:0,E:90,S:180,W:270},QB=["N","E","S","W"];
 const turnOf=f=>Math.round(((QDEG[f.b||autoB(f)]||0)+(f.a||0)+360)%360);
 let SHIFT=false;addEventListener("keydown",e=>{if(e.key==="Shift")SHIFT=true});addEventListener("keyup",e=>{if(e.key==="Shift")SHIFT=false});addEventListener("blur",()=>{SHIFT=false});
-function setTurn(i,T){const f=plan().furn[i];if(!f)return;T=((Math.round(T)%360)+360)%360;
-  const q0=QB.indexOf(f.b||autoB(f)),q=Math.round(T/90)%4,a=T-q*90>180?T-q*90-360:T-q*90,cx=f.x+f.w/2,cy=f.y+f.d/2;
-  if((q-q0+4)%2)[f.w,f.d]=[f.d,f.w];f.b=QB[q];if(Math.abs(a)>.01)f.a=a;else delete f.a;
-  snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard()}
+/* where a piece ends up at angle T: same center, no grid or wall magnet (those made it jump on release), only kept inside the walls.
+   the slider preview uses this too, so what you see while dragging is exactly where it lands */
+function turnPlace(f,T){T=((Math.round(T)%360)+360)%360;
+  const q0=QB.indexOf(f.b||autoB(f)),q=Math.round(T/90)%4,a=T-q*90>180?T-q*90-360:T-q*90,cx=f.x+f.w/2,cy=f.y+f.d/2,sw=(q-q0+4)%2;
+  const n={...f,b:QB[q],w:sw?f.d:f.w,d:sw?f.w:f.d};if(Math.abs(a)>.01)n.a=a;else delete n.a;
+  const [x,y]=wallClamp(n,cx-n.w/2,cy-n.d/2);n.x=+x.toFixed(3);n.y=+y.toFixed(3);return n}
+function setTurn(i,T){const f=plan().furn[i];if(!f)return;const n=turnPlace(f,T);
+  ["b","w","d","x","y"].forEach(k=>f[k]=n[k]);if(n.a!=null)f.a=n.a;else delete f.a;persist();build();renderCard()}
 let turnLive=null;
 $("card").addEventListener("input",e=>{const t=e.target.dataset.t;if(t!=="turn"||!sel||sel.k!=="furn"||selLocked())return;const f=plan().furn[sel.i],o=furnObjs[sel.i];
   let T=+e.target.value;if(SHIFT)T=Math.round(T/15)*15%360;e.target.value=T;
   if(!turnLive||turnLive.i!==sel.i||turnLive.o!==o){snap();turnLive={i:sel.i,o,T0:turnOf(f),r0:o?o.rotation.y:0}}   // a rebuild or another piece starts fresh
-  if(o){o.rotation.y=turnLive.r0-(T-turnLive.T0)*Math.PI/180;reqS()}
+  if(o){o.rotation.y=turnLive.r0-(T-turnLive.T0)*Math.PI/180;const n=turnPlace(f,T);o.position.x=n.x+n.w/2-BC.cx;o.position.z=n.y+n.d/2-BC.cy;glides=glides.filter(m=>m.o!==o);spins=spins.filter(m=>m.o!==o);reqS()}
   const n=$("card").querySelector('[data-t="turnN"]');if(n)n.value=T});
 $("card").addEventListener("change",e=>{const t=e.target.dataset.t;if(!t||!sel||sel.k!=="furn"||selLocked())return;
   if(t==="turnN"){const v=parseFloat(e.target.value);if(!isFinite(v)){renderCard();return}snap()}
   turnLive=null;setTurn(sel.i,parseFloat(e.target.value)||0)});
-function deleteSel(){if(!sel)return;if(selLocked()){msg("it's locked — unlock it first");return}snap();plan()[sel.k].splice(sel.i,1);sel=null;persist();build();renderCard();renderSizes()}
+function deleteSel(){if(!sel)return;if(selLocked()){msg("it's locked — unlock it first");return}
+  if(sel.k==="furn"&&GRP.size>1){const ids=[...GRP].sort((a,b)=>b-a),n=ids.length;snap();ids.forEach(j=>plan().furn.splice(j,1));GRP.clear();sel=null;persist();build();renderCard();renderSizes();msg(`${n} pieces deleted · undo brings them back`);return}
+  snap();plan()[sel.k].splice(sel.i,1);sel=null;persist();build();renderCard();renderSizes()}
 let cardTyping=false;
 $("card").addEventListener("focusin",e=>{if(e.target.dataset.f&&!cardTyping){snap();cardTyping=true}});
 $("card").addEventListener("focusin",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(inp&&TOUCH)setTimeout(()=>{try{inp.select()}catch(_){}},0)});   // phones: tap a size, type the new one (no fighting the old 6′ 8″)
@@ -1469,13 +1502,12 @@ function act(k,a){
 function setView(on){
   VIEW=on;
   if(on){if(MODE)setMode(MODE);openAdd(false);openSizes(false);sel=null;renderCard()}
-  else{ctl.autoRotate=false;$("spinB").classList.remove("on")}
+  else ctl.autoRotate=false;
   document.body.classList.toggle("viewing",on);$("viewB").classList.toggle("on",on);mGroup.visible=!on;
   try{if(on){if(location.hash!=="#view")location.hash="view"}else if(location.hash==="#view")history.replaceState(null,"",location.pathname+location.search)}catch(_){}
   build();size();
 }
-$("viewB").onclick=()=>setView(!VIEW);$("vexit").onclick=()=>setView(false);
-$("spinB").onclick=()=>{ctl.autoRotate=!ctl.autoRotate;$("spinB").classList.toggle("on",ctl.autoRotate);req()};
+$("viewB").onclick=()=>setView(!VIEW);   // view mode has no side buttons: the same button (or v, or esc) leaves it, the camera button saves a picture
 window.addEventListener("hashchange",()=>{const want=location.hash==="#view";if(want!==VIEW)setView(want)});
 document.addEventListener("keydown",e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||PREVIEW)return;   // PREVIEW = start screen is up
@@ -1552,6 +1584,11 @@ function icon(t){
   else if(/candle/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="15" y="16" width="8" height="22"/><rect x="26" y="22" width="8" height="16"/><rect x="37" y="28" width="8" height="10"/><path d="M19 9q-2 3 0 5q2-2 0-5M30 15q-2 3 0 5q2-2 0-5M41 21q-2 3 0 5q2-2 0-5" fill="#ffd27a"/></svg>`;
   else if(/bowl/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="25" cy="21" r="5" fill="#e9883a" fill-opacity=".6"/><circle cx="34" cy="20" r="5" fill="#9cbf4a" fill-opacity=".6"/><path d="M12 24h36a18 13 0 0 1-36 0z" fill="${esc(t.c)}" fill-opacity=".35"/></svg>`;
   else if(/picture frame/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="19" y="7" width="22" height="28" rx="1.5"/><rect x="23" y="11" width="14" height="20" fill="#86a397" fill-opacity=".5"/><path d="M30 35l6 5"/></svg>`;
+  else if(/\btray\b/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="14" width="42" height="18" rx="3" fill="${esc(t.c)}" fill-opacity=".35"/><rect x="13" y="18" width="34" height="10" rx="1.5"/><circle cx="38" cy="23" r="3" fill="#ffd9a0"/></svg>`;
+  else if(/speaker/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="21" y="6" width="18" height="32" rx="7" fill="${esc(t.c)}" fill-opacity=".3"/><path d="M24 12h12" stroke-width="2.4"/></svg>`;
+  else if(/\bmug\b/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 12h20v20a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4z" fill="${esc(t.c)}" fill-opacity=".35"/><path d="M38 16h3a5 5 0 0 1 0 10h-3M24 4q-2 3 0 5M30 4q-2 3 0 5"/></svg>`;
+  else if(/floor basket/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 16h32l-4 22H18z" fill="${esc(t.c)}" fill-opacity=".35"/><path d="M16 24h28M17 31h26"/><ellipse cx="25" cy="13" rx="4" ry="6" fill="#d8cfc0"/><ellipse cx="34" cy="13" rx="4" ry="6" fill="#b8735a" fill-opacity=".7"/></svg>`;
+  else if(/blanket ladder/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 40l3-36M40 40l-3-36M22 30h16M22.6 22h14.8M23.3 14h13.4"/><path d="M23 22h14v12H23z" fill="#d8cfc0" fill-opacity=".7"/></svg>`;
   else if(/keyboard/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="14" width="44" height="16" rx="2" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M13 19h2M19 19h2M25 19h2M31 19h2M37 19h2M43 19h2M13 24h2M43 24h2M19 24h20" stroke-linecap="round"/></svg>`;
   else if(/\bmouse\b/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="22" y="7" width="16" height="30" rx="8" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M30 7v10M30 11v3" stroke-linecap="round"/></svg>`;
   else if(/monitor/.test(n))return `<svg viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="12" y="8" width="36" height="22" rx="2" fill="${esc(t.c)}" fill-opacity=".22"/><path d="M30 30v6M22 37h16"/></svg>`;
@@ -1581,8 +1618,8 @@ const GROUPS=[
   ["bedroom","",["queen bed","bunk bed","dresser","nightstand","wardrobe","bench","crib"]],
   ["dining & office","",["dining table","chair","bar stool","desk","desk with hutch","office chair"]],
   ["kitchen, bath & laundry","",["fridge","kitchen island","trash can","bathtub","toilet","vanity","washer/dryer","stacked washer/dryer"]],
-  ["decor","walls & floor",["small art","medium art","large art","wide art","mirror","wall shelf","wall clock","string lights","floor mirror","rug","round rug","runner rug","plant","coat rack","shoe rack"]],
-  ["tabletop","on surfaces",["vase","book stack","candles","bowl","picture frame","table lamp","small plant"]],
+  ["decor","walls & floor",["small art","medium art","large art","wide art","mirror","wall shelf","wall clock","string lights","floor mirror","rug","round rug","runner rug","plant","floor basket","blanket ladder","coat rack","shoe rack"]],
+  ["tabletop","on surfaces",["vase","book stack","candles","bowl","picture frame","table lamp","small plant","tray","speaker","mug"]],
   ["desk setup","on desks",["monitor","laptop","keyboard","mouse","desk lamp","desk plant","3d printer"]],
   ["tech & hobby","",["piano","treadmill"]],
   ["pets","",["cat tree","dog bed"]]
@@ -1713,7 +1750,7 @@ function renderSizes(){
   $("js").value=JSON.stringify(plan(),null,1);
   $("toIn").hidden=!!plan().iw;
 }
-function openSizes(on){$("sizes").hidden=!on;if(on){$("shareBox").hidden=true;$("backupBox").hidden=true}renderSizes()}   // one thing on the right side at a time
+function openSizes(on){$("sizes").hidden=!on;if(on)["shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el)el.hidden=true});renderSizes()}   // one thing on the right side at a time
 $("sizesB").onclick=()=>openSizes($("sizes").hidden);$("sizesX").onclick=()=>openSizes(false);
 let sTyping=false;
 $("rb").addEventListener("focusin",e=>{if(e.target.dataset.f&&!sTyping){snap();sTyping=true}});
@@ -1763,7 +1800,7 @@ function savePhoto(){
     const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=backupName(HOME,plan().name,new Date(),".png");
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("picture saved")},"image/png");
 }
-$("photoB").onclick=savePhoto;$("vphoto").onclick=savePhoto;
+$("photoB").onclick=savePhoto;
 $("openF").onclick=()=>$("fileI").click();
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const v=JSON.parse(await f.text()),src=v&&v.plans&&typeof v.plans==="object"?v.plans:(v&&Array.isArray(v.rooms)?{x:v}:null);if(!src)throw 0;
@@ -1774,12 +1811,12 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
     if(!n)throw 0;cur=first;tidyPlans();sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
     msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};
 
-$("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;$("shareBox").hidden=true;if(!$("backupBox").hidden)openSizes(false)};
+$("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;["shareBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("backupBox").hidden)openSizes(false)};
 $("saveF2").onclick=()=>$("saveF").click();$("openF2").onclick=()=>$("openF").click();$("backupX").onclick=()=>$("backupBox").hidden=true;
 /* ---------- share ---------- */
 $("shareB").onclick=()=>{
   $("shareTxt").textContent=db&&remoteReady?"your plans save to this page by themselves, so anyone you share it with sees your latest layouts.":(window.claude?"right now plans save only on this device. open this page from its claude link to save them for sharing.":"plans save in this browser only. to move a layout to another device, open room sizes, copy the backup text, and paste it there.");
-  $("shareBox").hidden=!$("shareBox").hidden;$("backupBox").hidden=true;if(!$("shareBox").hidden)openSizes(false);
+  $("shareBox").hidden=!$("shareBox").hidden;["backupBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("shareBox").hidden)openSizes(false);
 };
 $("shareX").onclick=()=>$("shareBox").hidden=true;
 
