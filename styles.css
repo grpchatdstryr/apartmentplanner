@@ -54,6 +54,7 @@ header h1:hover{background:var(--field)}
 #view.grab canvas{cursor:grab}#view.drag canvas{cursor:grabbing}
 .lb{position:absolute;left:0;top:0;white-space:nowrap;background:rgba(32,38,46,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:600;line-height:1.25;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .lb small{display:block;font-weight:400;opacity:.72;font-size:11px}
+.lb.nm small{display:none}   /* crowded: name only */
 
 #tools{background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);border-radius:var(--r);padding:5px;box-shadow:var(--sh);align-items:center;gap:2px!important;width:max-content}
 #tools .sep{width:1px;height:24px;background:var(--line);margin:0 4px;display:block}
@@ -151,7 +152,10 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 .useg{display:inline-flex;gap:2px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:2px;margin-top:10px}
 .useg button{min-height:26px;padding:0 9px;border:0;border-radius:7px;font-size:12px;background:none;color:var(--mute)}
 .useg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.useg.wside{margin:0 0 8px}.useg button.acc{color:var(--ink);font-weight:600}   /* walls that have their own color */
+.useg.wside{margin:0 0 8px}
+#szU{margin:0 0 0 auto}                                  /* ft or m, next to done */
+.usys{margin:10px 0 0 6px;min-height:28px;padding:0 9px;border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.usys:hover{color:var(--ink)}.useg button.acc{color:var(--ink);font-weight:600}   /* walls that have their own color */
 #card .ch{margin:10px 0 6px;font-size:12px;font-weight:600;color:var(--mute)}
 #card .sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #card .sw button{height:54px;min-height:0;padding:0;border-radius:10px;border:2px solid transparent;background-size:cover;background-blend-mode:multiply;display:flex;align-items:end;overflow:hidden}
@@ -208,7 +212,11 @@ textarea{width:100%;min-height:160px;font:12.5px/1.45 ui-monospace,monospace;pad
 #walkbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:6;max-width:calc(100% - 28px);animation:fadein .2s}
 #walkbar kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;margin-right:2px}
 .tt{display:none}
-@media(max-width:700px){#walkbar>.kb{display:none}}
+@media(max-width:700px){#walkbar>.kb{display:none}
+  #walkbar>.tt{display:inline-block!important;white-space:nowrap;overflow:hidden;font-size:13px;max-width:24em;animation:tipout .5s ease 4s forwards}   /* one line, then it fades and the bar shrinks to just the exit button */
+  #walkbar:has(>.tt){padding-left:14px;animation:fadein .2s,barpad .5s ease 4s forwards}}
+@keyframes tipout{to{opacity:0;max-width:0}}
+@keyframes barpad{to{padding-left:6px;gap:0}}
 body.walking #hint,body.walking #warn,body.walking #sizes,body.walking #labels{display:none!important}
 /* walking: the walk bar sits at the bottom, the tape bar above it, time of day above both */
 body.walking #mode{bottom:calc(76px + var(--sb,0px))}body.walking #sunbar{bottom:calc(76px + var(--sb,0px))}body.walking #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(132px + var(--sb,0px))}
@@ -234,7 +242,7 @@ body.viewing #backupBox,body.viewing #costBox,body.viewing #fixBox{display:none!
 #start .sc{position:relative;width:min(720px,100%);max-height:100%;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px -20px rgba(20,28,40,.35),var(--sh);padding:28px}
 #start .sc::before{content:"";position:absolute;inset:0 0 auto 0;height:120px;border-radius:20px 20px 0 0;background:radial-gradient(120% 100% at 0% 0%,var(--accs),transparent 70%);pointer-events:none}
 #start .stp{position:relative;animation:stIn .28s cubic-bezier(.2,.8,.2,1)}
-@keyframes stIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes stIn{from{opacity:0;translate:0 8px}to{opacity:1;translate:none}}
 #start .sth{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px}
 #start .sth .sti{width:44px;height:44px;border-radius:12px;background:var(--accf);color:var(--onaccf)}
 #start .sth .sti svg{width:24px;height:24px}
@@ -251,8 +259,9 @@ body.viewing #backupBox,body.viewing #costBox,body.viewing #fixBox{display:none!
 #start .stc em{margin-top:auto;font-style:normal;font-size:12px;color:var(--acc);font-weight:600}
 #start .stm{display:block;width:100%;border-radius:10px;background:var(--field);border:1px solid var(--line);padding:8px;box-sizing:border-box;margin-bottom:6px}
 #start .mini{display:block;width:100%;height:auto}
-#start .mini .w{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round}
-#start .mini .d{stroke:var(--panel);stroke-width:2.6;stroke-linecap:butt}
+#start .mini .w{fill:none;stroke:var(--ink);stroke-width:1.6px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#start .mini .d{stroke:var(--panel);stroke-width:3px;stroke-linecap:butt;vector-effect:non-scaling-stroke}
+#start .mini{shape-rendering:geometricPrecision}   /* lines stay real screen pixels at any size: the tiny phone picture had half-pixel walls that blurred to grey */
 #start .stx,#start .stb{min-height:36px;width:36px;padding:0;font-size:18px;line-height:1;border-radius:10px;flex:none}
 #start .stx{position:absolute;top:16px;right:16px;z-index:1}
 #start .stx[hidden]{display:none}
@@ -272,6 +281,7 @@ body.viewing #backupBox,body.viewing #costBox,body.viewing #fixBox{display:none!
 .ml.live{opacity:.85}
 #start .sts .tip{margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--accs);color:var(--ink);font-size:13px;line-height:1.4}
 #start .sts .tip b{font-weight:600}
+#shareBox .shbk{justify-content:flex-end}#shareBox #shBk{display:none}
 #shareBox .shl{display:flex;gap:8px;margin:10px 0 6px}#shareBox .shl input{flex:1;min-width:0;font:12px ui-monospace,Menlo,monospace}
 button.ok{background:#3f7d58!important;border-color:#3f7d58!important;color:#fff!important}
 #start .stf{margin:14px 0 0;font-size:13px;color:var(--mute);text-align:center}#start .stf a{color:var(--acc);font-weight:600}
@@ -463,19 +473,26 @@ body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #b
 @media(max-width:700px){.lb{font-size:11.5px;padding:3px 8px;border-radius:7px}.lb small{font-size:10px}}
 
 /* sun view bar */
-#sunbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--tip);color:#fff;border-radius:999px;padding:6px 8px 6px 8px;font-size:14px;box-shadow:var(--sh);z-index:6;width:max-content;max-width:calc(100% - 28px);animation:fadein .2s}
+#sunbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;flex-wrap:nowrap;background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:4px;font-size:14px;box-shadow:var(--sh);z-index:6;width:max-content;max-width:calc(100% - 20px);animation:fadein .2s}   /* same glass, line and accent as the other floating panels; one row on every screen */
 #sunbar[hidden]{display:none}
-#sunbar #sunNow.on{background:#f5c518;color:#111;font-weight:700}
-#sunbar button{min-width:34px}#sunbar #sunP,#sunbar #sunX{width:34px;padding:0}   /* round play and close buttons */
-#sunbar input[type=range]{width:min(220px,40vw);accent-color:#f5c518;min-height:34px;height:34px;padding:0;margin:0;border:0;background:none}
-#sunbar select{font-size:14px;min-height:34px;height:34px}   /* the app-wide input size (38px, 16px text) made this bar taller than the other bars */
-#sunbar b{font-variant-numeric:tabular-nums;width:8.6em;white-space:nowrap}   /* fixed width: "10:15 am · dark" must not push the slider sideways under your finger (that was the flicker) */
-#sunbar select{min-height:34px;border-radius:999px;border:0;padding:0 28px 0 12px;background-color:rgba(255,255,255,.14);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:right 10px center;color:#fff}
-#sunbar select option{color:#111}
-#sunbar .sunn{display:flex;align-items:center;gap:6px;opacity:.9}
+#sunbar button{min-width:34px;background:var(--field)}#sunbar #sunP,#sunbar #sunX,#sunbar #sunM{width:34px;padding:0;flex:none}   /* round play, more and close buttons */
+#sunbar #sunP{background:var(--accf);color:var(--onaccf)}
+#sunbar #sunNow.on{background:var(--accf);color:var(--onaccf);font-weight:700}
+#sunbar input[type=range]{flex:1 1 auto;width:min(220px,40vw);min-width:80px;accent-color:var(--acc);min-height:34px;height:34px;padding:0;margin:0 4px;border:0;background:none}
+#sunbar b{font-variant-numeric:tabular-nums;width:8.6em;white-space:nowrap;flex:none}   /* fixed width: "10:15 am · dark" must not push the slider sideways under your finger (that was the flicker) */
+#sunbar select{font-size:14px;min-height:34px;height:34px;border-radius:999px;border:0;padding:0 28px 0 12px;background-color:var(--field);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:right 10px center;background-repeat:no-repeat;color:var(--ink);-webkit-appearance:none;appearance:none}
+#sunbar .sunn{display:flex;align-items:center;gap:6px;color:var(--mute);white-space:nowrap}
+#sunMore{display:flex;align-items:center;gap:6px}
+#sunM{display:none}   /* wide screens show everything in the row; phones fold season and direction into the ⋯ menu */
 #stage:has(#mode:not([hidden])) #sunbar{bottom:76px}
 body.starting #sunbar,body.viewing #sunbar{display:none!important}
-@media(max-width:700px){#sunbar{border-radius:16px}#sunbar .sunn{font-size:12px}}
+@media(max-width:820px){
+  #sunM{display:block}
+  #sunMore{display:none;position:absolute;right:0;bottom:calc(100% + 8px);flex-direction:column;align-items:stretch;gap:8px;padding:10px;background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh)}
+  #sunbar.more #sunMore{display:flex}#sunbar.more #sunM{background:var(--accs);color:var(--acc)}
+  #sunbar .sunn{justify-content:space-between;font-size:13px}
+  #sunbar b{width:7.9em;font-size:13px}   /* still fixed, so the slider never shifts */
+}
 /* tape lines: tap a size to pin, recolor or delete it */
 .ml[data-i]{pointer-events:auto;cursor:pointer}
 .ml svg{width:12px;height:12px;flex:none}
@@ -566,13 +583,54 @@ body.viewing #mlist,body.walking #mlist,body.starting #mlist{display:none!import
 #backupBox h4:first-of-type{margin-top:4px}
 #printSheet{display:none}
 @media print{
-  @page{size:landscape;margin:8mm}
   html,body{background:#fff!important;color:#111!important;height:auto!important;overflow:visible!important}
   body>*:not(#printSheet){display:none!important}
   #printSheet{display:block;font-family:Inter,Helvetica,Arial,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printSheet header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:.3mm solid #111;padding-bottom:1.5mm;margin-bottom:2mm}
-  #printSheet header b{font-size:15pt}
+  #printSheet header b{font-size:15pt;letter-spacing:-.01em}
   #printSheet header span{font-size:9pt;color:#444}
-  #printSheet svg{display:block;width:100%;height:168mm}
+  #printSheet .pb{display:flex;gap:5mm}#printSheet .pb.under{flex-direction:column;gap:2mm}
+  #printSheet .pp{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+  #printSheet .pp svg{display:block;max-width:100%;max-height:100%}
+  #printSheet .key{width:50mm;flex:none;font-size:7.5pt;line-height:1.35}
+  #printSheet .pb.under .key{width:auto;columns:3;column-gap:6mm}
+  #printSheet .key h4{margin:0 0 1mm;font-size:8pt;font-weight:700;break-after:avoid}
+  #printSheet .key table{width:100%;border-collapse:collapse;margin-bottom:3mm;break-inside:avoid}
+  #printSheet .key th{font-weight:400;color:#777;text-align:left;font-size:6.5pt}
+  #printSheet .key td{padding:.3mm 1mm .3mm 0;white-space:nowrap}#printSheet .key td:last-child,#printSheet .key th:last-child{text-align:right;padding-right:0}
+  #printSheet .key tfoot td{border-top:.2mm solid #999;font-weight:700}
+  #printSheet .key ol{list-style:none;margin:0 0 3mm;padding:0}
+  #printSheet .key li{display:flex;gap:1.5mm;align-items:baseline;padding:.25mm 0;break-inside:avoid}#printSheet .key li em{margin-left:auto;font-style:normal;color:#555;white-space:nowrap}
+  #printSheet .kn,#printSheet .km{display:inline-grid;place-items:center;flex:none;width:3.4mm;height:3.4mm;border-radius:50%;border:.25mm solid #111;font:700 6pt/1 Inter,Helvetica,sans-serif;font-style:normal}
+  #printSheet .km{border-radius:.8mm;background:#111;color:#fff;margin-right:1mm}
+  #printSheet .sbar{display:flex;align-items:center;gap:1.5mm;margin:1mm 0 2mm;break-inside:avoid}#printSheet .sbar i{display:block;height:1.4mm;border:.25mm solid #111;border-top:0}
+  #printSheet .key p{color:#666;font-size:6.5pt;margin:0}
   #printSheet footer{font-size:7pt;color:#777;text-align:right;margin-top:1mm}
 }
+
+/* ---------- phones: slim top (round 8). plain icons, no boxes; export folds into share; thinner rows ---------- */
+@media(max-width:700px){
+  header{padding:6px 10px;gap:4px 6px}
+  .logo{width:28px;height:28px;border-radius:8px}.logo svg{width:17px;height:17px}
+  .brand{gap:8px;max-width:calc(100% - 124px)}
+  header h1{font-size:16px}
+  .tb.hb,.tb.hb.pri{height:36px;min-height:36px;min-width:36px;padding:0 6px;border:0;background:none;color:var(--ink);box-shadow:none}
+  .tb.hb.pri{color:var(--acc)}
+  .tb.hb svg{width:21px;height:21px}
+  #backupB{display:none}
+  #shareBox #shBk{display:inline-flex}
+  .grp{padding:2px;border-radius:10px}
+  .grp .tb{min-width:34px;height:34px;min-height:34px}
+  #plan,#pname{min-height:32px}
+  #tools{padding:3px;left:6px;top:6px;max-width:calc(100% - 12px)}
+  #tools .tb{min-width:36px;height:36px;min-height:36px;padding:0 7px}
+  #tools .tb svg{width:19px;height:19px}
+  #tools .tb.addb{padding:0 12px 0 8px}
+  .tb.wl input{width:64px}
+}
+
+/* auto-save file chip, top bar */
+.afb{border:0;background:var(--accs);color:var(--acc);border-radius:999px;font-size:12.5px;font-weight:600;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.afb.warn{background:color-mix(in srgb,#e8a33a 22%,transparent);color:light-dark(#8a5a10,#f0c070)}
+#afBox .row{margin-top:6px}
+body.starting #afB{display:none}

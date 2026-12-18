@@ -88,6 +88,20 @@ const fixPlan=p=>{p.rooms=p.rooms||[];p.furn=p.furn||[];if(!(p.ch>=6&&p.ch<=20))
    above it in its column, so neighbors still touch. furniture, doors and art keep their spot against the
    nearest wall of their room. plans made this way are marked iw:1. */
 const ISZ=v=>+(v-T).toFixed(4);
+/* ---------- units ----------
+   plans always store feet, so switching units never changes a plan. metric only changes what you see
+   and how a typed size is read. 1 ft is exactly 30.48 cm, so a size typed in cm comes back the same.
+   the choice is per browser (apt3d-units), first set from the browser's language: us english gets feet. */
+var MET=(()=>{try{const s=localStorage.getItem("apt3d-units");if(s==="m"||s==="ft")return s==="m"}catch(e){}
+  const l=String(navigator.language||"en-US").toLowerCase();return!(l==="en"||/^(en-us|en-lr|my)(-|$)/.test(l))})();
+const CM=30.48;
+const trim0=t=>t.indexOf(".")<0?t:t.replace(/0+$/,"").replace(/\.$/,"");
+/* metric text: under 1 m (or a cm field) in cm, else m. fine: to the mm (cards, labels). whole: to the cm (tape, pdf) */
+function fmtMet(v,u,whole){const k=whole?1:10,cm=Math.round(Math.abs(v)*CM*k)/k,sg=v<0&&cm?"-":"";
+  if(u==="in"||cm<100)return sg+trim0(cm.toFixed(whole?0:1))+" cm";return sg+trim0((cm/100).toFixed(whole?2:3))+" m"}
+const fmtArea=(sf,dp)=>MET?trim0((sf*.09290304).toFixed(1))+" m²":(dp?Math.round(sf*10)/10:Math.round(sf).toLocaleString())+" sq ft";
+/* metric steps land on whole cm: n steps of cm from the nearest grid line */
+const mStep=(v,n,cm)=>(Math.round(v*CM/cm)+n)*cm/CM;
 function expandPlan(p){
   const R=p.rooms,e=1e-3,r4=v=>+v.toFixed(4);
   const old=R.map(r=>({x:r.x,y:r.y,w:r.w,d:r.d}));
@@ -169,6 +183,7 @@ addEventListener("pagehide",flushLocal);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushLocal()});
 const PEND=new Set();   // plans changed since the last online save (a file can add several at once)
 function persist(){
+  if(typeof afSoon==="function")afSoon();   // auto-save file, when one is linked
   clearTimeout(localT);localT=setTimeout(()=>{localT=null;saveLocal()},250);
   if(!db||!remoteReady)return;
   if(P[cur])PEND.add(cur);dirty=true;status("saving…","busy");clearTimeout(saveT);
@@ -221,7 +236,7 @@ $("homeN").onclick=editHome;$("homeN").onkeydown=e=>{if(e.key==="Enter"||e.key==
 $("homeI").addEventListener("keydown",e=>{if(e.key==="Enter")endHome(true);if(e.key==="Escape")endHome(false)});
 $("homeI").addEventListener("blur",()=>endHome(true));
 function statsLine(){const p=plan(),area=p.rooms.reduce((t,r)=>t+ISZ(r.w)*ISZ(r.d),0),beds=p.rooms.filter(r=>/bed/i.test(r.n)).length,baths=p.rooms.filter(r=>/bath/i.test(r.n)).length,items=p.furn.length+(p.art||[]).length;
-  $("hstats").textContent=`${Math.round(area).toLocaleString()} sq ft · ${beds} bed · ${baths} bath · ${items} item${items===1?"":"s"}`}
+  $("hstats").textContent=`${fmtArea(area)} · ${beds} bed · ${baths} bath · ${items} item${items===1?"":"s"}`}
 showHome();
 
 /* ---------- plan picker ---------- */
@@ -260,7 +275,7 @@ renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();m
 renderer.domElement.addEventListener("webglcontextrestored",()=>{build()});
 const TOUCH=matchMedia("(hover:none) and (pointer:coarse)").matches,PHONE=TOUCH&&Math.min(screen.width,screen.height)<600;
 const FULL_DPR=Math.min(devicePixelRatio,PHONE?1.5:2);   // phones: 1.5x looks the same at arm's length and draws ~45% fewer pixels (cooler, longer battery)
-let lowRes=false,lastMove=0,MOVE_DPR=Math.min(1.25,FULL_DPR),emaDt=16,lastT=0;renderer.setPixelRatio(FULL_DPR);
+let lowRes=false,lastMove=0,MOVE_DPR=Math.min(PHONE?1:1.25,FULL_DPR),emaDt=16,lastT=0;   // phones draw at 1x while the camera moves, then sharpen when it stopsrenderer.setPixelRatio(FULL_DPR);
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 let GRID=false;try{GRID=localStorage.getItem("apt3d-grid")==="1"}catch(e){}
@@ -278,7 +293,7 @@ ctl.addEventListener("change",()=>{needs=true});ctl.autoRotateSpeed=.7;ctl.enabl
 ctl.rotateSpeed=.7;ctl.panSpeed=.7;ctl.maxPolarAngle=Math.PI/2.1;ctl.minDistance=3;ctl.maxDistance=160;
 const hemi=new THREE.HemisphereLight(0xffffff,0xb8b2a8,0.55);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff4e6,1.25);
-sun.position.set(-28,55,32);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0008;sun.shadow.normalBias=0.035;sun.shadow.radius=4;
+sun.position.set(-28,55,32);sun.castShadow=true;sun.shadow.mapSize.set(PHONE?1024:2048,PHONE?1024:2048);sun.shadow.bias=-0.0008;sun.shadow.normalBias=0.035;sun.shadow.radius=4;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:150});scene.add(sun);
 const fill=new THREE.DirectionalLight(0xdfe8ff,0.35);fill.position.set(30,25,-30);scene.add(fill);
 let group=new THREE.Group();scene.add(group);
@@ -319,7 +334,7 @@ function doorFit(f){if(!fitsCheck(f))return null;const p=plan(),rm=roomAt(f.x+f.
   const own=doors.filter(d=>doorRooms(d).includes(rm)).sort(wid)[0],out=doors.filter(d=>doorRooms(d).includes(undefined)).sort(wid)[0];
   const res=[out&&{...fitThrough(f,out),where:"in from outside"},own&&own!==out&&{...fitThrough(f,own),where:"into this room"}].filter(Boolean);
   if(!res.length)return null;return res.sort((a,b)=>(a.ok-b.ok)||(a.room-b.room))[0]}   // the hardest door decides
-const inchTxt=v=>{const t=Math.round(v*24)/2;return(t%1?(Math.floor(t)||"")+"½":String(t))+"″"};
+const inchTxt=v=>{if(MET)return fmtMet(v,"in");const t=Math.round(v*24)/2;return(t%1?(Math.floor(t)||"")+"½":String(t))+"″"};
 function fitBadge(f){const r=doorFit(f);if(!r)return"";const dw=inchTxt(r.d.w);
   if(!r.ok)return`<p class="fit no" title="checked against the clear opening of a ${dw} door: about ${inchTxt(doorClear(r.d).w)} wide by ${inchTxt(doorClear(r.d).h)} tall. corners in hallways are not checked">won't fit through the ${dw} door ${r.where}: ${inchTxt(-r.room)} too big any way you turn it</p>`;
   const tip=r.how==="as it sits"?"":` if it's ${r.how}`,tight=r.room<1/12;
@@ -496,7 +511,7 @@ function build(){
       for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*r.w/4,uv.getY(k)*r.d/4);}
     if(on&&!VIEW){const b=new THREE.Box3(new THREE.Vector3(-r.w/2+.12,0,-r.d/2+.12),new THREE.Vector3(r.w/2-.12,0,r.d/2-.12)),m=new THREE.Mesh(cageGeo(b,.06,true),SELM);
       m.position.set(x,FLOOR+.02,z);m.raycast=()=>{};group.add(m)}   // selected room: a blue line just inside its walls, floor keeps its real color
-    labels.push({html:`${esc(r.n)}<small>${esc(fmtLen(ISZ(r.w),"ft"))} × ${esc(fmtLen(ISZ(r.d),"ft"))}</small>`,p:new THREE.Vector3(x,Math.max(wh,1)+1.2,z)});
+    labels.push({html:`${esc(r.n)}<small>${esc(fmtLen(ISZ(r.w),"ft"))} × ${esc(fmtLen(ISZ(r.d),"ft"))}</small>`,p:new THREE.Vector3(x,Math.max(wh,1)+1.2,z),a:r.w*r.d});
   });
   BAD_SET=clashes();
   const WR=[];/* solid wall pieces, for the wall grid */
@@ -597,8 +612,10 @@ function build(){
   });
   ST={on:false,bad:false};
   artGroup=new THREE.Group();group.add(artGroup);drawAllArt();
+  labels.sort((a,b)=>b.a-a.a);   // big rooms first: they keep their tag when tags would overlap
   $("labels").innerHTML=showLabels()?labels.map(l=>`<div class="lb" style="display:none">${l.html}</div>`).join(""):"";
   labels.forEach((l,k)=>l.el=$("labels").children[k]);
+  sizeLabels();
   const w=$("warn");w.hidden=!BAD_SET.size;
   w.textContent=BAD_SET.size?"▸ "+`${BAD_SET.size} item${BAD_SET.size>1?"s":""} overlap, poke through a wall${DOOR_HIT.size?", or block a door":""}`:"";
   if(GRID)gridBuild(p,b,cx,cy,WR,dark);
@@ -621,16 +638,17 @@ function rulerTex(t,light){const key=t+(light?"l":"d");if(RULER.has(key))return 
 function gridBuild(p,b,cx,cy,WR,dark){
   const B={d1:[],d5:[],l1:[],l5:[]},W1=.012,W5=.012,y=FLOOR+.025,V=(x,yy,z)=>new THREE.Vector3(x,yy,z);
   const seg=(k,A,Bp,N)=>B[k].push(A,Bp,N);
-  /* floor: lines at whole feet from the plan's top-left, only inside rooms */
-  const ox=Math.floor(b.x0),oy=Math.floor(b.y0),ix=v=>Math.round(v*1e3)/1e3;
-  p.rooms.forEach(r=>{const L=lum(r.c||(SWATCH[floorOf(r)]||[[0,"#bbbbbb"]])[0][1])<.42?"l":"d";
-    for(let x=Math.ceil(ix(r.x));x<=Math.floor(ix(r.x+r.w));x++){const k=L+"1";seg(k,V(x-cx,y,r.y-cy),V(x-cx,y,r.y+r.d-cy),V(k[1]==="5"?W5:W1,0,0))}
-    for(let z=Math.ceil(ix(r.y));z<=Math.floor(ix(r.y+r.d));z++){const k=L+"1";seg(k,V(r.x-cx,y,z-cy),V(r.x+r.w-cx,y,z-cy),V(0,0,k[1]==="5"?W5:W1))}});
+  /* floor: lines every foot (every 50 cm in metric) from the plan's top-left, only inside rooms */
+  const ox=Math.floor(b.x0),oy=Math.floor(b.y0),ix=v=>Math.round(v*1e3)/1e3,G=MET?50/CM:1;
+  const at=(a,c,o,lo=-1e9)=>{const out=[];for(let k=Math.max(lo,Math.ceil(ix((a-o)/G)));k<=Math.floor(ix((c-o)/G));k++)out.push(o+k*G);return out};
+  p.rooms.forEach(r=>{const L=lum(r.c||(SWATCH[floorOf(r)]||[[0,"#bbbbbb"]])[0][1])<.42?"l":"d",k=L+"1";
+    at(r.x,r.x+r.w,ox).forEach(x=>seg(k,V(x-cx,y,r.y-cy),V(x-cx,y,r.y+r.d-cy),V(W1,0,0)));
+    at(r.y,r.y+r.d,oy).forEach(z=>seg(k,V(r.x-cx,y,z-cy),V(r.x+r.w-cx,y,z-cy),V(0,0,W1)))});
   /* wall faces: 1 ft lines along the wall and up from the floor, offset off the face so they don't flicker */
   WR.forEach(r=>[1,-1].forEach(s=>{if(!roomOnSide(p,r.o,r.k,(r.a+r.b)/2,s))return;
     const f=r.k+s*(HT+.012),P=(al,h)=>r.o==="h"?V(al-cx,FLOOR+h,f-cy):V(f-cx,FLOOR+h,al-cy),along=w=>r.o==="h"?V(w,0,0):V(0,0,w);
-    for(let i=Math.ceil(ix(r.a));i<=Math.floor(ix(r.b));i++){const five=false;seg(five?"d5":"d1",P(i,r.y0),P(i,r.y1),along(five?W5:W1))}
-    for(let h=Math.max(1,Math.ceil(ix(r.y0)));h<=Math.floor(ix(r.y1));h++){const five=false;seg(five?"d5":"d1",P(r.a,h),P(r.b,h),V(0,five?W5:W1,0))}}));
+    at(r.a,r.b,r.o==="h"?ox:oy).forEach(i=>seg("d1",P(i,r.y0),P(i,r.y1),along(W1)));
+    at(r.y0,r.y1,0,1).forEach(h=>seg("d1",P(r.a,h),P(r.b,h),V(0,W1,0)))}));
   const COL={d:0x5c6066,l:0xe6e7ea},OP={d1:.2,d5:.2,l1:.18,l5:.18};
   Object.keys(B).forEach(k=>{const a=B[k];if(!a.length)return;
     const pos=new Float32Array(a.length/3*18),lp=new Float32Array(a.length/3*6);let n=0,m=0;
@@ -645,8 +663,9 @@ function gridBuild(p,b,cx,cy,WR,dark){
     const l=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({...mt,opacity:OP[k]*.7}));l.renderOrder=3;l.raycast=()=>{};group.add(l)});
   /* ruler numbers on the ground just outside the plan */
   const light=dark,rm=t=>new THREE.MeshBasicMaterial({map:rulerTex(t,light),transparent:true,depthWrite:false,toneMapped:false});
-  for(let x=ox;x<=Math.ceil(b.x1);x++){const t=(x-ox)+"′",m=new THREE.Mesh(RULERG,rm(t));m.position.set(x-cx,.012,b.y0-cy-.4);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
-  for(let z=oy+1;z<=Math.ceil(b.y1);z++){const t=(z-oy)+"′",m=new THREE.Mesh(RULERG,rm(t));m.position.set(b.x0-cx-.45,.012,z-cy);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
+  const RS=MET?100/CM:1,rt=k=>MET?k+" m":k+"′";   // a number every foot, or every meter
+  for(let k=0;ox+k*RS<=Math.ceil(b.x1);k++){const x=ox+k*RS,m=new THREE.Mesh(RULERG,rm(rt(k)));m.position.set(x-cx,.012,b.y0-cy-.4);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
+  for(let k=1;oy+k*RS<=Math.ceil(b.y1);k++){const z=oy+k*RS,m=new THREE.Mesh(RULERG,rm(rt(k)));m.position.set(b.x0-cx-.45,.012,z-cy);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
 }
 
 /* camera */
@@ -706,7 +725,7 @@ function syncCeil(){CH=plan().ch||8;const s=$("wh");if(+s.max!==CH){s.max=CH;s.s
 function editCeil(){const cb=$("ceilB");if(cb.querySelector("input"))return;
   cb.innerHTML=`<input value="${fmtLen(CH)}" aria-label="ceiling height" spellcheck="false">`;const i=cb.querySelector("input");i.focus();i.select();
   const done=ok=>{if(!cb.contains(i))return;const v=parseLen(i.value);
-    if(ok&&v!=null&&!isNaN(v)){if(v<6||v>20)msg("ceiling height should be between 6′ and 20′");
+    if(ok&&v!=null&&!isNaN(v)){if(v<6||v>20)msg(`ceiling height should be between ${fmtLen(6)} and ${fmtLen(20)}`);
       else if(Math.abs(v-CH)>1e-3){snap();const full=parseFloat($("wh").value)>=CH-.01;plan().ch=+v.toFixed(4);persist();syncCeil();if(full)$("wh").value=plan().ch;msg(`ceiling set to ${fmtLen(plan().ch)}`)}}
     cb.textContent=fmtLen(CH);build()};
   i.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter")done(true);if(e.key==="Escape")done(false)};i.onblur=()=>done(true)}
@@ -718,6 +737,14 @@ function applyWH(nw){
     if(w.cap){w.me.visible=nw>.02&&(!w.vis||w.vis(nw));w.me.position.y=FLOOR+nw+(w.y1-w.y0)/2;continue}
     const top=w.tr?Math.min(nw,w.max??Infinity):Math.min(w.y1,nw),hh=top-w.y0;
     if(hh<.01){w.me.visible=false;continue}w.me.visible=true;w.me.scale.y=hh/w.h;w.me.position.y=FLOOR+w.y0+hh/2}}
+/* room tags: measure each tag once per build (full, and name only) so the render loop can dodge overlaps without reading the page */
+function sizeLabels(){const L=labels.filter(l=>l.el);if(!L.length)return;
+  L.forEach(l=>{l.el.style.visibility="hidden";l.el.style.display=""});
+  L.forEach(l=>{l.W=l.el.offsetWidth;l.H=l.el.offsetHeight});
+  L.forEach(l=>l.el.classList.add("nm"));
+  L.forEach(l=>{l.W2=l.el.offsetWidth;l.H2=l.el.offsetHeight});
+  L.forEach(l=>{l.el.classList.remove("nm");l.el.style.display="none";l.el.style.visibility="";l.st=0;l.tf=""})}
+addEventListener("resize",()=>{if(labels.length){sizeLabels();req()}});   // phone rotate: font size can change with the media rules
 function stretchWalls(nw){applyWH(nw);labels.forEach(l=>{l.p.y=Math.max(nw,1)+1.2});syncCeil();req()}   // room names ride along
 $("wh").oninput=()=>{WH_DRAG=true;if(whPend)return;whPend=true;requestAnimationFrame(()=>{whPend=false;if(WH_DRAG)stretchWalls(parseFloat($("wh").value))})};
 $("wh").onchange=()=>{WH_DRAG=false;whPend=false;build()};
@@ -740,12 +767,12 @@ function wallClamp(f,x,y){
   return[x,y];
 }
 function snapItem(f,x,y){
-  x=Math.round(x*4)/4;y=Math.round(y*4)/4;
+  const g=MET?5/CM:.25,R=MET?4:2;x=Math.round(x/g)*g;y=Math.round(y/g)*g;   // 3 in steps, or 5 cm in metric
   if(f.a){   /* turned piece: its covered box snaps to walls; it doesn't slide against neighbors (overlaps still get flagged) */
     const e=ext({...f,x,y}),rm=roomAt(x+f.w/2,y+f.d/2);
     if(rm&&!isTop(f)&&!isRug(f)){const L=rm.x+HT,R=rm.x+rm.w-HT,Tp=rm.y+HT,B=rm.y+rm.d-HT;
       if(Math.abs(e.x-L)<.6)x+=L-e.x;else if(Math.abs(e.x+e.w-R)<.6)x+=R-e.x-e.w;if(Math.abs(e.y-Tp)<.6)y+=Tp-e.y;else if(Math.abs(e.y+e.d-B)<.6)y+=B-e.y-e.d}
-    [x,y]=wallClamp(f,x,y);f.x=+x.toFixed(2);f.y=+y.toFixed(2);return}
+    [x,y]=wallClamp(f,x,y);f.x=+x.toFixed(R);f.y=+y.toFixed(R);return}
   const rm=roomAt(x+f.w/2,y+f.d/2);
   if(rm){const L=rm.x+HT,R=rm.x+rm.w-HT,Tp=rm.y+HT,B=rm.y+rm.d-HT;
     if(Math.abs(x-L)<.6)x=L;if(Math.abs(x+f.w-R)<.6)x=R-f.w;if(Math.abs(y-Tp)<.6)y=Tp;if(Math.abs(y+f.d-B)<.6)y=B-f.d}
@@ -761,7 +788,7 @@ function snapItem(f,x,y){
       const mv=(ok[0]||all[0]);x+=mv[0];y+=mv[1]}});
   }
   [x,y]=wallClamp(f,x,y);
-  f.x=+x.toFixed(2);f.y=+y.toFixed(2);
+  f.x=+x.toFixed(R);f.y=+y.toFixed(R);
 }
 function moveObj(i){const f=plan().furn[i],o=furnObjs[i];if(isTop(f))f.e=surfaceUnder(f);if(o){o.position.y=FLOOR+(f.e||0);glideTo(o,f.x-BC.cx+f.w/2,f.y-BC.cy+f.d/2)}contacts();reqS()}
 /* motion: furniture eases to where it's going (snaps stop looking like jumps) and turns when rotated.
@@ -848,7 +875,7 @@ cv.addEventListener("pointermove",e=>{
     if(d.c!==c0){drag.moved=true;build()}return}   // full rebuild only when the door really moved a step
   if(!drag)return;const fp=floorAt(e);if(!fp)return;
   const f=plan().furn[drag.i],x0=f.x,y0=f.y;
-  if(e.altKey){const [ax,ay]=wallClamp(f,Math.round((fp.x-drag.ox)*24)/24,Math.round((fp.y-drag.oy)*24)/24);f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}
+  if(e.altKey){const q=MET?CM:24,[ax,ay]=wallClamp(f,Math.round((fp.x-drag.ox)*q)/q,Math.round((fp.y-drag.oy)*q)/q);f.x=+ax.toFixed(MET?4:3);f.y=+ay.toFixed(MET?4:3)}
   else if(e.shiftKey){const [ax,ay]=wallClamp(f,Math.round(fp.x-drag.ox),Math.round(fp.y-drag.oy));f.x=+ax.toFixed(3);f.y=+ay.toFixed(3)}   // shift = whole feet
   else snapItem(f,fp.x-drag.ox,fp.y-drag.oy);
   if(f.x===x0&&f.y===y0)return;   // same snapped spot: no new contact shadows, no shadow map redraw
@@ -899,7 +926,7 @@ function setMode(m,keep){
   $("mMeas").classList.toggle("on",MODE==="measure");
   $("mode").hidden=!MODE;view.className=MODE?"place":"grab";
   $("mWalls").classList.toggle("on",MODE==="walls");if(MODE!=="walls"){wallHL(null);wHover=null;cv.style.cursor=""}
-  $("modeTxt").textContent=MODE==="walls"?"drag a wall to move it · rooms on both sides change together · 3 in steps":MODE==="measure"?(MKIND==="wall"?(TOUCH?"tap two spots on a wall · orange = snapped to an edge":"click two spots on a wall · orange = snapped to a corner, door, window or art edge · shift = level or plumb"):MKIND==="laser"?(TOUCH?"tap a spot to see the gap on 4 sides":"click a spot to see the gap to the nearest wall or item on 4 sides · hover to preview"):(TOUCH?"tap two spots · orange = snapped to an edge":"click two spots · orange = snapped to an edge · near-straight lines snap straight")):MODE?`${TOUCH?"tap":"click"} a wall to add a ${MODE}`:"";
+  $("modeTxt").textContent=MODE==="walls"?`drag a wall to move it · rooms on both sides change together · ${MET?"5 cm":"3 in"} steps`:MODE==="measure"?(MKIND==="wall"?(TOUCH?"tap two spots on a wall · orange = snapped to an edge":"click two spots on a wall · orange = snapped to a corner, door, window or art edge · shift = level or plumb"):MKIND==="laser"?(TOUCH?"tap a spot to see the gap on 4 sides":"click a spot to see the gap to the nearest wall or item on 4 sides · hover to preview"):(TOUCH?"tap two spots · orange = snapped to an edge":"click two spots · orange = snapped to an edge · near-straight lines snap straight")):MODE?`${TOUCH?"tap":"click"} a wall to add a ${MODE}`:"";
   clearBtn();
   if(!MODE)dropGhost();
   drawMeasures();
@@ -935,21 +962,22 @@ function wallDown(e){
   return true;
 }
 function wallLabel(){const d=wallDrag;
-  $("modeTxt").textContent=d.rooms.map(q=>`${q.r.n} ${(+ISZ(q.r.w).toFixed(2))} × ${(+ISZ(q.r.d).toFixed(2))}`).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")+(d.delta?`  (moved ${d.delta>0?"+":""}${d.delta} ft)`:"")}
+  const sg=v=>(v>0?"+":"")+(v<0?"-":"")+fmtLen(Math.abs(v));
+  $("modeTxt").textContent=d.rooms.map(q=>`${q.r.n} ${fmtLen(ISZ(q.r.w))} × ${fmtLen(ISZ(q.r.d))}`).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")+(d.delta?`  (moved ${sg(d.delta)})`:"")}
 function wallMove(e){
   if(!wallDrag){const W=wallUnder(e);if(W!==wHover){wHover=W;wallHL(W,false);cv.style.cursor=W?(W.o==="v"?"ew-resize":"ns-resize"):""}return}
   const fp=floorAt(e);if(!fp)return;const d=wallDrag;
-  let delta=Math.round(((d.W.o==="v"?fp.x:fp.y)-d.start)/WSTEP)*WSTEP;delta=Math.max(d.lo,Math.min(d.hi,delta));
-  if(delta===d.delta)return;d.delta=+delta.toFixed(3);
+  const ws=MET?5/CM:WSTEP,R=MET?4:3;let delta=Math.round(((d.W.o==="v"?fp.x:fp.y)-d.start)/ws)*ws;delta=Math.max(d.lo,Math.min(d.hi,delta));
+  if(+delta.toFixed(R)===d.delta)return;d.delta=+delta.toFixed(R);
   const v=d.W.o==="v";
-  d.rooms.forEach(q=>{if(q.lo){q.r[v?"x":"y"]=+(q.p+d.delta).toFixed(3);q.r[v?"w":"d"]=+(q.s-d.delta).toFixed(3)}else q.r[v?"w":"d"]=+(q.s+d.delta).toFixed(3)});
-  d.open.forEach(o=>o.d.k=+(o.k+d.delta).toFixed(3));d.art.forEach(o=>o.a.k=+(o.k+d.delta).toFixed(3));
+  d.rooms.forEach(q=>{if(q.lo){q.r[v?"x":"y"]=+(q.p+d.delta).toFixed(R);q.r[v?"w":"d"]=+(q.s-d.delta).toFixed(R)}else q.r[v?"w":"d"]=+(q.s+d.delta).toFixed(R)});
+  d.open.forEach(o=>o.d.k=+(o.k+d.delta).toFixed(R));d.art.forEach(o=>o.a.k=+(o.k+d.delta).toFixed(R));
   build();wallHL(Object.assign({},d.W,{k:d.W.k+d.delta}),true);wallLabel();
 }
 function wallUp(){
   const d=wallDrag;wallDrag=null;ctl.enabled=!WALK;
-  if(!d.delta){hist.pop();if(redoBak)redo=redoBak;updUR()}else{persist();msg(`wall moved ${d.delta>0?"+":""}${d.delta} ft — undo with cmd+z`)}
-  build();renderCard();renderSizes();wHover=null;wallHL(null);setTimeout(()=>{if(MODE==="walls")$("modeTxt").textContent="drag a wall to move it · rooms on both sides change together · 3 in steps"},1600);
+  if(!d.delta){hist.pop();if(redoBak)redo=redoBak;updUR()}else{persist();msg(`wall moved ${d.delta>0?"+":"-"}${fmtLen(Math.abs(d.delta))} — undo with cmd+z`)}
+  build();renderCard();renderSizes();wHover=null;wallHL(null);setTimeout(()=>{if(MODE==="walls")$("modeTxt").textContent=`drag a wall to move it · rooms on both sides change together · ${MET?"5 cm":"3 in"} steps`},1600);
 }
 $("mDone").onclick=()=>setMode(MODE);
 $("mClear").onclick=()=>{if(pins().length){snap();delete plan().tape;persist()}const n=mLines.length+0;mLines=[];mPend=null;tmClose();drawMeasures();clearBtn();msg("all tape lines cleared"+(n||hist.length?" · undo brings pinned ones back":""))};
@@ -980,7 +1008,7 @@ function measPt(fp,from,straight){
   const pick=(v,list)=>{let b=null,bd=SNAP_R;list.forEach(c=>{const d=Math.abs(c-v);if(d<bd){bd=d;b=c}});return b};
   if(!sx){const c=pick(fp.x,cx);if(c!=null){x=c;sx=true}}
   if(!sy){const c=pick(fp.y,cy);if(c!=null){y=c;sy=true}}
-  if(!sx)x=Math.round(x*12)/12;if(!sy)y=Math.round(y*12)/12;
+  const mq=MET?CM:12;if(!sx)x=Math.round(x*mq)/mq;if(!sy)y=Math.round(y*mq)/mq;
   if(straight&&from){if(Math.abs(x-from.x)>=Math.abs(y-from.y)){y=from.y;sy=false}else{x=from.x;sx=false}}
   else if(from){const dx=Math.abs(x-from.x),dy=Math.abs(y-from.y);   // within 5° of straight: snap straight, no shift key needed (phones have none)
     if(dy&&dy<=dx*.0875){y=from.y;sy=false}else if(dx&&dx<=dy*.0875){x=from.x;sx=false}}
@@ -1032,7 +1060,7 @@ function wallPt(e,from,straight){
   const W=wallOf(w.o,w.k,w.s),lo=W?W.a-HT:-1e4,hi=W?W.b+HT:1e4,S=wallSnaps(w,al,h);
   const pick=(v,list)=>{let b=null,bd=WSNAP;list.forEach(c=>{const d=Math.abs(c-v);if(d<bd){bd=d;b=c}});return b};
   let sa=pick(al,S.al),sh=pick(h,S.ht);
-  al=sa!=null?sa:Math.round(al*12)/12;h=sh!=null?sh:Math.round(h*12)/12;
+  const mq=MET?CM:12;al=sa!=null?sa:Math.round(al*mq)/mq;h=sh!=null?sh:Math.round(h*mq)/mq;
   if(from){const da=Math.abs(al-from.al),dh=Math.abs(h-from.h);   // within 5° of level or plumb snaps straight; shift forces it
     if(straight){if(da>=dh){h=from.h;sh=null}else{al=from.al;sa=null}}
     else if(dh&&dh<=da*.0875){h=from.h;sh=null}else if(da&&da<=dh*.0875){al=from.al;sa=null}}
@@ -1085,7 +1113,7 @@ function modeClick(e){
   snap();plan().open.push(d);sel={k:"open",i:plan().open.length-1};persist();dropGhost();
   const m=MODE;setMode(MODE);build();renderCard();msg(`${m} added — drag it along the wall, flip it on its card`);
 }
-const fmtFt=v=>{const inch=Math.round(v*12),f=Math.floor(inch/12),i=inch%12;return `${f}′ ${i}″`};
+const fmtImp=v=>{const inch=Math.round(v*12),f=Math.floor(inch/12),i=inch%12;return `${f}′ ${i}″`},fmtFt=v=>MET?fmtMet(v,"ft",true):fmtImp(v);
 const MLINE=new THREE.LineBasicMaterial({color:0x5a4300,depthTest:false,toneMapped:false}),
   TAPEY=FLOOR+.03,BBP=.025;   // tape lies on the floor, just above the grid. BBP: how far the baseboard sticks out past the wall face
 /* end dots are flat markers on the floor (a white rim, then the color), so nothing floats */
@@ -1126,17 +1154,19 @@ function mTape(A,B,live,c,t0=0,t1=0,N=null,hi=false){
   quad(hook,at(e0),at(e0+.07),-w-.02,w+.02);                                    // metal hook at the start
   quad(tick,at(e1-.012),at(e1+.012),-w,w);                                      // end mark
   const inch=len<=40;                                                           // very long tapes skip inch ticks (too small to see anyway)
-  for(let i=1;i<len*12-.01;i++){const ft=!(i%12),half=!(i%6),t=i/12;if(!ft&&!inch)continue;if(t<e0+.04||t>e1-.04)continue;
+  /* feet: a tick each inch, longer at 6 in, full at each foot. metric: each 5 cm, longer at 10 cm, full at each 50 cm */
+  const tf=MET?10:12,th=MET?2:6,tu=MET?5/CM:1/12;   // ticks per full mark, per full, per half, size of one
+  for(let i=1;i<len/tu-.01;i++){const ft=!(i%tf),half=!(i%th),t=i*tu;if(!ft&&!inch)continue;if(t<e0+.04||t>e1-.04)continue;
     const hw=ft?.012:.006,h=ft?2*w:half?.12:.07;quad(tick,at(t-hw),at(t+hw),-w,-w+h)}
   const mk=(arr,m,ro)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));
     const me=new THREE.Mesh(g,m);me.renderOrder=ro;me.userData.own=true;out.push(me)};
   mk(band,tapeMat(c,live),20);mk(edge,hi?MGLOW:MEDGE,19);mk(hook,MHOOK,21);mk(tick,MTICK,21);
   /* foot numbers, read left to right, sitting beside the foot tick */
-  const ang=Math.atan2(-d.z,d.x)+(d.x<-1e-6?Math.PI:0),step=len>60?5:1;
+  const ang=Math.atan2(-d.z,d.x)+(d.x<-1e-6?Math.PI:0),step=MET?(len>60?200:50)/CM:len>60?5:1,nt=f=>MET?trim0((f*CM/100).toFixed(1)):Math.round(f)+"";
   let q=null,back=d.x<-1e-6;
   if(N){const rt=N.clone().negate().cross(new THREE.Vector3(0,1,0)),r=Math.abs(d.y)>.7?rt:(d.dot(rt)<0?d.clone().negate():d.clone());   // on a wall numbers read left to right, upright on a plumb tape
     back=d.dot(r)<0;q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(r,N.clone().cross(r),N))}
-  for(let f=step;f<len-.15;f+=step){if(f>e1-.2)break;const me=new THREE.Mesh(N?TAPENGW:TAPENG,tapeNum(f+""));me.position.copy(at(f+(back?-.16:.16))).addScaledVector(n,w*.25);if(q)me.quaternion.copy(q);else me.rotation.y=ang;me.renderOrder=22;out.push(me)}
+  for(let f=step;f<len-.15;f+=step){if(f>e1-.2)break;const me=new THREE.Mesh(N?TAPENGW:TAPENG,tapeNum(nt(f)));me.position.copy(at(f+(back?-.16:.16))).addScaledVector(n,w*.25);if(q)me.quaternion.copy(q);else me.rotation.y=ang;me.renderOrder=22;out.push(me)}
   return out}
 function drawMeasures(){
   mGroup.children.slice().forEach(o=>{mGroup.remove(o);if(o.isLine||o.userData.own)o.geometry.dispose()});   // dots share one geometry, lines and tape own theirs
@@ -1344,8 +1374,8 @@ function renderCard(){
   if(!sel||!plan()[sel.k]||!plan()[sel.k][sel.i]){c.hidden=true;sel=null;return}
   if($("hint").hidden)showHint();
   const o=plan()[sel.k][sel.i],lk=locked(sel.k,o),dis=lk?" disabled":"";
-  const U=unitOf(o),num=(f,l)=>`<label>${l}<input class="dim" inputmode="decimal" autocomplete="off" data-d="${f}" value="${esc(fmtLen(dv(o,f),U))}"${dis} title="type 6'8, 80in or 6.5 · scroll to nudge · shift-drag to scrub"></label>`;
-  const unitSeg=`<div class="useg" role="group" aria-label="units"><button data-a="unit" data-v="ft" class="${U==="ft"?"on":""}">ft · in</button><button data-a="unit" data-v="in" class="${U==="in"?"on":""}">in</button></div>`;
+  const U=unitOf(o),num=(f,l)=>`<label>${l}<input class="dim" inputmode="decimal" autocomplete="off" data-d="${f}" value="${esc(fmtLen(dv(o,f),U))}"${dis} title="${MET?"type 2.03 m, 203 cm or 6'8":"type 6'8, 80in or 6.5"} · scroll to nudge · shift-drag to scrub"></label>`;
+  const unitSeg=`<div class="useg" role="group" aria-label="units"><button data-a="unit" data-v="ft" class="${U==="ft"?"on":""}">${MET?"m":"ft · in"}</button><button data-a="unit" data-v="in" class="${U==="in"?"on":""}">${MET?"cm":"in"}</button></div><button class="usys" data-a="usys" title="every size in the app, same plan underneath">${MET?"use feet":"use metric"}</button>`;
   const lockBtn="";
   const KEYS={rot:"R",dup:"D",del:"⌫"};
   const B=(a,icon,label,cls,tip)=>{tip=tip||(KEYS[a]?`${label} · key ${KEYS[a]}`:"");return `<button data-a="${a}" class="ab ${cls||""}"${tip?` title="${tip}"`:""}>${icon}<span>${label}</span></button>`};   // key hint lives in the tooltip, not crammed in a corner
@@ -1371,7 +1401,7 @@ function renderCard(){
       ${/mirror/.test(o.n||"")?"":`<h4 class="ch">white border</h4><div class="useg" role="group" aria-label="white border between frame and picture"><button data-a="mat" data-v="1" class="${o.nomat?"":"on"}">border</button><button data-a="mat" data-v="0" class="${o.nomat?"on":""}">no border</button></div>${o.nomat?"":`<div class="grid">${num("mt","border width")}</div>`}`}
       <p class="tip" style="color:${al.length?"var(--acc)":"var(--mute)"}">${al.length?"centered on "+esc(al.join(" and ")):"slide it along the wall — it snaps to the center of furniture or the wall"}</p>
       <div class="acts">${B("artv",I.newp,"new art","","show a different picture")}${B("artimg",I.up,plan().art[sel.i].img?"replace":"upload","","use my own photo")}${plan().art[sel.i].img?B("artimgx",I.x,"remove","","remove my photo"):""}${lk?"":B("aflip",I.flip,"flip","","hang it on the other side of the wall")+B("del",I.del,"delete","bad")}</div>
-      <p class="tip">eye level is about 5 ft to the center</p>`;
+      <p class="tip">eye level is about ${MET?"1.5 m":"5 ft"} to the center</p>`;
     c.hidden=false;return;
   }
   if(sel.k==="open"){
@@ -1388,7 +1418,7 @@ function renderCard(){
       ${styleRow(o)}<h4 class="ch">color · ${esc(FPAL_NAME[palOf(o)])}</h4><div class="dots">${FPAL[palOf(o)].map(([nm,hx])=>`<button data-a="ftint" data-v="${hx}" title="${nm}" aria-label="${nm}" class="dot${hx===(o.c||"").toLowerCase()?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom color"><input type="color" data-f="c" value="${esc(o.c||"#888888")}" aria-label="custom color"></label></div>${decorRows(o)}
       ${lk?"":`<div class="acts">${B("rot",I.rot,"rotate")}${B("dup",I.dup,"copy","","duplicate · key D")}${B("del",I.del,"delete","bad")}</div>
       <div class="turn" title="${TOUCH?"slide to turn it, or type an exact angle":"drag to turn it · hold shift for 15° steps · or type an exact angle"}"><span>turn</span><input type="range" min="0" max="359" step="1" data-t="turn" value="${turnOf(o)}" aria-label="turn"><label class="deg"><input type="number" min="0" max="359" step="1" inputmode="numeric" data-t="turnN" value="${turnOf(o)}" aria-label="angle in degrees">°</label></div>
-      <p class="tip">${TOUCH?"drag to move it":"drag to move · arrows nudge 1″ · alt-drag skips snapping"}</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room, brighter at night in time of day. the rest still glow</p>':""}`;
+      <p class="tip">${TOUCH?"drag to move it":`drag to move · arrows nudge ${MET?"1 cm":"1″"} · alt-drag skips snapping`}</p>`}${/lamp/i.test(o.n||"")?'<p class="tip">up to 4 lamps light up the room, brighter at night in time of day. the rest still glow</p>':""}`;
   }else{
     if(WROOM!==sel.i){WROOM=sel.i;WSIDE="all"}   // another room: paint dots start on all its walls again
     const fk=SWATCH[floorOf(o)]?floorOf(o):"carpet",cur_c=(o.c||"").toLowerCase();
@@ -1398,7 +1428,7 @@ function renderCard(){
       <h4 class="ch">walls</h4><div class="useg wside" role="group" aria-label="which wall to paint" title="pick one wall to give it its own color (an accent wall). top, right, bottom and left are as seen on the plan">${SIDES.map(([k,t])=>`<button data-a="wside" data-v="${k}" class="${WSIDE===k?"on":""}${k!=="all"&&o.aw&&o.aw[k]?" acc":""}">${t}</button>`).join("")}</div>
       <div class="dots">${PAINT.map(([nm,hx])=>`<button data-a="paint" data-v="${hx}" title="${nm}" aria-label="${nm} ${WSIDE==="all"?"walls":"accent wall"}" class="dot${hx===curWall(o)?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom wall color"><input type="color" data-f="wc" value="${esc(curWall(o))}" aria-label="custom wall color"></label></div>
       <div class="acts one">${B("allpaint","","paint every room this color")}</div>
-      <h4 class="ch">room</h4>${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}<label>area<input value="${esc(Math.round(ISZ(o.w)*ISZ(o.d)*10)/10)} sq ft" disabled></label></div>
+      <h4 class="ch">room</h4>${unitSeg}<div class="grid">${num("w","width")}${num("d","depth")}<label>area<input value="${esc(fmtArea(ISZ(o.w)*ISZ(o.d),1))}" disabled></label></div>
       ${lk?'<p class="tip">floor, color and paint still change while locked</p>':`<div class="acts one">${B("sizes","","move room…")}</div>`}`;
   }
   if(sel.k==="furn"&&GRP.size>1)c.insertAdjacentHTML("afterbegin",`<p class="tip grp">${GRP.size} pieces picked · drag any one to move them all · delete removes all · shift-click one to drop it</p>`);
@@ -1442,13 +1472,19 @@ $("card").addEventListener("focusin",e=>{const inp=e.target.closest&&e.target.cl
 $("card").addEventListener("focusout",()=>{cardTyping=false});
 /* ---------- tape-measure sizes ---------- */
 function unitOf(o){if(o.u==="in"||o.u==="ft")return o.u;const m=Math.max(o.w||0,o.d||0,o.h||0);return m&&m<3?"in":"ft"}
-function fmtLen(v,u){const t=Math.round(v*24)/2,q=x=>(x%1?(Math.floor(x)||"")+"½":String(x));
+function fmtLen(v,u){if(MET)return fmtMet(v,u);const t=Math.round(v*24)/2,q=x=>(x%1?(Math.floor(x)||"")+"½":String(x));
   if(u==="in")return q(t)+"″";const f=Math.floor(t/12),i=Math.round((t-f*12)*2)/2;return f?(i?`${f}′ ${q(i)}″`:`${f}′`):`${q(i)}″`}
 function parseLen(str,u){
-  let s=String(str).toLowerCase().trim().replace(/½/g,".5").replace(/¼/g,".25").replace(/¾/g,".75").replace(/[″”"]|inches|inch/g,"in").replace(/[′’']|feet|foot/g,"ft").replace(/ft\s*-\s*(?=\d)/,"ft ").replace(/\.$/,"");
+  let s=String(str).toLowerCase().trim().replace(/(\d),(\d)/g,"$1.$2").replace(/½/g,".5").replace(/¼/g,".25").replace(/¾/g,".75").replace(/[″”"]|inches|inch/g,"in").replace(/[′’']|feet|foot/g,"ft").replace(/ft\s*-\s*(?=\d)/,"ft ").replace(/\.$/,"");
+  s=s.replace(/millimet(?:er|re)s?/g,"mm").replace(/centimet(?:er|re)s?/g,"cm").replace(/met(?:er|re)s?/g,"m").replace(/\b(mm|cm|m)\.$/,"$1");
   s=s.replace(/(\d+)\s+(\d+)\/(\d+)/g,(m,a,b,c)=>String(+a+ +b/ +c)).replace(/(\d+)\/(\d+)/g,(m,b,c)=>String(+b/ +c));
-  let m=s.match(/^(\d*\.?\d+)\s*ft\s*(?:(\d*\.?\d+)\s*(?:in)?)?$/);if(m)return +m[1]+(m[2]?+m[2]/12:0);
+  /* metric, any time it's typed with a unit: 353 cm, 3.53 m, 3,53 m, 3530 mm, 3 m 53 */
+  let m=s.match(/^(\d*\.?\d+)\s*(mm|cm|m)$/);if(m)return +m[1]*({mm:.1,cm:1,m:100})[m[2]]/CM;
+  m=s.match(/^(\d*\.?\d+)\s*m\s*(\d*\.?\d+)\s*(?:cm)?$/);if(m)return(+m[1]*100+ +m[2])/CM;
+  m=s.match(/^(\d*\.?\d+)\s*ft\s*(?:(\d*\.?\d+)\s*(?:in)?)?$/);if(m)return +m[1]+(m[2]?+m[2]/12:0);
   m=s.match(/^(\d*\.?\d+)\s*in$/);if(m)return +m[1]/12;
+  /* a bare number uses the field's unit. metric: cm in a cm field, else m, but 25 or more can't be meters here, so it's cm */
+  if(MET){m=s.match(/^(\d*\.?\d+)$/);if(!m)return null;const n=+m[1];return u==="in"||n>=25?n/CM:n*100/CM}
   m=s.match(/^(\d+)\s+(\d*\.?\d+)$/);if(m)return +m[1]+ +m[2]/12;
   m=s.match(/^(\d*\.?\d+)$/);if(m)return u==="in"?+m[1]/12:+m[1];
   return null;
@@ -1464,17 +1500,17 @@ function setDim(inp,v,undo){if(!sel||selLocked())return;const o=plan()[sel.k][se
 $("card").addEventListener("keydown",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp)return;
   if(e.key==="Enter"){e.preventDefault();inp.blur()}
   if(e.key==="Escape"){const o=plan()[sel.k][sel.i];inp.value=fmtLen(dv(o,inp.dataset.d),unitOf(o));inp.blur()}
-  if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();const o=plan()[sel.k][sel.i];setDim(inp,dv(o,inp.dataset.d)+(e.key==="ArrowUp"?1:-1)*(e.shiftKey?1:1/24),true)}});
+  if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();const o=plan()[sel.k][sel.i];const n=e.key==="ArrowUp"?1:-1,v0=dv(o,inp.dataset.d);setDim(inp,MET?mStep(v0,n,e.shiftKey?10:1):v0+n*(e.shiftKey?1:1/24),true)}});
 $("card").addEventListener("focusout",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp||!sel)return;const o=plan()[sel.k]&&plan()[sel.k][sel.i];if(!o)return;
-  const v=parseLen(inp.value,unitOf(o));if(v===null||v<=0){inp.value=fmtLen(dv(o,inp.dataset.d),unitOf(o));msg("didn't get that — try 6'8, 80in or 6.5");return}
+  const v=parseLen(inp.value,unitOf(o));if(v===null||v<=0){inp.value=fmtLen(dv(o,inp.dataset.d),unitOf(o));msg(MET?"didn't get that — try 2.03 m, 203 cm or 6'8":"didn't get that — try 6'8, 80in or 6.5");return}
   if(Math.abs(v-dv(o,inp.dataset.d))>1e-4)setDim(inp,v,true);else inp.value=fmtLen(dv(o,inp.dataset.d),unitOf(o))});
 let wheelT=0;
 $("card").addEventListener("wheel",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp||inp.disabled)return;e.preventDefault();
-  const o=plan()[sel.k][sel.i],now=performance.now(),st=e.shiftKey?1/12:1/24;setDim(inp,dv(o,inp.dataset.d)+(e.deltaY<0?st:-st),now-wheelT>800);wheelT=now},{passive:false});
+  const o=plan()[sel.k][sel.i],now=performance.now(),st=e.shiftKey?1/12:1/24,n=e.deltaY<0?1:-1,v0=dv(o,inp.dataset.d);setDim(inp,MET?mStep(v0,n,e.shiftKey?5:1):v0+n*st,now-wheelT>800);wheelT=now},{passive:false});
 let scrub=null;
 $("card").addEventListener("pointerdown",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp||!e.shiftKey||inp.disabled)return;e.preventDefault();
   scrub={inp,x:e.clientX,v:dv(plan()[sel.k][sel.i],inp.dataset.d),first:true};inp.setPointerCapture(e.pointerId);document.body.style.cursor="ew-resize"});
-$("card").addEventListener("pointermove",e=>{if(!scrub)return;const steps=Math.round((e.clientX-scrub.x)/4);setDim(scrub.inp,scrub.v+steps/24,scrub.first);scrub.first=false});
+$("card").addEventListener("pointermove",e=>{if(!scrub)return;const steps=Math.round((e.clientX-scrub.x)/4);setDim(scrub.inp,MET?mStep(scrub.v,steps,1):scrub.v+steps/24,scrub.first);scrub.first=false});
 $("card").addEventListener("pointerup",()=>{if(scrub){scrub=null;document.body.style.cursor="";renderCard()}});
 function cardEdit(e){const f=e.target.dataset.f;if(!f||!sel||(selLocked()&&f!=="c"&&f!=="f"&&f!=="wc"))return;const o=plan()[sel.k][sel.i];
   if(f==="wc"){if(WSIDE!=="all")setAccent(o,WSIDE,e.target.value);else if(e.target.value.toLowerCase()===PAINT[0][1])delete o.wc;else o.wc=e.target.value;persist();buildSoon();return}
@@ -1523,6 +1559,7 @@ function act(k,a){
   if(k==="dup"){snap();const f=clone(plan().furn[sel.i]);snapItem(f,f.x+1,f.y+1);plan().furn.push(f);sel={k:"furn",i:plan().furn.length-1};persist();build();renderCard();msg("copied — drag it where you want")}
   if(k==="sizes")openSizes(true);
   if(k==="unit"){plan()[sel.k][sel.i].u=a.dataset.v;persist();renderCard();return}
+  if(k==="usys"){setUnits(!MET);return}
 }
 
 function setView(on){
@@ -1550,10 +1587,11 @@ document.addEventListener("keydown",e=>{
     if(k==="l"){act("lock");return}
     if(k==="d"&&sel.k==="furn"){if(selLocked()){msg("it's locked");return}act("dup");return}
     if(k==="c"){cycleColor();return}}
-  if(sel&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)){e.preventDefault();nudge(e.key,e.shiftKey?.5:1/12);return}
+  if(sel&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)){e.preventDefault();nudge(e.key,MET?(e.shiftKey?10:1)/CM:e.shiftKey?.5:1/12);return}
   if(e.key==="m"||e.key==="M")setMode("measure");
   if(e.key==="e"||e.key==="E")setMode("walls");
   if(e.key==="g"||e.key==="G")toggleGrid();
+  if(e.key==="u"||e.key==="U")setUnits(!MET);
   if(e.key==="a"||e.key==="A")openAdd($("add").hidden);
   if(e.key==="r"||e.key==="R")rotateSel();
   if((e.key==="Delete"||e.key==="Backspace")&&sel&&sel.k!=="rooms"){e.preventDefault();deleteSel()}
@@ -1580,7 +1618,7 @@ function nudge(key,step){
   const up=Math.abs(fx)>Math.abs(fz)?[Math.sign(fx),0]:[0,Math.sign(fz)],right=[-up[1],up[0]];
   const v=key==="ArrowUp"?up:key==="ArrowDown"?[-up[0],-up[1]]:key==="ArrowRight"?right:[-right[0],-right[1]];
   const now=performance.now();if(now-nudgeT>800)snap();nudgeT=now;
-  if(sel.k==="furn"){const [nx,ny]=wallClamp(o,o.x+v[0]*step,o.y+v[1]*step);if(Math.abs(nx-o.x)<1e-4&&Math.abs(ny-o.y)<1e-4){msg("against the wall");return}o.x=+nx.toFixed(3);o.y=+ny.toFixed(3)}
+  if(sel.k==="furn"){const [nx,ny]=wallClamp(o,o.x+v[0]*step,o.y+v[1]*step);if(Math.abs(nx-o.x)<1e-4&&Math.abs(ny-o.y)<1e-4){msg("against the wall");return}o.x=+nx.toFixed(MET?4:3);o.y=+ny.toFixed(MET?4:3)}
   else if(sel.k==="art"){if(key==="ArrowUp"||key==="ArrowDown")o.y=+Math.min(CH-o.h/2-.1,Math.max(o.h/2+.25,o.y+(key==="ArrowUp"?step:-step))).toFixed(3);
     else o.c=+(o.c+(o.o==="h"?v[0]:v[1])*step).toFixed(3)}
   else if(sel.k==="open"){const d=(o.o==="h"?v[0]:v[1])||(o.o==="h"?v[1]:v[0]);o.c=+(o.c+d*step).toFixed(3)}
@@ -1589,8 +1627,16 @@ function nudge(key,step){
 function undo(){if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("undone")}
 function redoAct(){if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("redone")}
 $("undo").onclick=undo;
-function toggleGrid(){GRID=!GRID;$("gridB").classList.toggle("on",GRID);try{localStorage.setItem("apt3d-grid",GRID?"1":"0")}catch(e){}build();msg(GRID?"grid on · each square is 1 ft":"grid off")}
-$("gridB").onclick=toggleGrid;$("gridB").classList.toggle("on",GRID);$("redoB").onclick=redoAct;
+/* feet or metric for every size in the app. plans don't change: only what's shown and how typing is read */
+function setUnits(m){if(m===MET)return;MET=m;try{localStorage.setItem("apt3d-units",m?"m":"ft")}catch(e){}
+  document.querySelectorAll("#items .it[data-c]").forEach(b=>{const t=CATALOG[+b.dataset.c],sp=b.querySelector("span");if(t&&sp)sp.textContent=tSz(t.w,t.d)});
+  document.querySelectorAll("#items .it[data-art]").forEach(b=>{const t=ART_CAT[+b.dataset.art],sp=b.querySelector("span");if(t&&sp)sp.textContent=tSz(t.w,t.h)});
+  $("gridB").dataset.tip=`${MET?"50 cm":"1 ft"} grid · g`;
+  build();syncCeil();renderCard();renderSizes();if(typeof mList==="function")mList(true);
+  msg(m?"metric on · same plan, sizes in cm and m":"feet on · same plan, sizes in feet and inches")}
+$("szU").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(b)setUnits(b.dataset.v==="m")});
+function toggleGrid(){GRID=!GRID;$("gridB").classList.toggle("on",GRID);try{localStorage.setItem("apt3d-grid",GRID?"1":"0")}catch(e){}build();msg(GRID?`grid on · each square is ${MET?"50 cm":"1 ft"}`:"grid off")}
+$("gridB").onclick=toggleGrid;$("gridB").dataset.tip=`${MET?"50 cm":"1 ft"} grid · g`;$("gridB").classList.toggle("on",GRID);$("redoB").onclick=redoAct;
 
 /* ---------- furniture shelf ---------- */
 function icon(t){
@@ -1652,8 +1698,9 @@ const GROUPS=[
 ];
 /* short tile names so labels stay on one line; the full name stays in the tooltip, search and the item itself */
 const TSHORT={"chaise sectional":"chaise","desk with hutch":"hutch desk","kitchen island":"island","stacked washer/dryer":"stacked w/d","washer/dryer":"washer"},tName=n=>TSHORT[n]||n;
-const tile=n=>{const ci=CATALOG.findIndex(t=>t.n===n);if(ci>=0){const t=CATALOG[ci];return `<button class="it" data-c="${ci}" data-q="${esc(n)}" title="${esc(n)}">${icon(t)}<b>${esc(tName(n))}</b><span>${t.w}×${t.d} ft</span></button>`}
-  const ai=ART_CAT.findIndex(t=>t.n===n);if(ai>=0){const t=ART_CAT[ai];return `<button class="it" data-art="${ai}" data-q="${esc(n)} ${t.t?"wall decor "+t.t:/mirror/.test(n)?"wall mirror bathroom":"painting picture wall"}" title="${esc(n)}">${t.t?wallIcon(t.t):/mirror/.test(n)?mirIcon(t):artIcon(t)}<b>${esc(tName(n))}</b><span>${t.w}×${t.h} ft</span></button>`}return ""};
+const tSz=(w,d)=>MET?`${Math.round(w*CM)}×${Math.round(d*CM)} cm`:`${w}×${d} ft`;   // catalog sizes are rounded to the cm: they're starting sizes, you type the real one
+const tile=n=>{const ci=CATALOG.findIndex(t=>t.n===n);if(ci>=0){const t=CATALOG[ci];return `<button class="it" data-c="${ci}" data-q="${esc(n)}" title="${esc(n)}">${icon(t)}<b>${esc(tName(n))}</b><span>${tSz(t.w,t.d)}</span></button>`}
+  const ai=ART_CAT.findIndex(t=>t.n===n);if(ai>=0){const t=ART_CAT[ai];return `<button class="it" data-art="${ai}" data-q="${esc(n)} ${t.t?"wall decor "+t.t:/mirror/.test(n)?"wall mirror bathroom":"painting picture wall"}" title="${esc(n)}">${t.t?wallIcon(t.t):/mirror/.test(n)?mirIcon(t):artIcon(t)}<b>${esc(tName(n))}</b><span>${tSz(t.w,t.h)}</span></button>`}return ""};
 $("items").innerHTML=GROUPS.map(([g,sub,list],gi)=>`<details${gi<2?" open":""}><summary>${esc(g)}<small>${esc(sub)}</small></summary><div class="tiles">${
   list.map(x=>Array.isArray(x)?`<button class="it st" data-mode="${x[0]}" data-q="${x[1]} structure">${stIcon(x[0])}<b>${x[1]}</b><span>${TOUCH?"tap":"click"} a wall</span></button>`:tile(x)).join("")}</div></details>`).join("");
 $("q").addEventListener("input",()=>{const q=$("q").value.trim().toLowerCase();
@@ -1764,10 +1811,13 @@ const RL=[["x","from left"],["y","from top"],["w","width"],["d","depth"]];
 function rcell(o,f,lab){
   if(f==="f")return `<label>floor<select data-f="f">${FLOORS.map(v=>`<option${floorOf(o)===v?" selected":""}>${v}</option>`).join("")}</select></label>`;
   if(f==="c")return `<label>tint<input type="color" data-f="c" value="${esc(o.c??"")}"></label>`;
-  return `<label>${lab}<input type="number" data-f="${f}" step="0.5" min="0" value="${esc(f==="w"||f==="d"?ISZ(o[f]):o[f]??"")}"></label>`;
+  const v=f==="w"||f==="d"?ISZ(o[f]):o[f];
+  return `<label>${lab}<input type="number" data-f="${f}" step="${MET?.01:.5}" min="0" value="${esc(v==null?"":MET?+(v*.3048).toFixed(4):v)}"></label>`;
 }
 function renderSizes(){
   if($("sizes").hidden)return;
+  $("szNote").textContent=`all in ${MET?"meters":"feet"}, inside the room, wall to wall. untick lock to change a room.`;
+  $("szU").querySelectorAll("button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="m")===MET));
   $("rb").innerHTML=plan().rooms.map((o,i)=>{const lk=locked("rooms",o);
     let cells=`<div class="rt"><input type="text" data-f="n" value="${esc(o.n??"")}" aria-label="room name"><label class="lkb"><input type="checkbox" data-f="lock"${lk?" checked":""}>lock</label>${lk?"":'<button data-del aria-label="delete room" title="delete room">✕</button>'}</div>`
       +`<div class="rg">${RL.map(([f,l])=>rcell(o,f,l)).join("")}${rcell(o,"f")}${rcell(o,"c")}</div>`;
@@ -1784,11 +1834,12 @@ $("rb").addEventListener("focusout",()=>{sTyping=false});
 function sEdit(e){const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest("[data-i]").dataset.i,o=plan().rooms[i];
   if(f==="lock"){o.lock=e.target.checked;persist();build();renderCard();renderSizes();return}
   if(locked("rooms",o))return;
-  o[f]=(f==="n"||f==="c"||f==="f")?e.target.value:f==="w"||f==="d"?+(Math.max(1,parseFloat(e.target.value)||0)+T).toFixed(4):(parseFloat(e.target.value)||0);persist();buildSoon();$("js").value=JSON.stringify(plan(),null,1)}
+  const num=()=>{const v=parseFloat(e.target.value)||0;return MET?v/.3048:v};   // the panel types in m when metric is on
+  o[f]=(f==="n"||f==="c"||f==="f")?e.target.value:f==="w"||f==="d"?+(Math.max(1,num())+T).toFixed(4):+num().toFixed(4);persist();buildSoon();$("js").value=JSON.stringify(plan(),null,1)}
 $("rb").addEventListener("input",e=>{if(e.target.type!=="checkbox")sEdit(e)});$("rb").addEventListener("change",e=>{if(e.target.tagName==="SELECT"||e.target.type==="checkbox")sEdit(e)});
 $("rb").addEventListener("click",e=>{if(!e.target.closest("[data-del]"))return;snap();plan().rooms.splice(+e.target.closest("[data-i]").dataset.i,1);sel=null;persist();build();renderCard();renderSizes()});
 /* plans from before sizes meant wall to wall: one tap gives every wall its thickness, so each typed size is the inside size */
-$("toIn").querySelector("button").onclick=()=>{if(plan().iw)return;snap();expandPlan(plan());persist();build();renderCard();renderSizes();msg("rooms grew 2.4″ each, so every size is now wall to wall (undo to go back)",4000)};
+$("toIn").querySelector("button").onclick=()=>{if(plan().iw)return;snap();expandPlan(plan());persist();build();renderCard();renderSizes();msg(`rooms grew ${fmtLen(T)} each, so every size is now wall to wall (undo to go back)`,4000)};
 $("addR").onclick=()=>{snap();const b=bounds();plan().rooms.push({n:"new room",x:b.x1,y:0,w:10+T,d:10+T,f:"carpet",c:"#d8d2c8",lock:false});persist();build();renderSizes()};
 $("reset").onclick=()=>{snap();const nm=plan().name;P[cur]=fixPlan(Object.assign({name:nm},expandPlan(fixPlan(clone(LISTING)))));sel=null;persist();build();renderCard();renderSizes();msg("reset to the 1 bed template (undo to go back)")};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("js").value);msg("copied")}catch(e){$("js").select();msg("press ctrl+c to copy")}};
@@ -1803,7 +1854,45 @@ function backupName(home,layout,d,ext=".json"){const clean=t=>String(t||"").repl
 $("saveF").onclick=()=>{try{
   const blob=new Blob([JSON.stringify({app:"apt3d",v:1,home:HOME,plans:P},null,1)],{type:"application/json"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download=backupName(HOME,plan().name,new Date());
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("backup file saved")}catch(e){msg("could not save a file here — use copy instead")}};
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("backup file saved");afMark()}catch(e){msg("could not save a file here — use copy instead")}};
+/* ---------- auto-save to a file you pick. apartment planner has no servers: the browser writes straight into your own file.
+   put it in your google drive, onedrive or icloud folder and their sync carries it to your cloud, or on a usb drive, nas or network share.
+   only chrome and edge on a computer can keep writing to a file; everywhere else the backup file and a reminder do the job ---------- */
+var AF_OK=typeof window.showSaveFilePicker==="function"&&!TOUCH;
+var afH=null,afOn=false,afT=null,afAt=0,afBad="";   // var, not let: persist() can run before this line on start
+const afDB=(mode,fn)=>new Promise((ok,no)=>{try{const r=indexedDB.open("apt3d-file",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");
+  r.onsuccess=()=>{const t=r.result.transaction("h",mode),q=fn(t.objectStore("h"));t.oncomplete=()=>{ok(q&&q.result);r.result.close()};t.onerror=()=>no(t.error)};r.onerror=()=>no(r.error)}catch(e){no(e)}});
+function afMark(){try{localStorage.setItem("apt3d-lastbak",String(Date.now()))}catch(e){}afUI()}
+const ago=t=>{const s=(Date.now()-t)/1000;return s<10?"just now":s<60?Math.round(s)+"s ago":s<3600?Math.round(s/60)+" min ago":s<86400?Math.round(s/3600)+" h ago":Math.round(s/86400)+" days ago"};
+async function afWrite(){clearTimeout(afT);afT=null;if(!afH||!afOn)return;
+  try{const w=await afH.createWritable();await w.write(JSON.stringify({app:"apt3d",v:1,home:HOME,plans:P},null,1));await w.close();afAt=Date.now();afBad="";afMark()}
+  catch(e){afOn=false;afBad=e&&e.name==="NotAllowedError"?"paused":"couldn't write";msg(`auto-save stopped: couldn't write to ${afH.name}. click it at the top to try again`,8000);afUI()}}
+function afSoon(){if(afOn){clearTimeout(afT);afT=setTimeout(afWrite,1200)}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&afT)afWrite()});
+async function afLink(){try{
+  const h=await showSaveFilePicker({suggestedName:backupName(HOME,"",new Date(),"").replace(/ - \d\d-\d\d-\d{4}/,"")+" auto-save.json",types:[{description:"apartment planner plans",accept:{"application/json":[".json"]}}]});
+  afH=h;afOn=true;await afDB("readwrite",st=>st.put(h,"file"));await afWrite();if(afOn)msg(`auto-saving to ${h.name}. every change goes into that file`)}catch(e){if(e&&e.name!=="AbortError")msg("couldn't link that file")}afUI()}
+async function afResume(){if(!afH)return;try{if(await afH.requestPermission({mode:"readwrite"})==="granted"){afOn=true;await afWrite()}}catch(e){}afUI()}
+async function afStop(){afOn=false;afH=null;clearTimeout(afT);try{await afDB("readwrite",st=>st.delete("file"))}catch(e){}afUI();msg("auto-save stopped. your file stays where it is")}
+function afUI(){const box=$("afBox"),b=$("afB");if(!box)return;
+  let last=0;try{last=+localStorage.getItem("apt3d-lastbak")||0}catch(e){}
+  const own=`<p class="note" style="margin:0">apartment planner has no servers. your plans live in this browser, and in files you save yourself.</p>`;
+  if(!AF_OK){box.innerHTML=own+`<p style="margin:4px 0 0">chrome and edge on a computer can keep saving into a file you pick. here, save a backup file now and then.</p><p class="note" style="margin:2px 0 0">last backup: ${last?ago(last):"never"}</p>`;b.hidden=true;return}
+  if(!afH)box.innerHTML=`<p style="margin:0">pick a file once and every change saves into it. keep it in your google drive, onedrive or icloud folder and it syncs to your own cloud, or on a usb drive, nas or network share (it has to show up as a folder in the file picker).</p>${own}<div class="row"><button id="afL">link a file…</button></div>`;
+  else box.innerHTML=`<p style="margin:0">${afOn?"saving every change to":"auto-save is paused for"} <b>${esc(afH.name)}</b>${afOn&&afAt?` · saved ${ago(afAt)}`:""}</p>${afOn?"":`<p class="note" style="margin:2px 0 0">the browser asks again after a restart. one click turns it back on.</p>`}${own}<div class="row">${afOn?"":`<button id="afR" class="pri">resume</button>`}<button id="afL">link another file…</button><button id="afS">stop</button></div>`;
+  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};on("afL",afLink);on("afR",afResume);on("afS",afStop);
+  b.hidden=!afH;if(afH){b.textContent=afOn?(afAt?"auto-saved "+ago(afAt):"auto-saving"):"auto-save paused · resume";b.className="afb"+(afOn?"":" warn");
+    b.title=afOn?`every change saves to ${afH.name} (a file you picked)`:`click to keep saving to ${afH.name}`}}
+$("afB").onclick=()=>{if(afH&&!afOn)afResume();else $("backupB").onclick()};
+setInterval(()=>{if(afH&&afOn&&afAt)afUI()},15000);
+(async()=>{if(AF_OK){try{const h=await afDB("readonly",st=>st.get("file"));
+    if(h){afH=h;afOn=await h.queryPermission({mode:"readwrite"})==="granted"}}catch(e){}}
+  afUI();
+  /* no auto-save: a nudge, at most once a week, once you've had plans here a while without a backup */
+  try{const now=Date.now(),first=+localStorage.getItem("apt3d-first")||now,last=+localStorage.getItem("apt3d-lastbak")||0,nud=+localStorage.getItem("apt3d-nudge")||0;
+    if(!localStorage.getItem("apt3d-first"))localStorage.setItem("apt3d-first",String(now));
+    if(!afOn&&now-Math.max(last,first)>14*864e5&&now-nud>7*864e5&&plan().rooms.length){localStorage.setItem("apt3d-nudge",String(now));
+      setTimeout(()=>msg(`last backup: ${last?ago(last):"never"}. export → save file keeps a copy outside this browser`,7000),4000)}}catch(e){}})();
 /* ---------- save picture: a clean png of the 3d view, named like the backups ----------
    drawn once at up to 4k with the same camera. tape lines, door warnings, hover and the selection tint are left out,
    and the page color goes behind it (the 3d canvas itself is see-through) */
@@ -1840,35 +1929,97 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
 $("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;["shareBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("backupBox").hidden)openSizes(false)};
 /* ---------- export: printable floor plan. one landscape page, drawn as plain svg, then the browser's own print dialog
    saves it as a pdf (phones too: share → print, or "save as pdf"). nothing to download, no library, nothing leaves the device */
-const PR_W=263,PR_H=168;   // mm left on a landscape page (letter and a4) after margins and the title lines
-function planSVG(){
-  const p=plan(),b=bounds(),pad=1.6,vx=b.x0-pad,vy=b.y0-pad,vw=b.x1-b.x0+pad*2,vh=b.y1-b.y0+pad*2,mm=Math.min(PR_W/vw,PR_H/vh),fs=2.6/mm,n=v=>+v.toFixed(3);
-  const T=(x,y,t,size,o="")=>`<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" ${o}>${esc(t)}</text>`,out=[];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" preserveAspectRatio="xMidYMid meet" font-family="Inter,Helvetica,Arial,sans-serif" text-anchor="middle" dominant-baseline="central">`);
-  p.rooms.forEach(r=>out.push(`<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" fill="${r.c||"#ddd"}" fill-opacity=".16"/>`));
-  // furniture first, walls over them: what you see from above. rugs dashed and pale, things that sit on tables left out
-  p.furn.forEach(f=>{if(isTop(f))return;const c=corners(f).map(q=>n(q[0])+","+n(q[1])).join(" "),rug=isRug(f);
-    out.push(`<polygon points="${c}" fill="${f.c||"#999"}" fill-opacity="${rug?.08:.22}" stroke="#333" stroke-width="${n(fs*.12)}"${rug?` stroke-dasharray="${n(fs*.5)} ${n(fs*.35)}"`:""}/>`)});
+const PR_KEY=50,PR_M=13;   // mm: key column on the right, margin round the plan for the outside wall lengths
+/* page layout: whichever of four (landscape or portrait, key beside or under) draws the plan biggest.
+   sizes are mm of printable area that fit both letter and a4 after 8mm margins */
+function prLayout(){const b=bounds(),W=b.x1-b.x0,H=b.y1-b.y0,p=plan();
+  const lines=p.rooms.length+4+p.furn.filter(f=>!isTop(f)&&!isRug(f)&&f.w*f.d<6).length,under=Math.ceil(lines/3)*3.7+10;   // key height when it runs in 3 columns under the plan
+  const opts=[];[["landscape",263,194],["portrait",194,263]].forEach(([o,pw,ph])=>{
+    [["side",pw-PR_KEY-5,ph-17],["under",pw,ph-17-under]].forEach(([k,aw,ah])=>opts.push({o,k,pw,ph,aw,ah,s:Math.min((aw-2*PR_M)/W,(ah-2*PR_M)/H)}))});
+  return opts.sort((a,b)=>b.s-a.s)[0]}
+/* the floor plan from above as svg, in feet. words never sit on each other: anything that doesn't fit gets a number, listed in the key */
+function planSVG(L=prLayout()){
+  const p=plan(),b=bounds(),s=L.s,u=v=>v/s,n=v=>+v.toFixed(3),out=[],keyR=[],keyF=[],placed=[];
+  const vx=b.x0-u(PR_M),vy=b.y0-u(PR_M),vw=b.x1-b.x0+u(2*PR_M),vh=b.y1-b.y0+u(2*PR_M);
+  const tw=(t,sz,bold)=>String(t).length*sz*(bold?.6:.56);   // close enough for Inter / Helvetica
+  const hit=(q,list=placed)=>list.some(z=>q[0]<z[2]&&q[2]>z[0]&&q[1]<z[3]&&q[3]>z[1]);
+  const ov=(q,f)=>{const x=Math.max(0,Math.min(q[2],f.x+f.w)-Math.max(q[0],f.x)),y=Math.max(0,Math.min(q[3],f.y+f.d)-Math.max(q[1],f.y));return x*y};
+  const T=(x,y,t,sz,o="")=>`<text x="${n(x)}" y="${n(y)}" font-size="${n(sz)}" ${o}>${esc(t)}</text>`;
+  const halo=t=>`<g fill="#fff" stroke="#fff" stroke-width="${n(u(.9))}" stroke-linejoin="round">${t}</g>${t}`;
+  const FU=p.furn.filter(f=>!isTop(f)),solid=FU.filter(f=>!isRug(f));
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${n(vw*s)}mm" height="${n(vh*s)}mm" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" font-family="Inter,Helvetica,Arial,sans-serif" text-anchor="middle" dominant-baseline="central">`);
+  p.rooms.forEach(r=>out.push(`<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" fill="${r.c||"#ddd"}" fill-opacity=".12"/>`));
+  FU.forEach(f=>{const c=corners(f).map(q=>n(q[0])+","+n(q[1])).join(" "),rug=isRug(f);
+    out.push(`<polygon points="${c}" fill="${f.c||"#999"}" fill-opacity="${rug?.06:.2}" stroke="#444" stroke-width="${n(u(.22))}"${rug?` stroke-dasharray="${n(u(1))} ${n(u(.7))}"`:""}/>`)});
   WALLS.forEach(w=>out.push((w.o==="h"?`<line x1="${n(w.a)}" y1="${n(w.k)}" x2="${n(w.b)}" y2="${n(w.k)}"`:`<line x1="${n(w.k)}" y1="${n(w.a)}" x2="${n(w.k)}" y2="${n(w.b)}"`)+` stroke="#1d1d1f" stroke-width=".34" stroke-linecap="square"/>`));
-  (p.open||[]).forEach(d=>{const a=d.c-d.w/2,z=d.c+d.w/2,L=(c,wd,o="")=>out.push((d.o==="h"?`<line x1="${n(a)}" y1="${n(d.k)}" x2="${n(z)}" y2="${n(d.k)}"`:`<line x1="${n(d.k)}" y1="${n(a)}" x2="${n(d.k)}" y2="${n(z)}"`)+` stroke="${c}" stroke-width="${wd}"${o}/>`);
-    L("#fff",.4);if(d.t==="window"){L("#1d1d1f",.03);L("#5b8fc4",.14)}});   // doors and openings: a gap in the wall. windows: a thin blue line
-  // names and sizes: rooms in their middle, each piece on itself (shrunk to fit, turned with long thin pieces)
-  p.furn.forEach(f=>{if(isTop(f))return;const nm=String(f.n||"").trim();if(!nm)return;const up=f.d>f.w*1.15,len=up?f.d:f.w,thk=up?f.w:f.d;
-    const sz=Math.min(fs*.85,len*.86/(nm.length*.56),thk*.5);if(sz<fs*.38)return;
-    const deg=(f.a||0)+(up?90:0),cy=isRug(f)&&!up&&!f.a?f.y+f.d-sz*1.1:f.y+f.d/2;   // a rug's name sits by its edge, clear of what stands on it
-    out.push(T(f.x+f.w/2,cy,nm,sz,`fill="#222"${deg?` transform="rotate(${n(deg)} ${n(f.x+f.w/2)} ${n(cy)})"`:""}`))});
-  p.rooms.forEach(r=>{const cx=r.x+r.w/2,cy=r.y+r.d/2,nm=String(r.n||"room"),big=Math.min(fs*1.25,r.w*.8/(nm.length*.58)),sm=Math.min(fs,r.w*.8/9);
-    const rt=T(cx,cy-big*.62,nm,big,'font-weight="700"')+T(cx,cy+sm*.75,`${fmtFt(r.w)} × ${fmtFt(r.d)} · ${Math.round(r.w*r.d)} sq ft`,sm);
-    out.push(`<g fill="#fff" stroke="#fff" stroke-width="${n(fs*.32)}" stroke-linejoin="round">${rt}</g><g fill="#111">${rt}</g>`);   // white halo under the words, so furniture lines don't cut them
-    // wall lengths: inside each room, along its top and left walls
-    const e=fs*.85+.2;out.push(`<g fill="#555" font-size="${n(fs*.8)}">${T(cx,r.y+e,fmtFt(r.w),fs*.8)}${T(r.x+e,cy,fmtFt(r.d),fs*.8,`transform="rotate(-90 ${n(r.x+e)} ${n(cy)})"`)}</g>`)});
-  // scale bar, bottom left: a round length near a sixth of the page
-  const bl=[1,2,5,10,20,25,50].find(v=>v>=vw/7)||50,sx=vx+pad*.5,sy=vy+vh-pad*.45;
-  out.push(`<g stroke="#1d1d1f" stroke-width="${n(fs*.12)}"><line x1="${n(sx)}" y1="${n(sy)}" x2="${n(sx+bl)}" y2="${n(sy)}"/><line x1="${n(sx)}" y1="${n(sy-fs*.4)}" x2="${n(sx)}" y2="${n(sy+fs*.4)}"/><line x1="${n(sx+bl)}" y1="${n(sy-fs*.4)}" x2="${n(sx+bl)}" y2="${n(sy+fs*.4)}"/></g>${T(sx+bl/2,sy-fs*.75,bl+" ft",fs*.75,'fill="#333"')}`);
-  out.push("</svg>");return out.join("")}
+  (p.open||[]).forEach(d=>{const a=d.c-d.w/2,z=d.c+d.w/2,Ln=(c,wd)=>out.push((d.o==="h"?`<line x1="${n(a)}" y1="${n(d.k)}" x2="${n(z)}" y2="${n(d.k)}"`:`<line x1="${n(d.k)}" y1="${n(a)}" x2="${n(d.k)}" y2="${n(z)}"`)+` stroke="${c}" stroke-width="${wd}"/>`);
+    Ln("#fff",.4);if(d.t==="window"){Ln("#1d1d1f",.03);Ln("#5b8fc4",.14)}});   // doors and openings: a gap in the wall. windows: a thin blue line
+  /* room names: biggest room first. try name + size, then smaller, then name alone, anywhere in the room, keeping off furniture.
+     a room with no room for words gets a letter, and its name and size go in the key */
+  const RL=p.rooms.map((r,i)=>({r,i})).sort((a,b)=>b.r.w*b.r.d-a.r.w*a.r.d),wallIn=.17+u(.6);let letter=0;
+  RL.forEach(({r})=>{const nm=String(r.n||"room"),sz=`${fmtFt(ISZ(r.w))} × ${fmtFt(ISZ(r.d))}`,ix0=r.x+wallIn,iy0=r.y+wallIn,ix1=r.x+r.w-wallIn,iy1=r.y+r.d-wallIn;
+    const tries=[[3.2,2.3,1],[2.6,2,1],[3.2,0,1],[2.4,0,1],[2,0,1]];let done=null;
+    for(const [bm,sm] of tries){const B=u(bm),S=u(sm),wd=Math.max(tw(nm,B,1),sm?tw(sz,S):0),ht=B*1.2+(sm?S*1.25:0);
+      if(wd>ix1-ix0||ht>iy1-iy0)continue;
+      let best=null;
+      for(let gy=0;gy<=6;gy++)for(let gx=0;gx<=6;gx++){const cx=ix0+wd/2+(ix1-ix0-wd)*gx/6,cy=iy0+ht/2+(iy1-iy0-ht)*gy/6,q=[cx-wd/2,cy-ht/2,cx+wd/2,cy+ht/2];
+        if(hit(q))continue;const cover=solid.reduce((a,f)=>a+ov(q,f),0)+FU.filter(isRug).reduce((a,f)=>a+ov(q,f)*.35,0);
+        const sc=cover/(wd*ht)*100+Math.hypot(cx-(r.x+r.w/2),cy-(r.y+r.d/2))/Math.max(r.w,r.d)*8;if(!best||sc<best.sc)best={sc,cx,cy,q}}
+      if(best&&best.sc<60){done={...best,B,S,ht};break}}
+    if(done){const {cx,cy,B,S,ht}=done,top=cy-ht/2;placed.push(done.q);
+      let t=T(cx,top+B*.6,nm,B,'font-weight="700"');if(S)t+=T(cx,top+B*1.2+S*.62,sz,S,'fill="#444"');out.push(halo(`<g fill="#111">${t}</g>`));keyR.push({r,mark:""})}
+    else{const m=String.fromCharCode(65+letter++),R=u(1.7),cx=r.x+r.w/2,cy=r.y+r.d/2;placed.push([cx-R,cy-R,cx+R,cy+R]);
+      out.push(`<rect x="${n(cx-R)}" y="${n(cy-R)}" width="${n(2*R)}" height="${n(2*R)}" rx="${n(R*.35)}" fill="#111"/>`+T(cx,cy,m,u(2.2),'fill="#fff" font-weight="700"'));keyR.push({r,mark:m})}});
+  /* furniture names: on the piece, turned with long thin ones. anything too small or crowded gets a number for the key */
+  const marks=[];
+  FU.slice().sort((a,b)=>b.w*b.d-a.w*a.d).forEach(f=>{const nm=String(f.n||"").trim();if(!nm)return;
+    const up=f.d>f.w*1.15,len=up?f.d:f.w,thk=up?f.w:f.d,deg=(f.a||0)+(up?90:0),cx=f.x+f.w/2,rug=isRug(f);
+    for(const mm of [2.2,1.9,1.6]){const z=u(mm),tl=tw(nm,z);if(tl>len*.9||z*1.3>thk*.8)continue;
+      const cy=rug&&!up&&!f.a?f.y+f.d-z*1.2:f.y+f.d/2,t=Math.abs(Math.sin(deg*Math.PI/180)),c=Math.abs(Math.cos(deg*Math.PI/180)),hw=(tl*c+z*1.2*t)/2,hh=(tl*t+z*1.2*c)/2,q=[cx-hw,cy-hh,cx+hw,cy+hh];
+      if(hit(q))continue;placed.push(q);out.push(T(cx,cy,nm,z,`fill="#222"${deg?` transform="rotate(${n(deg)} ${n(cx)} ${n(cy)})"`:""}`));return}
+    if(rug)return;   // a rug too small for its name is just a rug
+    marks.push(f)});
+  // numbers go top to bottom, left to right, so the key reads like the plan
+  marks.sort((a,b)=>(a.y+a.d/2)-(b.y+b.d/2)||(a.x+a.w/2)-(b.x+b.w/2)).forEach((f,k)=>{const R=u(1.55),cx=f.x+f.w/2,cy=f.y+f.d/2,no=String(k+1);
+    let at=null;for(const [dx,dy] of [[0,0],[0,-1],[1,0],[0,1],[-1,0],[1,-1],[1,1],[-1,1],[-1,-1]]){const x=cx+dx*(f.w/2+R*1.1),y=cy+dy*(f.d/2+R*1.1);if(!hit([x-R,y-R,x+R,y+R])){at=[x,y];break}}
+    at=at||[cx,cy];placed.push([at[0]-R,at[1]-R,at[0]+R,at[1]+R]);
+    out.push(`<circle cx="${n(at[0])}" cy="${n(at[1])}" r="${n(R)}" fill="#fff" stroke="#111" stroke-width="${n(u(.25))}"/>`+T(at[0],at[1],no,u(no.length>1?1.75:2.05),'fill="#111" font-weight="700"'));
+    keyF.push({no,f})});
+  /* wall lengths outside the walls, like an architect's drawing: each room along the outside gets a line with ticks and its length, just past its own wall.
+     a room's width shows once (top, else bottom), its depth once (left, else right). the whole plan's size runs along the outer row */
+  const near=(a,b)=>Math.abs(a-b)<.05,olap=(a0,a1,b0,b1)=>Math.min(a1,b1)-Math.max(a0,b0)>.05,R=p.rooms,dimG=[],tick=u(1.1),dz=u(2.1),row1=u(5),row2=u(10);
+  const dim=(o,a,c,k,out1,label)=>{   // o "h": a..c along x at y=k; "v": along y at x=k. out1: which way is outside (-1 up/left, 1 down/right)
+    const ln=(x1,y1,x2,y2,w=.18,col="#333")=>dimG.push(`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${col}" stroke-width="${n(u(w))}"/>`);
+    const tl=tw(label,dz);
+    if(o==="h"){ln(a,k,c,k);ln(a,k-tick,a,k+tick);ln(c,k-tick,c,k+tick);dimG.push(T((a+c)/2,k+out1*dz*.75,label,dz,'fill="#222"'));}
+    else{ln(k,a,k,c);ln(k-tick,a,k+tick,a);ln(k-tick,c,k+tick,c);const x=k+out1*dz*.75,y=(a+c)/2;dimG.push(T(x,y,label,dz,`fill="#222" transform="rotate(-90 ${n(x)} ${n(y)})"`))}
+    return tl};
+  const wDone=new Set(),dDone=new Set();
+  [["top",-1],["bottom",1]].forEach(([side,o])=>{
+    R.forEach((r,i)=>{if(wDone.has(i))return;const e=side==="top"?r.y:r.y+r.d;
+      if(R.some((q,j)=>j!==i&&near(side==="top"?q.y+q.d:q.y,e)&&olap(q.x,q.x+q.w,r.x,r.x+r.w)))return;   // something on the other side of that wall
+      wDone.add(i);const t=fmtFt(ISZ(r.w));if(tw(t,dz)>r.w+u(4))return;dim("h",r.x+HT,r.x+r.w-HT,e+o*row1,o,t)})});   // inside face to inside face
+  [["left",-1],["right",1]].forEach(([side,o])=>{
+    R.forEach((r,i)=>{if(dDone.has(i))return;const e=side==="left"?r.x:r.x+r.w;
+      if(R.some((q,j)=>j!==i&&near(side==="left"?q.x+q.w:q.x,e)&&olap(q.y,q.y+q.d,r.y,r.y+r.d)))return;
+      dDone.add(i);const t=fmtFt(ISZ(r.d));if(tw(t,dz)>r.d+u(4))return;dim("v",r.y+HT,r.y+r.d-HT,e+o*row1,o,t)})});
+  dim("h",b.x0-HT,b.x1+HT,b.y0-row2,-1,fmtFt(b.x1-b.x0+2*HT));dim("v",b.y0-HT,b.y1+HT,b.x0-row2,-1,fmtFt(b.y1-b.y0+2*HT));   // T is the text helper in here   // the whole place, outside of the outer walls
+  out.push(`<g font-size="${n(dz)}">${dimG.join("")}</g>`);
+  // north arrow, only when the plan's direction was set (time of day view)
+  if(typeof p.nor==="number"){const ax=vx+vw-u(5),ay=vy+u(8),A=u(3.2);out.push(`<g transform="rotate(${n(-p.nor)} ${n(ax)} ${n(ay)})"><path d="M${n(ax)} ${n(ay-A)}L${n(ax+A*.45)} ${n(ay+A*.6)}L${n(ax)} ${n(ay+A*.25)}L${n(ax-A*.45)} ${n(ay+A*.6)}Z" fill="#111"/>${T(ax,ay-A-u(2),"N",u(2.4),'font-weight="700" fill="#111"')}</g>`)}
+  out.push("</svg>");
+  return{svg:out.join(""),keyR:keyR.sort((a,b)=>b.r.w*b.r.d-a.r.w*a.r.d),keyF}}
 function printPlan(){
-  const p=plan(),el=$("printSheet"),area=Math.round(p.rooms.reduce((s,r)=>s+r.w*r.d,0)),day=new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});
-  el.innerHTML=`<header><b>${esc(p.name||"floor plan")}</b><span>${p.rooms.length} room${p.rooms.length===1?"":"s"} · ${area} sq ft · ${esc(day)}</span></header>${planSVG()}<footer>apartmentplanner.org · sizes are inside wall to wall</footer>`;
+  const p=plan(),L=prLayout(),el=$("printSheet"),area=p.rooms.reduce((s,r)=>s+ISZ(r.w)*ISZ(r.d),0),day=new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});
+  const {svg,keyR,keyF}=planSVG(L),bu=MET?1/.3048:1,bl=[1,2,5,10,20,25].find(v=>v*bu*L.s>=18)||25;   // scale bar: a round length (ft or m) about 2 cm long or more
+  const rows=keyR.map(({r,mark})=>`<tr><td>${mark?`<i class="km">${mark}</i>`:""}${esc(r.n||"room")}</td><td>${esc(fmtFt(ISZ(r.w)))} × ${esc(fmtFt(ISZ(r.d)))}</td><td>${aNum(ISZ(r.w)*ISZ(r.d))}</td></tr>`).join("");
+  const aNum=sf=>MET?trim0((sf*.09290304).toFixed(1)):Math.round(sf),aU=MET?"m²":"sq ft";
+  const items=keyF.map(({no,f})=>`<li><i class="kn">${no}</i><span>${esc(f.n)}</span><em>${esc(fmtFt(f.w))} × ${esc(fmtFt(f.d))}</em></li>`).join("");
+  el.innerHTML=`<style>@page{size:${L.o};margin:8mm}#printSheet{width:${L.pw}mm}#printSheet .pp{height:${L.ah}mm}</style>
+    <header><b>${esc(p.name||"floor plan")}</b><span>${p.rooms.length} room${p.rooms.length===1?"":"s"} · ${aNum(area)} ${aU} · ${esc(day)}</span></header>
+    <div class="pb ${L.k}"><div class="pp">${svg}</div><aside class="key"><h4>rooms</h4><table><thead><tr><th></th><th>size</th><th>${aU}</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>total</td><td></td><td>${aNum(area)}</td></tr></tfoot></table>
+    ${items?`<h4>pieces</h4><ol>${items}</ol>`:""}<div class="sbar"><i style="width:${(bl*bu*L.s).toFixed(2)}mm"></i><span>${bl} ${MET?"m":"ft"}</span></div><p>sizes are inside, wall to wall. the outer line is the whole place, outside walls included.</p></aside></div>
+    <footer>apartmentplanner.org</footer>`;
   const was=document.title;document.title=(p.name||"floor plan")+" floor plan";   // the browser names the pdf after the page title
   const back=()=>{document.title=was;removeEventListener("afterprint",back)};addEventListener("afterprint",back);setTimeout(back,60000);
   $("backupBox").hidden=true;setTimeout(()=>print(),30)}
@@ -1889,6 +2040,12 @@ planUI();size();if(!FIRST_START){build();frame(false)}renderCard();
 if(FIRST_START)setTimeout(()=>{if(!group.children.length){document.body.classList.remove("starting");build();frame(false)}},2000);   // safety net if the start screen never loads
 if(location.hash==="#view")setView(true);
 const v=new THREE.Vector3();
+/* ?fps in the address: a small readout of real frame rate while you move (frames drawn per second, ms between them, pixel ratio, draw calls) */
+const FPSM=/[?&]fps\b/.test(location.search)?Object.assign(document.createElement("div"),{id:"fpsm"}):null;
+if(FPSM){FPSM.style.cssText="position:absolute;right:8px;bottom:8px;z-index:30;font:12px/1.3 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.7);color:#fff;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:pre";$("stage").appendChild(FPSM)}
+let fpsN=0,fpsT0=0,fpsLast=0,fpsSum=0,fpsMax=0;
+function fpsTick(now){if(fpsLast&&now-fpsLast<250){const d=now-fpsLast;fpsN++;fpsSum+=d;fpsMax=Math.max(fpsMax,d)}fpsLast=now;
+  if(now-fpsT0>1000){FPSM.textContent=fpsN?`${Math.round(1000*fpsN/fpsSum)} fps · avg ${(fpsSum/fpsN).toFixed(1)} ms · worst ${fpsMax.toFixed(0)} ms\n${renderer.getPixelRatio()}x · ${renderer.info.render.calls} draws · ${PHONE?"phone":"desktop"}`:"still (move the camera)";fpsN=0;fpsSum=0;fpsMax=0;fpsT0=now}}
 (function loop(){
   requestAnimationFrame(loop);
   if(tween)stepTween(performance.now());
@@ -1909,13 +2066,23 @@ const v=new THREE.Vector3();
   if(fadeT){const k=1-(performance.now()-fadeT)/450;
     if(k<=0){fadeT=0;clearG(gGroup)}else gGroup.traverse(o=>{if(o.material)o.material.opacity=(o.material.userData.base||.9)*k})}
   mGroup.visible=!(VIEW||PREVIEW);renderer.render(scene,cam);drawMini();
+  if(FPSM)fpsTick(now);
   const w=view.clientWidth,h=view.clientHeight;   // read once, before any label writes (a read after a write forces layout)
   if(labels.length&&showLabels()){
+    /* room tags: biggest room first. a tag that would cover one already placed drops its size line, then hides.
+       tags slide in from the screen edge instead of hanging off it, and stay out from under the toolbar */
+    const M=6,T=$("tools"),placed=T&&T.offsetWidth?[[T.offsetLeft-4,T.offsetTop-4,T.offsetLeft+T.offsetWidth+4,T.offsetTop+T.offsetHeight+4]]:[];
     for(const l of labels){if(!l.el)continue;v.copy(l.p).project(cam);
-      const tf=v.z>1?"":`translate(${((v.x+1)/2*w).toFixed(1)}px,${((1-v.y)/2*h).toFixed(1)}px) translate(-50%,-50%)`;
-      if(tf===l.tf)continue;l.tf=tf;   // camera still (dragging furniture etc.): no style writes
-      if(!tf){l.el.style.display="none";continue}
-      l.el.style.display="";l.el.style.transform=tf}}
+      let st=0,x=(v.x+1)/2*w,y=(1-v.y)/2*h;
+      if(v.z<=1&&x>=0&&x<=w&&y>=0&&y<=h)for(const m of [1,2]){
+        const bw=(m===1?l.W:l.W2)||0,bh=(m===1?l.H:l.H2)||0;if(bw>w-2*M)continue;
+        const cx=Math.min(w-M-bw/2,Math.max(M+bw/2,x)),cy=Math.min(h-M-bh/2,Math.max(M+bh/2,y)),b=[cx-bw/2-3,cy-bh/2-3,cx+bw/2+3,cy+bh/2+3];
+        if(placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;
+        placed.push(b);st=m;x=cx;y=cy;break}
+      if(st!==l.st){l.st=st;l.el.classList.toggle("nm",st===2);l.el.style.display=st?"":"none";if(!st)l.tf=""}
+      if(!st)continue;
+      const tf=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+      if(tf!==l.tf){l.tf=tf;l.el.style.transform=tf}}}   // camera still (dragging furniture etc.): no style writes
   for(const l of CLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
   if(MLAB.length){
     for(const l of MLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";
