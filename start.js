@@ -32,7 +32,7 @@ const hex=v=>/^#[0-9a-f]{6}$/i.test(v||"")?v:null;
 function cleanPlan(p){
   if(!p||typeof p!=="object"||!Array.isArray(p.rooms))return null;
   const rooms=p.rooms.filter(r=>r&&typeof r==="object").slice(0,60).map(r=>{
-    const o={n:str(r.n||r.name,"room"),x:num(r.x,-200,200,0),y:num(r.y,-200,200,0),w:num(r.w||r.width,1,200,10),d:num(r.d||r.depth,1,200,10)};
+    const o={n:str(r.n||r.name,"room"),x:num(r.x,-200,200,0),y:num(r.y,-200,200,0),w:num(r.w||r.width,.3,200,10),d:num(r.d||r.depth,.3,200,10)};if(typeof r.j==="string"&&/^j[a-z0-9]{1,7}$/.test(r.j))o.j=r.j;   // j: boxes of one joined room
     const f=String(r.f||r.floor||"");if(FLOORS.includes(f))o.f=f;
     const c=hex(r.c);if(c)o.c=c;const wc=hex(r.wc);if(wc)o.wc=wc;if(r.aw&&typeof r.aw==="object"){const aw={};["N","E","S","W"].forEach(k=>{const v=hex(r.aw[k]);if(v)aw[k]=v});if(Object.keys(aw).length)o.aw=aw}if(r.lock!=null)o.lock=!!r.lock;if(r.u==="ft"||r.u==="in")o.u=r.u;
     return o});
@@ -48,7 +48,7 @@ function cleanPlan(p){
     const o={t:d.t,o:d.o,k:num(d.k,-200,200,0),c:num(d.c,-200,200,0),w:num(d.w,.5,40,3),n:str(d.n,d.t)};
     if(d.t==="door"){o.s=d.s<0?-1:1;o.hg=d.hg<0?-1:1;if(d.pair)o.pair=true}
     if(d.nowall||d.t==="opening")o.nowall=!!(d.nowall||/no wall/.test(o.n));
-    if(d.lock!=null)o.lock=!!d.lock;
+    if(d.lock!=null)o.lock=!!d.lock;if(d.jn&&o.nowall)o.jn=1;
     const cu=hex(d.cu);if(cu&&d.t==="window"){o.cu=cu;if(d.cc)o.cc=true}
     return o});
   const FR=FRAMES.map(f=>f[0]);
@@ -90,7 +90,7 @@ function addPlans(list){
   let first=null;
   list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:bareName(p.name)}));first=first||id});
   cur=first;tidyPlans();sel=null;hist=[];redo=[];   // no "(file)" tags; a plan you already have isn't added twice
-  planUI();persist();persistLocal();build();frame(false);renderCard();renderSizes();
+  planUI();persist();persistLocal();build();frame(false);renderCard();
   return list.length;
 }
 
@@ -249,6 +249,11 @@ const PIC_AI=`<svg class="mini" viewBox="0 0 120 84" aria-hidden="true">
   <g class="w"><rect x="14" y="12" width="40" height="60"/><rect x="54" y="12" width="30" height="32"/></g>
   <rect x="54" y="44" width="30" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3.5 3"/>
   <path fill="currentColor" d="M101 14l2.6 6.9 6.9 2.6-6.9 2.6-2.6 6.9-2.6-6.9-6.9-2.6 6.9-2.6zM96.5 46l1.5 3.9 3.9 1.5-3.9 1.5-1.5 3.9-1.5-3.9-3.9-1.5 3.9-1.5z"/></svg>`;
+const PIC_DRAW=`<svg class="mini" viewBox="0 0 120 84" aria-hidden="true">
+  <path d="M10 6v72M30 6v72M50 6v72M70 6v72M90 6v72M110 6v72M4 12h112M4 32h112M4 52h112M4 72h112" stroke="currentColor" stroke-width=".7" opacity=".3" fill="none"/>
+  <rect x="30" y="12" width="40" height="40" fill="#b07a52" opacity=".85"/><rect class="w" x="30" y="12" width="40" height="40"/>
+  <path d="M70 32h20v40H50V52" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="4 3"/>
+  <circle cx="90" cy="72" r="3.6" fill="currentColor"/><circle cx="90" cy="32" r="3.6" fill="currentColor"/><path d="M92 74l4.5 11 2-4.5 4.5-2z" fill="currentColor" stroke="var(--panel)" stroke-width="1"/></svg>`;
 const PIC_FILE=`<svg class="mini" viewBox="0 0 120 84" aria-hidden="true">
   <path d="M36 8h30l14 14v52a2 2 0 0 1-2 2H36a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" style="fill:var(--panel)"/>
   <g opacity=".85"><rect x="41" y="30" width="20" height="20" fill="#b07a52"/><rect x="61" y="30" width="13" height="20" fill="#d9cfc0"/><rect x="41" y="50" width="33" height="17" fill="#d8d2c8"/></g>
@@ -267,7 +272,8 @@ startEl.innerHTML=`
     <p class="stsub">free. no sign up. right in your browser.</p>
     <div class="stcards">
       <button class="stcard main" data-go="tpl"><span class="stpic">${planSvg(TEMPLATES.listing.make())}</span><b>start from a template</b><span>1-bed, studio, or blank. reshape it after.</span></button>
-      <button class="stcard" data-go="ai"><span class="stpic">${PIC_AI}</span><b>build walls with ai</b><span>describe or sketch your place. ai draws the walls.</span></button>
+      <button class="stcard" data-go="draw"><span class="stpic">${PIC_DRAW}</span><b>draw your floor plan</b><span>start on an empty grid, or trace a picture of it.</span></button>
+      <button class="stcard" data-go="ai"><span class="stpic">${PIC_AI}</span><b>build walls with ai</b><span>ai makes a rough draft. you fix it after.</span></button>
       <button class="stcard" data-go="file"><span class="stpic">${PIC_FILE}</span><b>open a saved plan</b><span>load a backup file you saved before.</span></button>
     </div>
     <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a> · <a href="mailto:feedback@apartmentplanner.org?subject=apartment%20planner%20feedback">send feedback</a></p>
@@ -284,10 +290,10 @@ startEl.innerHTML=`
     <ol class="sts">
       <li><i>1</i><div><b>copy the prompt</b><span>paste it into chatgpt, claude, or any ai you use.</span><button id="stCopy" class="pri">copy prompt</button></div></li>
       <li><i>2</i><div><b>add your floor plan</b><span>a screenshot of the listing works best. one real measurement keeps the scale right, like "living room is 12 ft wide".</span><span class="tip"><b>no floor plan?</b> grab a tape measure, sketch the rooms on paper with the sizes written on, and send a photo of that. ai reads a sketch with numbers much better than room photos.</span></div></li>
-      <li><i>3</i><div><b>paste the answer and build</b><span>the ai answers in a code block: hit its <b>copy</b> button, paste it below, then build. check the sizes after, ai guesses can be off.</span></div></li>
+      <li><i>3</i><div><b>paste the answer and build</b><span>the ai answers in a code block: hit its <b>copy</b> button, paste it below, then build. the draft opens in the floor plan editor, where you fix what the ai got wrong.</span></div></li>
     </ol>
     <textarea id="stAns" spellcheck="false" placeholder='paste the code block the ai gave you (it starts with \`\`\`json or {)'></textarea>
-    <div class="row"><button id="stBuild" class="pri">build my walls</button></div>
+    <div class="row"><button id="stBuild" class="pri">build my walls</button><button data-go="draw">draw it myself instead</button></div>
     <p id="stErr" class="note err" hidden></p>
   </div>
 </div>`;
@@ -316,14 +322,14 @@ function offsetScene(){const r=cv.getBoundingClientRect(),W=r.width,H=r.height;
   else cam.clearViewOffset();cam.updateProjectionMatrix();req()}
 addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
-  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
+  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard()}frame(false)}   // frame() = the camera flies to the real plan
 new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 /* the start screen is see-through, so close every panel and box first or they show behind it */
-function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openSizes(false);openHelp(false);
-  ["shareBox","backupBox","costBox","fixBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});sel=null;renderCard()}
+function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openHelp(false);
+  ["shareBox","backupBox","costBox","fixBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});openHist(false);if(FP.on)fpClose(true);sel=null;renderCard()}
 function openStart(){closeAll();showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
-function closeStart(){if(FRESH)return;startEl.hidden=true}
+function closeStart(){if(FRESH)return;startEl.hidden=true;if(P[cur]&&!P[cur].rooms.length)setTimeout(()=>fpOpen(),30)}
 function done(n,how){startEl.hidden=true;msg(`${how} — ${n} plan${n>1?"s":""} added to the plan menu`)}
 
 startEl.addEventListener("click",async e=>{
@@ -334,6 +340,7 @@ startEl.addEventListener("click",async e=>{
   if(g==="home")pane("stHome");
   else if(g==="tpl")pane("stTpl");
   else if(g==="ai")pane("stAi");
+  else if(g==="draw")fpFresh();
   else if(g==="file")$("fileI").click();
 });
 $("stX").onclick=closeStart;
@@ -344,9 +351,9 @@ $("stCopy").onclick=async e=>{const b=e.currentTarget,ok=await copyText(AI_PROMP
 $("stBuild").onclick=()=>{
   try{let note={fixed:0,dropped:0};
     const list=readPlans($("stAns").value).map(p=>{Object.assign(p,{furn:[],art:[],open:p.open.filter(d=>d.t!=="window")});
-      const r=fixLayout(p);note.fixed+=r.fixed;note.dropped+=r.dropped;if(!p.iw)expandPlan(p);return p});
-    const n=addPlans(list);$("stAns").value="";startEl.hidden=true;if(innerWidth>700)openSizes(true);   // phones: the size table would cover the new walls
-    msg(`walls built${note.fixed?` · lined up ${note.fixed} room${note.fixed>1?"s":""}`:""}${note.dropped?` · removed ${note.dropped} door${note.dropped>1?"s":""} not on a wall`:""} · check the sizes`)}
+      const r=fixLayout(p);note.fixed+=r.fixed;note.dropped+=r.dropped;if(!p.iw)expandPlan(p);fpAdopt(p);return p});
+    const n=fpDraft(list);$("stAns").value="";
+    msg(`draft built${note.fixed?` · lined up ${note.fixed} room${note.fixed>1?"s":""}`:""}${note.dropped?` · removed ${note.dropped} door${note.dropped>1?"s":""} not on a wall`:""} · click a wall that's off and type its size`,5000)}
   catch(err){$("stErr").textContent="that didn't load: "+(err.message||"not valid json")+". ask the ai for json only, then paste again.";$("stErr").hidden=false}
 };
 
@@ -356,7 +363,7 @@ const _planUI=planUI;
 planUI=function(){_planUI();$("plan").insertAdjacentHTML("afterbegin",`<option value="__new">+ new plan…</option>`);$("plan").value=cur};
 $("plan").onchange=e=>{
   if(e.target.value==="__new"){e.target.value=cur;openStart();return}
-  cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
+  cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard()};
 
 /* the apartment name rides along in backups and share links. it's taken only when yours is still the default
    (or you have no plans yet), so opening a friend's link never renames your apartment */
@@ -368,10 +375,10 @@ function takeHome(h){h=String(h||"").trim().slice(0,40);if(!h||h===HOME||!(FRESH
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{if(f.size>1e6)throw 0;const txt=await f.text(),list=readPlans(txt);takeHome(homeOf(txt));done(addPlans(list),"file opened")}catch(_){msg("that file did not load")}};
 
-/* room sizes → copy: same helper */
+/* export → copy: same helper */
 $("copy").onclick=async e=>{const b=e.currentTarget,ok=await copyText($("js").value);flash(b,ok);if(ok)msg("copied");else{$("js").select();msg(COPYK+" to copy")}};
 
-/* room sizes → load pasted: also takes a whole backup file now (uses its first plan) */
+/* export → load pasted: also takes a whole backup file now (uses its first plan) */
 $("loadJ").onclick=()=>{try{const p=readPlans($("js").value)[0];snap();P[cur]=fixPlan(Object.assign(p,{name:plan().name}));sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
 
 /* ---------- share link: the whole plan packed into the link, no server ----------
@@ -420,7 +427,7 @@ if(!window.claude){
   $("shSend").onclick=()=>{const url=$("shLink").value;if(!/^https?:/.test(url))return;navigator.share({title:plan().name,url}).catch(()=>{})};
   $("shareB").onclick=async()=>{
     if(!$("shareBox").hidden){$("shareBox").hidden=true;return}
-    $("backupBox").hidden=true;openSizes(false);$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
+    $("backupBox").hidden=true;$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
     try{const code=await packPlan(plan()),url=shareURL(code);$("shLink").value=url;
       $("shSend").hidden=!(navigator.share&&TOUCH);
       const ph=(plan().art||[]).some(a=>a.img);
@@ -459,7 +466,7 @@ document.getElementById("mapdock").prepend(og);   // same dock as the mini map: 
   $("hdot").style.top=`${(100-Math.max(0,Math.min(1,tilt/(Math.PI/2)))*100).toFixed(1)}%`})()}
 
 /* no browser autofill or spelling suggestions in the app's text boxes: old searches from other sites were showing up under
-   the add panel search. boxes made later (the item card, room sizes) get the same when they're first focused */
+   the add panel search. boxes made later (the item card) get the same when they're first focused */
 {const noAuto=el=>{if(el.dataset.na||/^(range|checkbox|radio|file|color)$/.test(el.type))return;el.dataset.na=1;
    el.setAttribute("autocomplete","off");el.setAttribute("autocorrect","off");el.setAttribute("autocapitalize","off");el.spellcheck=false;
    if(!el.name)el.name="apt-"+(el.id||el.dataset.f||el.dataset.d||"field")};   // a name of our own, so the browser has no saved history for it
@@ -506,7 +513,7 @@ const cmR=v=>Math.round(v*CM),sizeIn=f=>MET?`${cmR(f.w)}×${cmR(f.d)}${cmR(f.h||
 const usd=v=>"$"+Math.round(v).toLocaleString("en-US");
 function costRooms(){const p=plan(),R=p.rooms.map((r,i)=>({n:r.n,ri:i,list:new Map(),tot:0,unk:0})),rest={n:"not in a room",list:new Map(),tot:0,unk:0};
   const add=(i,key,label,size,pr,lk)=>{const g=i<0?rest:R[i],e=g.list.get(key)||{label,size,pr,lk:lk||"",cnt:0};e.cnt++;g.list.set(key,e);if(pr==null)g.unk++;else g.tot+=pr};
-  const ri=(x,y)=>p.rooms.findIndex(q=>inRoom(q,x,y));
+  const ri=(x,y)=>{const q=p.rooms.find(q=>inRoom(q,x,y));return q?p.rooms.indexOf(leadOf(p,q)):-1};   // a joined room is one room
   (p.furn||[]).forEach(f=>{const pr=priceOf(f);if(pr===0)return;const label=bareName(f.n).toLowerCase(),size=sizeIn(f),lk=looksOf(f);
     add(ri(f.x+f.w/2,f.y+f.d/2),label+"|"+size+"|"+lk+"|"+pr,label,size,pr,lk)});
   (p.art||[]).forEach(a=>{const h=a.o==="h",sd=a.side||1,i=h?ri(a.c,a.k+sd*.3):ri(a.k+sd*.3,a.c),lab=a.t?(a.t==="lights"?"string lights":a.t):"framed art",
@@ -524,7 +531,7 @@ function renderCost(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0),unk=G.r
 /* only what the app knows about each piece: name, exact size, color, style, rug pattern, its room (and that room's size), and the
    app's own rough price. no budget, taste or "renter friendly" words: the app has no setting for those */
 function shopPrompt(){const G=costRooms(),IN=insideOf(plan()).rooms;
-  const room=g=>g.ri!=null&&IN[g.ri]?`${g.n} (room is ${fmtFt(IN[g.ri].w)} × ${fmtFt(IN[g.ri].d)})`:g.n;
+  const room=g=>g.ri!=null&&plan().rooms[g.ri]&&plan().rooms[g.ri].j?`${g.n} (${fmtArea(roomArea(plan(),plan().rooms[g.ri]))}, not a plain rectangle)`:g.ri!=null&&IN[g.ri]?`${g.n} (room is ${fmtFt(IN[g.ri].w)} × ${fmtFt(IN[g.ri].d)})`:g.n;
   return `Help me shop for the furniture in my apartment plan. Each line is one piece: its size (width × depth × height, ${MET?"cm":"inches"}), then the color and style I picked, then the app's rough price guess for one.
 
 - The size matters most: stay within about ${MET?"2 cm":"1 inch"}, never bigger.
@@ -533,7 +540,7 @@ function shopPrompt(){const G=costRooms(),IN=insideOf(plan()).rooms;
 - If you can't check current prices or links, say so and give search terms instead. Don't make up products or links.
 
 `+G.map(g=>`${room(g)}:\n`+[...g.list.values()].map(e=>`- ${e.label}${e.cnt>1?` (×${e.cnt})`:""}${e.size?`, ${e.size}`:""}${e.lk?`, ${e.lk}`:""}${e.pr!=null?`, ~${usd(e.pr)}${e.cnt>1?" each":""}`:""}`).join("\n")).join("\n\n")}
-function oneBox(id){["sizes","shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el&&b!==id)el.hidden=true})}
+function oneBox(id){["shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el&&b!==id)el.hidden=true})}
 $("costB").onclick=()=>{const on=$("costBox").hidden;oneBox("costBox");$("costBox").hidden=!on;if(on)renderCost()};
 $("costX").onclick=()=>$("costBox").hidden=true;
 /* copy, and if the browser won't, show the text selected so it can be copied by hand */
@@ -595,11 +602,11 @@ function applyWallFix(text){
   np.rooms.forEach(q=>{q.x+=mx;q.y+=my});np.open.forEach(d=>{if(d.o==="h"){d.k+=my;d.c+=mx}else{d.k+=mx;d.c+=my}});   // fixLayout moves the corner to 0,0: put it back where the furniture expects it
   if(old.iw)expandPlan(np);
   const used=new Set();np.rooms.forEach(q=>{const o=old.rooms.find((x,i)=>!used.has(i)&&x.n===q.n&&used.add(i));
-    if(o)["c","wc","aw","u","lock"].forEach(k=>{if(o[k]!=null&&q[k]==null)q[k]=o[k]})});              // colors, wall colors, units come along by room name
+    if(o)["c","wc","aw","u","lock","j"].forEach(k=>{if(o[k]!=null&&q[k]==null)q[k]=o[k]})});              // colors, wall colors, units come along by room name
   np.open.forEach(d=>{const o=(old.open||[]).find(x=>x.t===d.t&&x.n===d.n);if(o)["cu","cc","lock"].forEach(k=>{if(o[k]!=null&&d[k]==null)d[k]=o[k]})});
-  snap();old.rooms=np.rooms;old.open=np.open;P[cur]=fixPlan(old);sel=null;persist();build();renderCard();renderSizes();
+  snap();old.rooms=np.rooms;old.open=np.open;P[cur]=fixPlan(old);sel=null;persist();build();renderCard();
   return {rooms:np.rooms.length,...r}}
-$("fixB").onclick=()=>{oneBox("fixBox");$("fixBox").hidden=false;$("fixErr").hidden=true;$("fixN").focus()};
+function openFix(){oneBox("fixBox");$("fixBox").hidden=false;$("fixErr").hidden=true;$("fixN").focus()}
 $("fixX").onclick=()=>$("fixBox").hidden=true;
 $("fixC").onclick=e=>copyOr(e.currentTarget,fixPrompt($("fixN").value),"fixP","prompt copied · paste it into claude or chatgpt, with your floor plan picture if you have one");
 $("fixGo").onclick=()=>{try{const r=applyWallFix($("fixA").value);$("fixA").value="";$("fixBox").hidden=true;

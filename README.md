@@ -21,6 +21,7 @@ python3 -m http.server 8000
 | `decor.js` | tabletop decor, wall shelves, clocks, string lights |
 | `walk.js` | first-person walk mode |
 | `sun.js` | time of day: light through the windows by time and season |
+| `floor.js` | floor plan section: draw rooms from above, trace a picture, fix an ai draft |
 | `start.js` | start screen: templates, open file, set up with ai |
 | `fonts/` | inter + inter tight (variable woff2, sil open font license), hosted here so the page makes no google request |
 | `vendor/` | three.js r128 + orbit controls, copied in so the site needs no cdn |
