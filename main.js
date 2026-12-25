@@ -239,7 +239,7 @@ function persist(){
       if(FRESH){FRESH=false;const st=$("start");if(st)st.hidden=true}
       if(!dirty)status("saved · shareable","ok");
       saveLocal();
-      planUI();build();renderCard();renderSizes();
+      planUI();build();renderCard();
     },()=>{clearTimeout(to);status("saved on this device")});
   }catch(e){clearTimeout(to);status("saved on this device")}
 })();
@@ -265,7 +265,7 @@ function planUI(){
   $("plan").innerHTML=Object.entries(P).map(([id,p])=>`<option value="${esc(id)}"${id===cur?" selected":""}>${esc(p.name)}</option>`).join("");
   $("plan").title=`plan: ${plan().name}. pick another layout of this apartment`;setTitle();
 }
-$("plan").onchange=e=>{cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
+$("plan").onchange=e=>{cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard()};
 function persistLocal(){clearTimeout(localT);localT=null;saveLocal()}
 $("newP").onclick=()=>{
   const id="p"+Date.now().toString(36),n=Object.keys(P).length;
@@ -281,7 +281,7 @@ $("delP").onclick=async()=>{
   if(Object.keys(P).length<2){msg("keep at least one plan");return}
   if(Date.now()-delArm>3000){delArm=Date.now();$("delP").classList.add("arm");msg(`tap the trash again to delete "${plan().name}"`);setTimeout(()=>$("delP").classList.remove("arm"),3000);return}
   const id=cur;delete P[id];cur=Object.keys(P)[0];sel=null;hist=[];redo=[];$("delP").classList.remove("arm");
-  persistLocal();planUI();build();renderCard();renderSizes();
+  persistLocal();planUI();build();renderCard();
   if(db&&remoteReady){try{await db.doc("plans/"+id).delete()}catch(e){}}
   msg("plan deleted");
 };
@@ -917,7 +917,7 @@ cv.addEventListener("pointerup",e=>{
   if(drag){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
     if(d.moved&&moved){persist();build();renderCard()}else{hist.pop();if(redoBak)redo=redoBak;updUR()}down=null;return}
   if(down&&!moved){aim(e);const hit=ray.intersectObjects(group.children,true).find(h=>h.object.userData.k);GRP.clear();
-    sel=hit?{k:hit.object.userData.k,i:hit.object.userData.i}:null;build();renderCard();renderSizes()}
+    sel=hit?{k:hit.object.userData.k,i:hit.object.userData.i}:null;build();renderCard()}
   down=null;
 });
 
@@ -1000,7 +1000,7 @@ function wallMove(e){
 function wallUp(){
   const d=wallDrag;wallDrag=null;ctl.enabled=!WALK;
   if(!d.delta){hist.pop();if(redoBak)redo=redoBak;updUR()}else{persist();msg(`wall moved ${d.delta>0?"+":"-"}${fmtLen(Math.abs(d.delta))} — undo with cmd+z`)}
-  build();renderCard();renderSizes();wHover=null;wallHL(null);setTimeout(()=>{if(MODE==="walls")$("modeTxt").textContent=`drag a wall to move it · rooms on both sides change together · ${MET?"5 cm":"3 in"} steps`},1600);
+  build();renderCard();wHover=null;wallHL(null);setTimeout(()=>{if(MODE==="walls")$("modeTxt").textContent=`drag a wall to move it · rooms on both sides change together · ${MET?"5 cm":"3 in"} steps`},1600);
 }
 $("mDone").onclick=()=>setMode(MODE);
 $("mClear").onclick=()=>{if(pins().length){snap();delete plan().tape;persist()}const n=mLines.length+0;mLines=[];mPend=null;tmClose();drawMeasures();clearBtn();msg("all tape lines cleared"+(n||hist.length?" · undo brings pinned ones back":""))};
@@ -1452,8 +1452,8 @@ function renderCard(){
       <div class="dots">${PAINT.map(([nm,hx])=>`<button data-a="paint" data-v="${hx}" title="${nm}" aria-label="${nm} ${WSIDE==="all"?"walls":"accent wall"}" class="dot${hx===curWall(o)?" on":""}" style="background:${hx}"></button>`).join("")}<label class="dot cust" title="custom wall color"><input type="color" data-f="wc" value="${esc(curWall(o))}" aria-label="custom wall color"></label></div>
       <div class="acts one">${B("allpaint","","paint every room this color")}</div>
       <h4 class="ch">room</h4>${unitSeg}<div class="grid">${o.j?"":num("w","width")+num("d","depth")}<label>area<input value="${esc(fmtArea(roomArea(plan(),o),1))}" disabled></label></div>
-      ${lk?'<p class="tip">floor, color and paint still change while locked</p>':o.j?"":`<div class="acts one">${B("sizes","","move room…")}</div>`}
-      <div class="acts one">${B("fplan","","change its shape in floor plan")}</div>`;
+      ${lk?'<p class="tip">floor, color and paint still change while locked</p>':""}
+      <div class="acts one">${B("fplan","","move it or change its shape in floor plan")}</div>`;
   }
   if(sel.k==="furn"&&GRP.size>1)c.insertAdjacentHTML("afterbegin",`<p class="tip grp">${GRP.size} pieces picked · drag any one to move them all · delete removes all · shift-click one to drop it</p>`);
   c.hidden=false;
@@ -1488,8 +1488,8 @@ $("card").addEventListener("change",e=>{const t=e.target.dataset.t;if(!t||!sel||
   if(t==="turnN"){const v=parseFloat(e.target.value);if(!isFinite(v)){renderCard();return}snap()}
   turnLive=null;setTurn(sel.i,parseFloat(e.target.value)||0)});
 function deleteSel(){if(!sel)return;if(selLocked()){msg("it's locked — unlock it first");return}
-  if(sel.k==="furn"&&GRP.size>1){const ids=[...GRP].sort((a,b)=>b-a),n=ids.length;snap();ids.forEach(j=>plan().furn.splice(j,1));GRP.clear();sel=null;persist();build();renderCard();renderSizes();msg(`${n} pieces deleted · undo brings them back`);return}
-  snap();plan()[sel.k].splice(sel.i,1);sel=null;persist();build();renderCard();renderSizes()}
+  if(sel.k==="furn"&&GRP.size>1){const ids=[...GRP].sort((a,b)=>b-a),n=ids.length;snap();ids.forEach(j=>plan().furn.splice(j,1));GRP.clear();sel=null;persist();build();renderCard();msg(`${n} pieces deleted · undo brings them back`);return}
+  snap();plan()[sel.k].splice(sel.i,1);sel=null;persist();build();renderCard()}
 let cardTyping=false;
 $("card").addEventListener("focusin",e=>{if(e.target.dataset.f&&!cardTyping){snap();cardTyping=true}});
 $("card").addEventListener("focusin",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(inp&&TOUCH)setTimeout(()=>{try{inp.select()}catch(_){}},0)});   // phones: tap a size, type the new one (no fighting the old 6′ 8″)
@@ -1520,7 +1520,7 @@ function setDim(inp,v,undo){if(!sel||selLocked())return;const o=plan()[sel.k][se
   if(sel.k==="furn"&&(f==="w"||f==="d"))snapItem(o,o.x,o.y);
   if(sel.k==="art")o.y=Math.max(o.h/2+.25,Math.min(CH-o.h/2-.1,o.y));
   if(f==="mt")o.mt=+Math.min(o.mt,Math.max(1/24,(Math.min(o.w,o.h)-.2)/2)).toFixed(4);   // border leaves room for the picture
-  inp.value=fmtLen(dv(o,f),unitOf(o));persist();buildSoon();renderSizes()}
+  inp.value=fmtLen(dv(o,f),unitOf(o));persist();buildSoon()}
 $("card").addEventListener("keydown",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(!inp)return;
   if(e.key==="Enter"){e.preventDefault();inp.blur()}
   if(e.key==="Escape"){const o=plan()[sel.k][sel.i];inp.value=fmtLen(dv(o,inp.dataset.d),unitOf(o));inp.blur()}
@@ -1539,13 +1539,13 @@ $("card").addEventListener("pointerup",()=>{if(scrub){scrub=null;document.body.s
 function cardEdit(e){const f=e.target.dataset.f;if(!f||!sel||(selLocked()&&f!=="c"&&f!=="f"&&f!=="wc"))return;const o=plan()[sel.k][sel.i];
   if(f==="wc"){matesOf(plan(),o).forEach(o=>{if(WSIDE!=="all")setAccent(o,WSIDE,e.target.value);else if(e.target.value.toLowerCase()===PAINT[0][1])delete o.wc;else o.wc=e.target.value});persist();buildSoon();return}
   if(f==="n"&&o.lock===undefined)o.lock=locked(sel.k,o);   // renaming to "sink" or away from it must not flip the lock
-  o[f]=(f==="n"||f==="c"||f==="f"||f==="t")?e.target.value:Math.max(0,parseFloat(e.target.value)||0);if(sel.k==="rooms"&&o.j)matesOf(plan(),o).forEach(q=>{if(f==="n"||f==="c"||f==="f")q[f]=o[f]});persist();if(f==="t"){build();renderSizes();renderCard()}else{buildSoon();renderSizes()}}
+  o[f]=(f==="n"||f==="c"||f==="f"||f==="t")?e.target.value:Math.max(0,parseFloat(e.target.value)||0);if(sel.k==="rooms"&&o.j)matesOf(plan(),o).forEach(q=>{if(f==="n"||f==="c"||f==="f")q[f]=o[f]});persist();if(f==="t"){build();renderCard()}else{buildSoon()}}
 $("card").addEventListener("input",cardEdit);
 $("card").addEventListener("change",e=>{if(e.target.tagName==="SELECT")cardEdit(e);else if(e.target.type==="number"||e.target.type==="color")renderCard()});
 $("card").addEventListener("click",e=>{const a=e.target.closest("[data-a]");if(a)act(a.dataset.a,a)});
 function act(k,a){
   if(k==="close"){sel=null;build();renderCard()}
-  if(k==="lock"){snap();const o=plan()[sel.k][sel.i];o.lock=!locked(sel.k,o);if(sel.k==="rooms")matesOf(plan(),o).forEach(q=>q.lock=o.lock);persist();build();renderCard();renderSizes();msg(o.lock?"locked":"unlocked");return}
+  if(k==="lock"){snap();const o=plan()[sel.k][sel.i];o.lock=!locked(sel.k,o);if(sel.k==="rooms")matesOf(plan(),o).forEach(q=>q.lock=o.lock);persist();build();renderCard();msg(o.lock?"locked":"unlocked");return}
   if(k==="bsize"){const f=plan().furn[sel.i],z=BED_SIZES.find(x=>x[0]===a.dataset.v);if(!z)return;snap();const cx=f.x+f.w/2,cy=f.y+f.d/2,long=f.d>=f.w;
     f.n=`${z[0]} bed`;f.w=long?z[1]:z[2];f.d=long?z[2]:z[1];snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard();return}
   if(k==="style"){const f=plan().furn[sel.i],fam=famOf(f.n),s=(STYLES[fam]||[]).find(x=>x.k===a.dataset.v);if(!s)return;
@@ -1555,7 +1555,7 @@ function act(k,a){
     if(fam==="table"&&s.k==="round"){const r=Math.min(4.5,Math.max(f.w,f.d));f.w=f.d=r}
     if(fam==="rug"&&s.k==="round"){const r=Math.round(Math.min(10,(f.w+f.d)/2)*2)/2;f.w=f.d=r}
     snapItem(f,cx-f.w/2,cy-f.d/2);persist();build();renderCard();return}
-  if(k==="floor"){snap();matesOf(plan(),plan().rooms[sel.i]).forEach(r=>setFloor(r,a.dataset.v));persist();build();renderCard();renderSizes();return}
+  if(k==="floor"){snap();matesOf(plan(),plan().rooms[sel.i]).forEach(r=>setFloor(r,a.dataset.v));persist();build();renderCard();return}
   if(k==="rpat"){snap();const f=plan().furn[sel.i];if(a.dataset.v==="border")delete f.pat;else f.pat=a.dataset.v;persist();build();renderCard();return}
   if(k==="pcol"){snap();const f=plan().furn[sel.i],v=a.dataset.v;delete f.pl;delete f.pc;if(v==="none")f.pl=0;else if(v!=="mix")f.pc=v;persist();build();renderCard();return}
   if(k==="thr"){snap();const f=plan().furn[sel.i];if(a.dataset.v==="none")delete f.th;else f.th=a.dataset.v;persist();build();renderCard();return}
@@ -1570,18 +1570,17 @@ function act(k,a){
   if(k==="artimgx"){snap();delete plan().art[sel.i].img;persist();build();renderCard();return}
   if(k==="artv"){snap();delete plan().art[sel.i].img;plan().art[sel.i].v=Math.floor(Math.random()*1000);persist();build();renderCard();return}
   if(k==="ftint"){snap();plan().furn[sel.i].c=a.dataset.v;persist();build();renderCard();return}
-  if(k==="tint"){snap();matesOf(plan(),plan().rooms[sel.i]).forEach(r=>r.c=a.dataset.v);persist();build();renderCard();renderSizes();return}
+  if(k==="tint"){snap();matesOf(plan(),plan().rooms[sel.i]).forEach(r=>r.c=a.dataset.v);persist();build();renderCard();return}
   if(k==="wside"){WSIDE=a.dataset.v;renderCard();return}
   if(k==="paint"&&WSIDE!=="all"){snap();matesOf(plan(),plan().rooms[sel.i]).forEach(r=>setAccent(r,WSIDE,a.dataset.v));persist();build();renderCard();return}
   if(k==="paint"||k==="allpaint"){snap();const o=plan().rooms[sel.i],v=k==="paint"?a.dataset.v:o.wc;
     (k==="paint"?matesOf(plan(),o):plan().rooms).forEach(r=>{if(!v||v===PAINT[0][1])delete r.wc;else r.wc=v});persist();build();renderCard();if(k==="allpaint")msg("every room painted — undo to go back");return}
-  if(k==="allfloor"){snap();const o=plan().rooms[sel.i];plan().rooms.forEach(r=>{r.f=floorOf(o);r.c=o.c});persist();build();renderCard();renderSizes();msg("whole apartment changed — undo to go back");return}
+  if(k==="allfloor"){snap();const o=plan().rooms[sel.i];plan().rooms.forEach(r=>{r.f=floorOf(o);r.c=o.c});persist();build();renderCard();msg("whole apartment changed — undo to go back");return}
   if(k==="pair"){snap();const d=plan().open[sel.i];d.pair=!d.pair;persist();build();renderCard();return}
   if(k==="swing"||k==="hinge"){snap();const d=plan().open[sel.i];if(k==="swing")d.s=-(d.s||1);else d.hg=-(d.hg||1);persist();build();renderCard();return}
   if(k==="rot")rotateSel();
   if(k==="del")deleteSel();
   if(k==="dup"){snap();const f=clone(plan().furn[sel.i]);snapItem(f,f.x+1,f.y+1);plan().furn.push(f);sel={k:"furn",i:plan().furn.length-1};persist();build();renderCard();msg("copied — drag it where you want")}
-  if(k==="sizes")openSizes(true);
   if(k==="fplan"){fpOpen(sel.i);return}
   if(k==="unit"){plan()[sel.k][sel.i].u=a.dataset.v;persist();renderCard();return}
   if(k==="usys"){setUnits(!MET);return}
@@ -1589,7 +1588,7 @@ function act(k,a){
 
 function setView(on){
   VIEW=on;
-  if(on){if(MODE)setMode(MODE);openAdd(false);openHist(false);openSizes(false);sel=null;renderCard()}
+  if(on){if(MODE)setMode(MODE);openAdd(false);openHist(false);sel=null;renderCard()}
   else ctl.autoRotate=false;
   document.body.classList.toggle("viewing",on);$("viewB").classList.toggle("on",on);mGroup.visible=!on;
   try{if(on){if(location.hash!=="#view")location.hash="view"}else if(location.hash==="#view")history.replaceState(null,"",location.pathname+location.search)}catch(_){}
@@ -1651,8 +1650,8 @@ function nudge(key,step){
   else if(sel.k==="open"){const d=(o.o==="h"?v[0]:v[1])||(o.o==="h"?v[1]:v[0]);o.c=+(o.c+d*step).toFixed(3)}
   persist();build();renderCard();
 }
-function undo(){if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("undone")}
-function redoAct(){if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();msg("redone")}
+function undo(){if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("undone")}
+function redoAct(){if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("redone")}
 $("undo").onclick=undo;
 /* ---------- undo history you can see ----------
    every undo step already holds the whole plan. the list says what each step changed by comparing it with the one before,
@@ -1691,7 +1690,7 @@ function renderHist(){const b=$("histBox");if(!b||b.hidden)return;const L=histRo
   $("histL").innerHTML=L.slice().reverse().map(r=>`<li><button data-h="${r.i}" class="${r.now?"on":r.ahead?"ahead":""}"${r.now?' aria-current="step"':""}><i></i><span>${esc(r.t)}</span>${r.now?"<em>now</em>":""}</button></li>`).join("");
   $("histN").textContent=L.length<2?"nothing changed yet. every step you make shows up here.":"tap a step to go back to it. nothing is lost: the newer steps stay here until you change something."}
 function jumpHist(i){const all=[...hist,histEnc(plan()),...redo.slice().reverse()],c=hist.length;if(drag||wallDrag||i===c||!all[i])return;
-  hist=all.slice(0,i);redo=all.slice(i+1).reverse();P[cur]=Object.assign(histDec(all[i]),{name:plan().name});sel=null;persist();build();renderCard();renderSizes();
+  hist=all.slice(0,i);redo=all.slice(i+1).reverse();P[cur]=Object.assign(histDec(all[i]),{name:plan().name});sel=null;persist();build();renderCard();
   msg(i<c?`went back ${c-i} step${c-i>1?"s":""}`:`went forward ${i-c} step${i-c>1?"s":""}`)}
 function openHist(on){const b=$("histBox");if(on===!b.hidden)return;if(on){if(!$("add").hidden)openAdd(false);const st=$("stage").getBoundingClientRect(),tb=(typeof FP!=="undefined"&&FP.on?$("fpTools"):$("tools")).getBoundingClientRect();b.style.setProperty("--ht",Math.round(tb.bottom-st.top+8)+"px")}
   b.hidden=!on;document.querySelectorAll(".histB").forEach(x=>x.classList.toggle("on",on));renderHist()}
@@ -1702,9 +1701,8 @@ function setUnits(m){if(m===MET)return;MET=m;try{localStorage.setItem("apt3d-uni
   document.querySelectorAll("#items .it[data-c]").forEach(b=>{const t=CATALOG[+b.dataset.c],sp=b.querySelector("span");if(t&&sp)sp.textContent=tSz(t.w,t.d)});
   document.querySelectorAll("#items .it[data-art]").forEach(b=>{const t=ART_CAT[+b.dataset.art],sp=b.querySelector("span");if(t&&sp)sp.textContent=tSz(t.w,t.h)});
   $("gridB").dataset.tip=`${MET?"50 cm":"1 ft"} grid · g`;
-  build();syncCeil();renderCard();renderSizes();if(typeof mList==="function")mList(true);
+  build();syncCeil();renderCard();if(typeof mList==="function")mList(true);
   msg(m?"metric on · same plan, sizes in cm and m":"feet on · same plan, sizes in feet and inches")}
-$("szU").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(b)setUnits(b.dataset.v==="m")});
 function toggleGrid(){GRID=!GRID;$("gridB").classList.toggle("on",GRID);try{localStorage.setItem("apt3d-grid",GRID?"1":"0")}catch(e){}build();msg(GRID?`grid on · each square is ${MET?"50 cm":"1 ft"}`:"grid off")}
 $("gridB").onclick=toggleGrid;$("gridB").dataset.tip=`${MET?"50 cm":"1 ft"} grid · g`;$("gridB").classList.toggle("on",GRID);$("redoB").onclick=redoAct;
 
@@ -1875,43 +1873,9 @@ cv.addEventListener("pointerdown",e=>{
 },true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pickCancel){e.stopImmediatePropagation();e.preventDefault();pickCancel()}},true);
 
-/* ---------- room sizes panel ---------- */
-/* one card per room: full name on top, plain labels below. x / y are from the plan's top-left corner, w / d inside the room */
-const RL=[["x","from left"],["y","from top"],["w","width"],["d","depth"]];
-function rcell(o,f,lab){
-  if(f==="f")return `<label>floor<select data-f="f">${FLOORS.map(v=>`<option${floorOf(o)===v?" selected":""}>${v}</option>`).join("")}</select></label>`;
-  if(f==="c")return `<label>tint<input type="color" data-f="c" value="${esc(o.c??"")}"></label>`;
-  const v=f==="w"||f==="d"?ISZ(o[f]):o[f];
-  return `<label>${lab}<input type="number" data-f="${f}" step="${MET?.01:.5}" min="0" value="${esc(v==null?"":MET?+(v*.3048).toFixed(4):v)}"></label>`;
-}
-function renderSizes(){
-  if($("sizes").hidden)return;
-  $("szNote").textContent=`all in ${MET?"meters":"feet"}, inside the room, wall to wall. untick lock to change a room.`;
-  $("szU").querySelectorAll("button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="m")===MET));
-  $("rb").innerHTML=plan().rooms.map((o,i)=>{const lk=locked("rooms",o);
-    let cells=`<div class="rt"><input type="text" data-f="n" value="${esc(o.n??"")}" aria-label="room name"><label class="lkb"><input type="checkbox" data-f="lock"${lk?" checked":""}>lock</label>${lk?"":'<button data-del aria-label="delete room" title="delete room">✕</button>'}</div>`
-      +`<div class="rg">${RL.map(([f,l])=>rcell(o,f,l)).join("")}${rcell(o,"f")}${rcell(o,"c")}</div>`;
-    if(lk)cells=cells.replace(/<(input|select) (?!type="checkbox")/g,"<$1 disabled ");
-    return `<div class="rm" data-i="${i}">${cells}</div>`}).join("");
-  $("js").value=JSON.stringify(plan(),null,1);
-  $("toIn").hidden=!!plan().iw;
-}
-function openSizes(on){$("sizes").hidden=!on;if(on)["shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el)el.hidden=true});renderSizes()}   // one thing on the right side at a time
-$("sizesB").onclick=()=>openSizes($("sizes").hidden);$("sizesX").onclick=()=>openSizes(false);
-let sTyping=false;
-$("rb").addEventListener("focusin",e=>{if(e.target.dataset.f&&!sTyping){snap();sTyping=true}});
-$("rb").addEventListener("focusout",()=>{sTyping=false});
-function sEdit(e){const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest("[data-i]").dataset.i,o=plan().rooms[i];
-  if(f==="lock"){o.lock=e.target.checked;persist();build();renderCard();renderSizes();return}
-  if(locked("rooms",o))return;
-  const num=()=>{const v=parseFloat(e.target.value)||0;return MET?v/.3048:v};   // the panel types in m when metric is on
-  o[f]=(f==="n"||f==="c"||f==="f")?e.target.value:f==="w"||f==="d"?+(Math.max(1,num())+T).toFixed(4):+num().toFixed(4);persist();buildSoon();$("js").value=JSON.stringify(plan(),null,1)}
-$("rb").addEventListener("input",e=>{if(e.target.type!=="checkbox")sEdit(e)});$("rb").addEventListener("change",e=>{if(e.target.tagName==="SELECT"||e.target.type==="checkbox")sEdit(e)});
-$("rb").addEventListener("click",e=>{if(!e.target.closest("[data-del]"))return;snap();plan().rooms.splice(+e.target.closest("[data-i]").dataset.i,1);sel=null;persist();build();renderCard();renderSizes()});
-/* plans from before sizes meant wall to wall: one tap gives every wall its thickness, so each typed size is the inside size */
-$("toIn").querySelector("button").onclick=()=>{if(plan().iw)return;snap();expandPlan(plan());persist();build();renderCard();renderSizes();msg(`rooms grew ${fmtLen(T)} each, so every size is now wall to wall (undo to go back)`,4000)};
-$("addR").onclick=()=>{snap();const b=bounds();plan().rooms.push({n:"new room",x:b.x1,y:0,w:10+T,d:10+T,f:"carpet",c:"#d8d2c8",lock:false});persist();build();renderSizes()};
-$("reset").onclick=()=>{snap();const nm=plan().name;P[cur]=fixPlan(Object.assign({name:nm},expandPlan(fixPlan(clone(LISTING)))));sel=null;persist();build();renderCard();renderSizes();msg("reset to the 1 bed template (undo to go back)")};
+/* ---------- the plan as text (export box) ---------- */
+const jsText=()=>{$("js").value=JSON.stringify(plan(),null,1)};
+$("bkText").addEventListener("toggle",()=>{if($("bkText").open)jsText()});
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("js").value);msg("copied")}catch(e){$("js").select();msg("press ctrl+c to copy")}};
 $("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined,nor:v.nor,tape:Array.isArray(v.tape)?v.tape:undefined});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
 
@@ -1993,10 +1957,10 @@ $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
     Object.values(src).forEach(p=>{if(!p||!Array.isArray(p.rooms))return;const id="f"+Date.now().toString(36)+n;
       P[id]=fixPlan({name:bareName(p.name),rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch,iw:p.iw?1:undefined,nor:p.nor,tape:Array.isArray(p.tape)?clone(p.tape):undefined});
       first=first||id;n++;cur=id;persist()});
-    if(!n)throw 0;cur=first;tidyPlans();sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();renderSizes();
+    if(!n)throw 0;cur=first;tidyPlans();sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();
     msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};
 
-$("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;["shareBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("backupBox").hidden)openSizes(false)};
+$("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;["shareBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("backupBox").hidden&&$("bkText").open)jsText()};
 /* ---------- export: printable floor plan. one landscape page, drawn as plain svg, then the browser's own print dialog
    saves it as a pdf (phones too: share → print, or "save as pdf"). nothing to download, no library, nothing leaves the device */
 const PR_KEY=50,PR_M=13;   // mm: key column on the right, margin round the plan for the outside wall lengths
@@ -2022,7 +1986,7 @@ function planSVG(L=prLayout()){
   FU.forEach(f=>{const c=corners(f).map(q=>n(q[0])+","+n(q[1])).join(" "),rug=isRug(f);
     out.push(`<polygon points="${c}" fill="${f.c||"#999"}" fill-opacity="${rug?.06:.2}" stroke="#444" stroke-width="${n(u(.22))}"${rug?` stroke-dasharray="${n(u(1))} ${n(u(.7))}"`:""}/>`)});
   WALLS.forEach(w=>out.push((w.o==="h"?`<line x1="${n(w.a)}" y1="${n(w.k)}" x2="${n(w.b)}" y2="${n(w.k)}"`:`<line x1="${n(w.k)}" y1="${n(w.a)}" x2="${n(w.k)}" y2="${n(w.b)}"`)+` stroke="#1d1d1f" stroke-width=".34" stroke-linecap="square"/>`));
-  (p.open||[]).forEach(d=>{const a=d.c-d.w/2,z=d.c+d.w/2,x0=d.jn&&midRoom(p,d,a)?.2:0,x1=d.jn&&midRoom(p,d,z)?.2:0,Ln=(c,wd)=>out.push((d.o==="h"?`<line x1="${n(a-x0)}" y1="${n(d.k)}" x2="${n(z+x1)}" y2="${n(d.k)}"`:`<line x1="${n(d.k)}" y1="${n(a-x0)}" x2="${n(d.k)}" y2="${n(z+x1)}"`)+` stroke="${c}" stroke-width="${wd}"/>`);
+  (p.open||[]).forEach(d=>{const a=d.c-d.w/2,z=d.c+d.w/2,x0=d.jn?(midRoom(p,d,a)?.2:-.17):0,x1=d.jn?(midRoom(p,d,z)?.2:-.17):0,Ln=(c,wd)=>out.push((d.o==="h"?`<line x1="${n(a-x0)}" y1="${n(d.k)}" x2="${n(z+x1)}" y2="${n(d.k)}"`:`<line x1="${n(d.k)}" y1="${n(a-x0)}" x2="${n(d.k)}" y2="${n(z+x1)}"`)+` stroke="${c}" stroke-width="${wd}"/>`);
     Ln("#fff",.4);if(d.t==="window"){Ln("#1d1d1f",.03);Ln("#5b8fc4",.14)}});   // doors and openings: a gap in the wall. windows: a thin blue line
   /* room names: biggest room first. try name + size, then smaller, then name alone, anywhere in the room, keeping off furniture.
      a room with no room for words gets a letter, and its name and size go in the key */
@@ -2066,13 +2030,17 @@ function planSVG(L=prLayout()){
     return tl};
   const wDone=new Set(),dDone=new Set();
   [["top",-1],["bottom",1]].forEach(([side,o])=>{
-    R.forEach((r,i)=>{if(wDone.has(i))return;const e=side==="top"?r.y:r.y+r.d;
+    R.forEach((r,i)=>{if(r.j||wDone.has(i))return;const e=side==="top"?r.y:r.y+r.d;
       if(R.some((q,j)=>j!==i&&near(side==="top"?q.y+q.d:q.y,e)&&olap(q.x,q.x+q.w,r.x,r.x+r.w)))return;   // something on the other side of that wall
       wDone.add(i);const t=fmtFt(ISZ(r.w));if(tw(t,dz)>r.w+u(4))return;dim("h",r.x+HT,r.x+r.w-HT,e+o*row1,o,t)})});   // inside face to inside face
   [["left",-1],["right",1]].forEach(([side,o])=>{
-    R.forEach((r,i)=>{if(dDone.has(i))return;const e=side==="left"?r.x:r.x+r.w;
+    R.forEach((r,i)=>{if(r.j||dDone.has(i))return;const e=side==="left"?r.x:r.x+r.w;
       if(R.some((q,j)=>j!==i&&near(side==="left"?q.x+q.w:q.x,e)&&olap(q.y,q.y+q.d,r.y,r.y+r.d)))return;
       dDone.add(i);const t=fmtFt(ISZ(r.d));if(tw(t,dz)>r.d+u(4))return;dim("v",r.y+HT,r.y+r.d-HT,e+o*row1,o,t)})});
+  /* an odd shape: every wall of its outline with nothing beyond it, each length once */
+  {const seen=new Set();soloRooms(p).filter(r=>r.j).forEach(r=>fpShape(matesOf(p,r)).sort((a,c)=>c.s-a.s).forEach(e=>{const h=e.o==="h",t=fmtFt(fpLenIn(e)),id=r.j+e.o+e.a.toFixed(2)+"_"+e.b.toFixed(2);if(seen.has(id)||tw(t,dz)>e.b-e.a+u(2))return;
+    if(R.some(q=>{const lo=h?q.x:q.y,hi=lo+(h?q.w:q.d),k0=h?q.y:q.x,k1=k0+(h?q.d:q.w);return olap(lo,hi,e.a,e.b)&&(e.s>0?k0<e.k-.05:k1>e.k+.05)}))return;
+    seen.add(id);dim(e.o,e.a-HT*e.ia,e.b+HT*e.ib,e.k-e.s*row1,-e.s,t)}))}
   dim("h",b.x0-HT,b.x1+HT,b.y0-row2,-1,fmtFt(b.x1-b.x0+2*HT));dim("v",b.y0-HT,b.y1+HT,b.x0-row2,-1,fmtFt(b.y1-b.y0+2*HT));   // T is the text helper in here   // the whole place, outside of the outer walls
   out.push(`<g font-size="${n(dz)}">${dimG.join("")}</g>`);
   // north arrow, only when the plan's direction was set (time of day view)
@@ -2082,7 +2050,7 @@ function planSVG(L=prLayout()){
 function printPlan(){
   const p=plan(),L=prLayout(),el=$("printSheet"),area=planArea(p),nR=soloRooms(p).length,day=new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});
   const {svg,keyR,keyF}=planSVG(L),bu=MET?1/.3048:1,bl=[1,2,5,10,20,25].find(v=>v*bu*L.s>=18)||25;   // scale bar: a round length (ft or m) about 2 cm long or more
-  const rows=keyR.map(({r,mark})=>`<tr><td>${mark?`<i class="km">${mark}</i>`:""}${esc(r.n||"room")}</td><td>${r.j?"joined":`${esc(fmtFt(ISZ(r.w)))} × ${esc(fmtFt(ISZ(r.d)))}`}</td><td>${aNum(roomArea(p,r))}</td></tr>`).join("");
+  const rows=keyR.map(({r,mark})=>`<tr><td>${mark?`<i class="km">${mark}</i>`:""}${esc(r.n||"room")}</td><td>${r.j?"odd shape":`${esc(fmtFt(ISZ(r.w)))} × ${esc(fmtFt(ISZ(r.d)))}`}</td><td>${aNum(roomArea(p,r))}</td></tr>`).join("");
   const aNum=sf=>MET?trim0((sf*.09290304).toFixed(1)):Math.round(sf),aU=MET?"m²":"sq ft";
   const items=keyF.map(({no,f})=>`<li><i class="kn">${no}</i><span>${esc(f.n)}</span><em>${esc(fmtFt(f.w))} × ${esc(fmtFt(f.d))}</em></li>`).join("");
   el.innerHTML=`<style>@page{size:${L.o};margin:8mm}#printSheet{width:${L.pw}mm}#printSheet .pp{height:${L.ah}mm}</style>
@@ -2094,11 +2062,11 @@ function printPlan(){
   const back=()=>{document.title=was;removeEventListener("afterprint",back)};addEventListener("afterprint",back);setTimeout(back,60000);
   $("backupBox").hidden=true;setTimeout(()=>print(),30)}
 $("printF").onclick=printPlan;
-$("saveF2").onclick=()=>$("saveF").click();$("openF2").onclick=()=>$("openF").click();$("backupX").onclick=()=>$("backupBox").hidden=true;
+$("backupX").onclick=()=>$("backupBox").hidden=true;
 /* ---------- share ---------- */
 $("shareB").onclick=()=>{
-  $("shareTxt").textContent=db&&remoteReady?"your plans save to this page by themselves, so anyone you share it with sees your latest layouts.":(window.claude?"right now plans save only on this device. open this page from its claude link to save them for sharing.":"plans save in this browser only. to move a layout to another device, open room sizes, copy the backup text, and paste it there.");
-  $("shareBox").hidden=!$("shareBox").hidden;["backupBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("shareBox").hidden)openSizes(false);
+  $("shareTxt").textContent=db&&remoteReady?"your plans save to this page by themselves, so anyone you share it with sees your latest layouts.":(window.claude?"right now plans save only on this device. open this page from its claude link to save them for sharing.":"plans save in this browser only. to move a layout to another device, open export, save a file, and open that file there.");
+  $("shareBox").hidden=!$("shareBox").hidden;["backupBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);
 };
 $("shareX").onclick=()=>$("shareBox").hidden=true;
 

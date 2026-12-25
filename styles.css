@@ -89,7 +89,7 @@ header h1:hover{background:var(--field)}
 #help h4{margin:12px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
 #help p{margin:6px 0;font-size:14px}
 kbd{display:inline-block;min-width:22px;padding:1px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--field);font:600 12px Inter,sans-serif;text-align:center;margin-right:6px}
-body.viewing #mapdock,body.viewing #hint,body.viewing #card,body.viewing #warn,body.viewing #add,body.viewing #mode,body.viewing #sizes,body.viewing #shareBox,body.viewing #mlabels,body.viewing #clabels,body.viewing #msg{display:none!important}
+body.viewing #mapdock,body.viewing #hint,body.viewing #card,body.viewing #warn,body.viewing #add,body.viewing #mode,body.viewing #shareBox,body.viewing #mlabels,body.viewing #clabels,body.viewing #msg{display:none!important}
 body.viewing #view canvas{cursor:grab}
 body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{display:none!important}
 #tools{position:absolute;left:14px;top:14px;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 28px);z-index:2}
@@ -153,7 +153,6 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 .useg button{min-height:26px;padding:0 9px;border:0;border-radius:7px;font-size:12px;background:none;color:var(--mute)}
 .useg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .useg.wside{margin:0 0 8px}
-#szU{margin:0 0 0 auto}                                  /* ft or m, next to done */
 .usys{margin:10px 0 0 6px;min-height:28px;padding:0 9px;border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;text-underline-offset:3px}
 .usys:hover{color:var(--ink)}.useg button.acc{color:var(--ink);font-weight:600}   /* walls that have their own color */
 #card .ch{margin:10px 0 6px;font-size:12px;font-weight:600;color:var(--mute)}
@@ -191,9 +190,6 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 .it svg{width:56px;height:40px;color:var(--ink)}
 .it b{font-size:12.5px;font-weight:600;line-height:1.2}
 .it span{font-size:11px;color:var(--mute)}
-#sizes{position:absolute;right:14px;top:14px;width:min(440px,calc(100% - 28px));max-height:calc(100% - 28px);background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;overflow-y:auto;z-index:6}   /* floats like the add panel, so the room stays in view around it */
-#sizes .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#sizes h2{margin:0;font:700 20px "Inter Tight",sans-serif}
 .note{font-size:13px;color:var(--mute);margin:6px 0 10px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th{text-align:start;font-weight:500;color:var(--mute);padding:6px 3px;font-size:12.5px;border-bottom:1px solid var(--line)}
@@ -217,7 +213,7 @@ textarea{width:100%;min-height:160px;font:12.5px/1.45 ui-monospace,monospace;pad
   #walkbar:has(>.tt){padding-left:14px;animation:fadein .2s,barpad .5s ease 4s forwards}}
 @keyframes tipout{to{opacity:0;max-width:0}}
 @keyframes barpad{to{padding-left:6px;gap:0}}
-body.walking #hint,body.walking #warn,body.walking #sizes,body.walking #labels{display:none!important}
+body.walking #hint,body.walking #warn,body.walking #labels{display:none!important}
 /* walking: the walk bar sits at the bottom, the tape bar above it, time of day above both */
 body.walking #mode{bottom:calc(76px + var(--sb,0px))}body.walking #sunbar{bottom:calc(76px + var(--sb,0px))}body.walking #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(132px + var(--sb,0px))}
 body.walking #view canvas,body.walking #view.grab canvas{cursor:crosshair}
@@ -225,7 +221,7 @@ body.walking #view.drag canvas{cursor:grabbing}
 body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#mMeas):not(#sunB):not(#undo):not(#redoB):not(#walkB):not(#helpB):not(#photoB){display:none!important}
 #pickbar{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:7;max-width:calc(100% - 28px);animation:fadein .2s}
 #view.place canvas{cursor:crosshair}
-@media(max-width:700px),(max-height:500px){header{padding:8px 12px;gap:6px 8px}#status,#hstats{display:none}#sizesB span,#shareB span,#backupB span,#costB span{display:none}#sizesB,#shareB,#backupB,#costB{padding:0 10px}.logo{width:32px;height:32px}header h1{font-size:17px}#plan{min-width:90px}#tools{left:8px;top:8px;max-width:calc(100% - 16px)}}
+@media(max-width:700px),(max-height:500px){header{padding:8px 12px;gap:6px 8px}#status,#hstats{display:none}#shareB span,#backupB span,#costB span{display:none}#shareB,#backupB,#costB{padding:0 10px}.logo{width:32px;height:32px}header h1{font-size:17px}#plan{min-width:90px}#tools{left:8px;top:8px;max-width:calc(100% - 16px)}}
 #walkB{touch-action:none}
 #wghost{position:fixed;left:-16px;top:-34px;width:32px;height:32px;pointer-events:none;z-index:50;color:#fff;background:var(--accf);border-radius:50%;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 #wghost svg{width:20px;height:20px}
@@ -358,7 +354,6 @@ header{padding-top:max(12px,env(safe-area-inset-top,0px))}
 #msg{bottom:calc(76px + var(--sb))}
 #warn{bottom:calc(14px + var(--sb))}
 #add{padding-bottom:var(--sb)}
-#sizes{padding-bottom:calc(16px + var(--sb))}
 #start{padding-bottom:calc(40px + var(--sb))}
 @media (max-width:700px){#start{padding-bottom:calc(20px + var(--sb))}}
 /* no grey flash on tap, no double-tap page zoom on buttons, no "copy / look up" bubble on long press in the 3d view */
@@ -390,7 +385,6 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   #card .dot{width:38px;height:38px}
   #card .sty button,#card .x,#add .ahd #addX{min-height:38px}
   #tmenu .ab{min-height:40px}
-  #sizes .rt button{min-height:38px;width:38px}
   #mode>button,#walkbar button,#pickbar button,#sunbar button,#hint button{min-height:38px}
   #mode .seg button{min-height:36px}
   #sunbar select,#sunbar input[type=range]{min-height:38px;height:38px}
@@ -401,7 +395,7 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
 #msg{text-align:center}
 @media(max-width:700px){
   /* header: two tidy rows. 1: name left, actions right. 2: plan picker, full width */
-  .brand{flex:0 1 auto;min-width:0;margin-right:0;max-width:calc(100% - 196px)}   /* a long home name shrinks with "…" instead of pushing the 4 buttons (cost, sizes, backup, share) down */
+  .brand{flex:0 1 auto;min-width:0;margin-right:0;max-width:calc(100% - 196px)}   /* a long home name shrinks with "…" instead of pushing the buttons (cost, backup, share) down */
   .bt{min-width:0}
   header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #plans{order:1;flex:1 1 100%}
@@ -417,7 +411,6 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   #msg,#mode,#pickbar,#walkbar,#hint{max-width:calc(100% - 20px);border-radius:16px}
   /* add drawer: whole screen. tap a tile, then tap the floor */
   #add{left:8px;right:8px;width:auto;max-height:calc(100% - var(--addtop,64px) - 8px)}
-  #sizes{left:8px;right:8px;top:8px;width:auto;max-height:calc(100% - 16px)}
 }
 /* ---------- start screen: fixes + phones ---------- */
 /* scrolls when it doesn't fit (landscape phone, short window). auto margins center it but never push the top out of reach */
@@ -425,8 +418,8 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
 #start>.sc{margin:auto auto auto 0;flex:none}
 #start .sc.bare{max-height:none}
 /* while the start screen is up the scene behind is the waiting room, not your plan: hide the buttons that would act on it */
-body.starting #plans,body.starting #sizesB,body.starting #costB,body.starting #backupB,body.starting #shareB,body.starting #status{display:none}
-body.starting #add,body.starting #sizes,body.starting #shareBox,body.starting #backupBox,body.starting #costBox,body.starting #fixBox,body.starting #help,body.starting #mode,body.starting #walkbar,body.starting #pickbar{display:none!important}   /* nothing shows through the see-through start screen */
+body.starting #plans,body.starting #costB,body.starting #backupB,body.starting #shareB,body.starting #status{display:none}
+body.starting #add,body.starting #shareBox,body.starting #backupBox,body.starting #costBox,body.starting #fixBox,body.starting #help,body.starting #mode,body.starting #walkbar,body.starting #pickbar{display:none!important}   /* nothing shows through the see-through start screen */
 @media (max-height:500px){
   #start{padding-top:16px;padding-bottom:calc(16px + var(--sb))}
   #start .stpic{display:none}
@@ -517,22 +510,8 @@ body.viewing #tmenu,body.starting #tmenu{display:none!important}
 [data-tip].nt::after{display:none!important}
 /* style tile labels stay on one line inside the tile */
 #card .sty button{min-width:0}#card .sty button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* room sizes: one card per room */
-#sizes .rooms{display:grid;gap:8px;margin:10px 0}
-#sizes .rm{border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;background:var(--g1)}
-#sizes .rt{display:flex;align-items:center;gap:8px}
-#sizes .rt input[type=text]{flex:1;min-width:0;font-weight:600;border-color:transparent;background:transparent;padding-left:2px}
-#sizes .rt input[type=text]:focus{border-color:var(--line);background:var(--field)}
-#sizes .lkb{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--mute);cursor:pointer}
-#sizes .lkb input{width:16px;min-height:16px;margin:0;accent-color:var(--acc)}
-#sizes .rt button{min-height:30px;width:30px;padding:0;color:var(--mute)}
-#sizes .rg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;margin-top:6px}
-#sizes .rg label{display:grid;gap:2px;font-size:12px;color:var(--mute)}
-#sizes .rg input,#sizes .rg select{width:100%;min-height:34px;font-size:14px;color:var(--ink)}
-#sizes .rg input[type=color]{padding:3px}
-#sizes .rg :disabled{opacity:.6}
 
-/* rough cost + walls fix: floating panels like room sizes */
+/* rough cost + walls fix: floating panels */
 #costBox,#fixBox{position:absolute;right:14px;top:14px;width:min(400px,calc(100% - 28px));max-height:calc(100% - 28px);overflow-y:auto;background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;z-index:7;font-size:14px}
 #costBox .hd,#fixBox .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #costBox h3,#fixBox h3{margin:0;font:700 18px "Inter Tight",sans-serif}
@@ -642,9 +621,9 @@ body.starting #afB{display:none}
 #secs button.on{background:var(--panel);color:var(--ink)}
 #secs svg{width:18px;height:18px;flex:none}
 body.starting #secs{display:none}@media(max-width:700px){body.starting header::after{display:none}}
-body.flooring #costB,body.flooring #sizesB,body.flooring #backupB,body.flooring #shareB,body.flooring #ghB{display:none}
-/* one row in the header on laptops: room sizes and export keep their icon and tooltip, the quiet "saved" text steps aside (a problem still shows) */
-@media(max-width:1560px){#sizesB span,#backupB span{display:none}#sizesB,#backupB{padding:0 10px!important}}
+body.flooring #costB,body.flooring #backupB,body.flooring #shareB,body.flooring #ghB{display:none}
+/* one row in the header on laptops: export keeps its icon and tooltip, the quiet "saved" text steps aside (a problem still shows) */
+@media(max-width:1560px){#backupB span{display:none}#backupB{padding:0 10px!important}}
 @media(max-width:1400px){#status:not(.bad){display:none}}
 @media(max-width:1180px){#secs button span{display:none}#secs button.on span{display:inline}}
 #secs b{font-weight:inherit;white-space:pre}
@@ -654,12 +633,11 @@ body.flooring #costB,body.flooring #sizesB,body.flooring #backupB,body.flooring 
 #fp{position:absolute;inset:0;z-index:10;background:var(--bg);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #fp.over::after{content:"drop the picture here";position:absolute;inset:12px;display:grid;place-items:center;border:2px dashed var(--acc);border-radius:18px;background:color-mix(in srgb,var(--bg) 70%,transparent);font-weight:600;z-index:9}
 #fpS{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:default}
-#fpS[data-tool=box],#fpS[data-tool=poly],#fpS[data-tool=split],#fpS[data-tool=door],#fpS[data-tool=cal],#fpS[data-tool=drop]{cursor:crosshair}
+#fpS[data-tool=box],#fpS[data-tool=poly],#fpS[data-tool=split],#fpS[data-tool=door],#fpS[data-tool=drop]{cursor:crosshair}
 #fpS[data-tool=pic]{cursor:move}#fpS[data-tool=join]{cursor:pointer}
 #fpS text{font-family:Inter,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;fill:var(--ink);pointer-events:none}
 #fpS .nm{font-weight:650}#fpS .sz{fill:var(--mute);font-variant-numeric:tabular-nums}
 #fpG path{stroke:var(--line);stroke-width:1;fill:none}
-#fpS .dimd{opacity:.45}
 #fpS .fpwall{fill:var(--ink)}
 #fpS .fpd{fill:none;stroke:var(--mute);stroke-width:1.5}
 #fpS .fpn{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 4;fill:none}
@@ -670,9 +648,13 @@ body.flooring #costB,body.flooring #sizesB,body.flooring #backupB,body.flooring 
 #fpS .fpcan{fill:color-mix(in srgb,var(--acc) 30%,transparent)}
 #fpS .fpgd{stroke:var(--acc);stroke-width:1;stroke-dasharray:3 5;opacity:.7;fill:none}
 #fpS .fpcut{stroke:var(--acc);stroke-width:4;stroke-dasharray:8 6;fill:none}
-#fpS .fpcal{stroke:#e0662b;stroke-width:2.5;fill:none}
+#fpS .fpcal{stroke:#e0662b;stroke-width:3;fill:none;stroke-linecap:round}#fpS .fpcal.bg{stroke:#fff;stroke-width:7;opacity:.85}#fpS .fpcal.tk{stroke-width:1.5}
+#fpS .fpend{fill:color-mix(in srgb,#e0662b 22%,transparent);stroke:#e0662b;stroke-width:3;cursor:crosshair}#fpS .fpend.x{stroke-width:2;fill:none}
+#fpS .fpfr{fill:none;stroke:var(--acc);stroke-width:1.5}#fpS .fph{fill:#fff;stroke:var(--acc);stroke-width:2}
+#fpS .fpxb{cursor:pointer}#fpS .fpxb circle{fill:#d63f45;stroke:#fff;stroke-width:2}#fpS .fpxb path{stroke:#fff;stroke-width:2.2;stroke-linecap:round;fill:none}
+#fpS .matchd .fpwall{fill:var(--acc);opacity:.8}
 #fpS .fpbad{fill:rgba(229,72,77,.55);stroke:#e5484d;stroke-width:1}
-#fpS .fpdot{fill:var(--acc);stroke:var(--panel);stroke-width:2}#fpS .fpdot.cal{fill:#e0662b}#fpS .fpdot.first{fill:var(--panel);stroke:var(--acc);stroke-width:3}#fpS .fpdot.hot{fill:#3f9a5c;stroke:#fff}
+#fpS .fpdot{fill:var(--acc);stroke:var(--panel);stroke-width:2}#fpS .fpdot.first{fill:var(--panel);stroke:var(--acc);stroke-width:3}#fpS .fpdot.hot{fill:#3f9a5c;stroke:#fff}
 #fpS .fpc rect{fill:var(--tip)}#fpS .fpc text{fill:#fff;font-weight:600;font-variant-numeric:tabular-nums}
 #fpS .fpc.dim{cursor:text}#fpS .fpc.dim rect{fill:var(--panel);stroke:var(--acc);stroke-width:1.5}#fpS .fpc.dim text{fill:var(--ink)}#fpS .fpc.dim:hover rect{fill:var(--accs)}
 #fpS .fpc.live{pointer-events:none}
@@ -705,12 +687,21 @@ body.flooring #costB,body.flooring #sizesB,body.flooring #backupB,body.flooring 
 #fpSide .wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px}#fpSide .wide svg{width:18px;height:18px}#fpSide .wide small{font-weight:400;color:var(--mute)}
 #fpSide .fwarn{padding:8px 11px;border-radius:10px;background:color-mix(in srgb,#e8a33a 20%,transparent)}
 #fpSide .flist{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line)}
-#fpSide .flist button{display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:0 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}
-#fpSide .flist i{width:11px;height:11px;border-radius:3px;flex:none;border:1px solid var(--line)}#fpSide .flist span{flex:1;overflow:hidden;text-overflow:ellipsis}#fpSide .flist em{font-style:normal;font-weight:400;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+#fpSide .flist li{padding:8px 6px 9px;margin:0 -6px;border-bottom:1px solid var(--line);border-radius:8px}#fpSide .flist li.on{background:var(--accs)}
+#fpSide .fr1,#fpSide .fr2,#fpSide .flook{display:flex;align-items:center;gap:6px}#fpSide .fr2{margin-top:4px}
+#fpSide .fr1 input{flex:1;min-width:0;min-height:32px;padding:0 6px;font-weight:600;border-color:transparent;background:transparent}#fpSide .fr1 input:hover,#fpSide .fr1 input:focus{border-color:var(--line);background:var(--field)}
+#fpSide .fr1 button{min-height:30px;padding:0 9px;font-size:12.5px;color:var(--mute);background:none}
+#fpSide .fr2>input{flex:1 1 0;width:0;min-width:0;min-height:34px;padding:0 4px;text-align:center;font-size:13.5px;font-variant-numeric:tabular-nums}#fpSide .fr2>i{font-style:normal;color:var(--mute)}
+#fpSide .fodd{flex:1;padding-left:7px;font-size:13px;color:var(--mute)}
+#fpSide .flook select{width:88px;min-height:34px;font-size:13px;padding-left:8px;padding-right:22px;background-position:right 6px center}#fpSide .flook input{width:32px;min-height:34px;padding:3px;flex:none}
+#fpSide>.flook{margin-top:12px}#fpSide>.flook select{flex:1}
+#fpSide .fsteps{margin:8px 0;padding-left:20px}#fpSide .fsteps li{margin:4px 0}
+body.flooring #fixBox{z-index:12}
+#backupBox{max-height:calc(100% - 28px);overflow-y:auto}#bkText{margin-top:10px;font-size:13px}#bkText summary{cursor:pointer;color:var(--mute);min-height:28px}#bkText textarea{min-height:110px}
 #fpHint{position:absolute;left:50%;bottom:calc(20px + var(--sb,0px));transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 28px);padding:7px 8px 7px 16px;border-radius:999px;background:var(--tip);color:#fff;font-size:14px;box-shadow:var(--sh);z-index:2}
 #fpHint span{padding-right:8px}#fpHint button{min-height:32px;border:0;border-radius:999px;background:var(--panel);color:var(--ink)}
-#fpLen{position:absolute;transform:translateX(-50%);display:grid;grid-template-columns:1fr auto;gap:6px;width:216px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);z-index:5}
-#fpLen label{grid-column:1/-1;font-size:12.5px;color:var(--mute)}#fpLen input{font-weight:600;min-height:40px}
+#fpLen{position:absolute;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;width:216px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);z-index:5}
+#fpLen label{flex:1 0 100%;font-size:12.5px;color:var(--mute)}#fpLen input{flex:1 1 0;width:0;min-width:0;font-weight:600;min-height:40px}
 /* undo history */
 #histBox{position:absolute;left:14px;top:var(--ht,72px);width:270px;max-height:min(460px,calc(100% - var(--ht,72px) - 14px));display:flex;flex-direction:column;padding:12px;background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);z-index:12;animation:pop .18s ease-out}
 #histBox .hd{display:flex;align-items:center;justify-content:space-between}#histBox .hd b{font:700 16px "Inter Tight",sans-serif}#histBox .hd button{min-height:32px;padding:0 9px;border:0;background:none;color:var(--mute)}
@@ -734,4 +725,4 @@ body.viewing #histBox,body.walking #histBox,body.starting #histBox,body.viewing 
   #fpHint{top:58px;bottom:auto;font-size:13px;padding:5px 6px 5px 14px}#fpHint:has(>span:last-child){padding-right:8px}
   #histBox{left:6px;right:6px;width:auto;max-height:56%}
 }
-@media(hover:none) and (pointer:coarse){#fpSide .fchips button{min-height:36px}#fpSide .fmv .useg button{min-height:34px}#fpSide .fst input{font-size:17px!important}}
+@media(hover:none) and (pointer:coarse){#fpSide .fchips button,#fpSide .fr1 button,#fpSide .fr1 input,#fpSide .fr2>input,#fpSide .flook select,#fpSide .flook input{min-height:38px}#fpSide .fr2>input{font-size:16px}#fpSide .fmv .useg button{min-height:34px}#fpSide .fst input{font-size:17px!important}}

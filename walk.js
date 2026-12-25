@@ -102,7 +102,7 @@ cv.addEventListener("pointerdown", e => {
 function enterWalk(pt) {
   if (WALK) return;
   if (MODE) setMode(MODE);
-  openAdd(false); openSizes(false); openHelp(false);
+  openAdd(false); openHelp(false);
   const back = { wh: $("wh").value, fov: cam.fov, near: cam.near };
   WALK = true; sel = null; renderCard(); tween = null;
   $("wh").value = Math.max(plan().ch || WALK_WH, +back.wh); build();

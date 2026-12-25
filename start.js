@@ -90,7 +90,7 @@ function addPlans(list){
   let first=null;
   list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:bareName(p.name)}));first=first||id});
   cur=first;tidyPlans();sel=null;hist=[];redo=[];   // no "(file)" tags; a plan you already have isn't added twice
-  planUI();persist();persistLocal();build();frame(false);renderCard();renderSizes();
+  planUI();persist();persistLocal();build();frame(false);renderCard();
   return list.length;
 }
 
@@ -322,10 +322,10 @@ function offsetScene(){const r=cv.getBoundingClientRect(),W=r.width,H=r.height;
   else cam.clearViewOffset();cam.updateProjectionMatrix();req()}
 addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
-  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard();renderSizes()}frame(false)}   // frame() = the camera flies to the real plan
+  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard()}frame(false)}   // frame() = the camera flies to the real plan
 new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 /* the start screen is see-through, so close every panel and box first or they show behind it */
-function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openSizes(false);openHelp(false);
+function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openHelp(false);
   ["shareBox","backupBox","costBox","fixBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});openHist(false);if(FP.on)fpClose(true);sel=null;renderCard()}
 function openStart(){closeAll();showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
@@ -363,7 +363,7 @@ const _planUI=planUI;
 planUI=function(){_planUI();$("plan").insertAdjacentHTML("afterbegin",`<option value="__new">+ new plan…</option>`);$("plan").value=cur};
 $("plan").onchange=e=>{
   if(e.target.value==="__new"){e.target.value=cur;openStart();return}
-  cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard();renderSizes()};
+  cur=e.target.value;sel=null;hist=[];redo=[];persistLocal();build();frame(false);renderCard()};
 
 /* the apartment name rides along in backups and share links. it's taken only when yours is still the default
    (or you have no plans yet), so opening a friend's link never renames your apartment */
@@ -375,10 +375,10 @@ function takeHome(h){h=String(h||"").trim().slice(0,40);if(!h||h===HOME||!(FRESH
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{if(f.size>1e6)throw 0;const txt=await f.text(),list=readPlans(txt);takeHome(homeOf(txt));done(addPlans(list),"file opened")}catch(_){msg("that file did not load")}};
 
-/* room sizes → copy: same helper */
+/* export → copy: same helper */
 $("copy").onclick=async e=>{const b=e.currentTarget,ok=await copyText($("js").value);flash(b,ok);if(ok)msg("copied");else{$("js").select();msg(COPYK+" to copy")}};
 
-/* room sizes → load pasted: also takes a whole backup file now (uses its first plan) */
+/* export → load pasted: also takes a whole backup file now (uses its first plan) */
 $("loadJ").onclick=()=>{try{const p=readPlans($("js").value)[0];snap();P[cur]=fixPlan(Object.assign(p,{name:plan().name}));sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
 
 /* ---------- share link: the whole plan packed into the link, no server ----------
@@ -427,7 +427,7 @@ if(!window.claude){
   $("shSend").onclick=()=>{const url=$("shLink").value;if(!/^https?:/.test(url))return;navigator.share({title:plan().name,url}).catch(()=>{})};
   $("shareB").onclick=async()=>{
     if(!$("shareBox").hidden){$("shareBox").hidden=true;return}
-    $("backupBox").hidden=true;openSizes(false);$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
+    $("backupBox").hidden=true;$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
     try{const code=await packPlan(plan()),url=shareURL(code);$("shLink").value=url;
       $("shSend").hidden=!(navigator.share&&TOUCH);
       const ph=(plan().art||[]).some(a=>a.img);
@@ -466,7 +466,7 @@ document.getElementById("mapdock").prepend(og);   // same dock as the mini map: 
   $("hdot").style.top=`${(100-Math.max(0,Math.min(1,tilt/(Math.PI/2)))*100).toFixed(1)}%`})()}
 
 /* no browser autofill or spelling suggestions in the app's text boxes: old searches from other sites were showing up under
-   the add panel search. boxes made later (the item card, room sizes) get the same when they're first focused */
+   the add panel search. boxes made later (the item card) get the same when they're first focused */
 {const noAuto=el=>{if(el.dataset.na||/^(range|checkbox|radio|file|color)$/.test(el.type))return;el.dataset.na=1;
    el.setAttribute("autocomplete","off");el.setAttribute("autocorrect","off");el.setAttribute("autocapitalize","off");el.spellcheck=false;
    if(!el.name)el.name="apt-"+(el.id||el.dataset.f||el.dataset.d||"field")};   // a name of our own, so the browser has no saved history for it
@@ -540,7 +540,7 @@ function shopPrompt(){const G=costRooms(),IN=insideOf(plan()).rooms;
 - If you can't check current prices or links, say so and give search terms instead. Don't make up products or links.
 
 `+G.map(g=>`${room(g)}:\n`+[...g.list.values()].map(e=>`- ${e.label}${e.cnt>1?` (×${e.cnt})`:""}${e.size?`, ${e.size}`:""}${e.lk?`, ${e.lk}`:""}${e.pr!=null?`, ~${usd(e.pr)}${e.cnt>1?" each":""}`:""}`).join("\n")).join("\n\n")}
-function oneBox(id){["sizes","shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el&&b!==id)el.hidden=true})}
+function oneBox(id){["shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el&&b!==id)el.hidden=true})}
 $("costB").onclick=()=>{const on=$("costBox").hidden;oneBox("costBox");$("costBox").hidden=!on;if(on)renderCost()};
 $("costX").onclick=()=>$("costBox").hidden=true;
 /* copy, and if the browser won't, show the text selected so it can be copied by hand */
@@ -604,9 +604,9 @@ function applyWallFix(text){
   const used=new Set();np.rooms.forEach(q=>{const o=old.rooms.find((x,i)=>!used.has(i)&&x.n===q.n&&used.add(i));
     if(o)["c","wc","aw","u","lock","j"].forEach(k=>{if(o[k]!=null&&q[k]==null)q[k]=o[k]})});              // colors, wall colors, units come along by room name
   np.open.forEach(d=>{const o=(old.open||[]).find(x=>x.t===d.t&&x.n===d.n);if(o)["cu","cc","lock"].forEach(k=>{if(o[k]!=null&&d[k]==null)d[k]=o[k]})});
-  snap();old.rooms=np.rooms;old.open=np.open;P[cur]=fixPlan(old);sel=null;persist();build();renderCard();renderSizes();
+  snap();old.rooms=np.rooms;old.open=np.open;P[cur]=fixPlan(old);sel=null;persist();build();renderCard();
   return {rooms:np.rooms.length,...r}}
-$("fixB").onclick=()=>{oneBox("fixBox");$("fixBox").hidden=false;$("fixErr").hidden=true;$("fixN").focus()};
+function openFix(){oneBox("fixBox");$("fixBox").hidden=false;$("fixErr").hidden=true;$("fixN").focus()}
 $("fixX").onclick=()=>$("fixBox").hidden=true;
 $("fixC").onclick=e=>copyOr(e.currentTarget,fixPrompt($("fixN").value),"fixP","prompt copied · paste it into claude or chatgpt, with your floor plan picture if you have one");
 $("fixGo").onclick=()=>{try{const r=applyWallFix($("fixA").value);$("fixA").value="";$("fixBox").hidden=true;
