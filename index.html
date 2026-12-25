@@ -56,6 +56,7 @@
     <button id="renP" class="tb" data-tip="rename plan" aria-label="rename plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
     <button id="delP" class="tb" data-tip="delete plan" aria-label="delete plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
   </div>
+  <div id="secs" class="useg" role="group" aria-label="section"><button id="secF" aria-label="floor plan: draw and change walls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v9h-6v7H4z"/><path d="M4 13h4M10 4v4"/></svg><span>floor<b> plan</b></span></button><button id="sec3" class="on" aria-label="furnish in 3d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span><b>furnish in </b>3d</span></button></div>
   <div id="spacer"></div>
   <span id="status">saved on this device</span>
   <button id="afB" class="afb" hidden></button>
@@ -84,6 +85,7 @@
     <i class="sep"></i>
     <button id="undo" class="tb" data-tip="undo · ctrl+z" aria-label="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button id="redoB" class="tb" data-tip="redo · ctrl+shift+z" aria-label="redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button id="histB" class="tb histB" data-tip="undo history · h" aria-label="undo history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9A8 8 0 1 1 4 13"/><path d="M4 4.5V9h4.5"/><path d="M12 8v4.5l3 2"/></svg></button>
     <button id="mWalls" class="tb" data-tip="move walls · e" aria-label="move walls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M7 8l-4 4 4 4M17 8l4 4-4 4"/><path d="M3 12h6M15 12h6"/></svg></button>
     <button id="mMeas" class="tb" data-tip="measure · m" aria-label="measure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
     <button id="viewB" class="tb" data-tip="view mode · v" aria-label="view mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -102,7 +104,7 @@
     <div class="hh"><h3>shortcuts</h3><button id="helpX" class="tb" aria-label="close">✕</button></div>
     <div class="hg">
       <div><h4>keys</h4>
-        <p><kbd>a</kbd> add things</p><p><kbd>m</kbd> measure</p><p><kbd>g</kbd> grid</p><p><kbd>u</kbd> feet or metric</p><p><kbd>v</kbd> view mode</p><p><kbd>p</kbd> save a picture</p><p><kbd>k</kbd> walk through</p><p><kbd>r</kbd> rotate selected</p><p><kbd>l</kbd> lock / unlock</p><p><kbd>d</kbd> duplicate</p><p><kbd>c</kbd> next color</p><p><kbd>tab</kbd> next item</p><p><kbd>←↑↓→</kbd> nudge 1″ (<kbd>shift</kbd> 6″)</p>
+        <p><kbd>a</kbd> add things</p><p><kbd>m</kbd> measure</p><p><kbd>g</kbd> grid</p><p><kbd>h</kbd> undo history</p><p><kbd>u</kbd> feet or metric</p><p><kbd>v</kbd> view mode</p><p><kbd>p</kbd> save a picture</p><p><kbd>k</kbd> walk through</p><p><kbd>r</kbd> rotate selected</p><p><kbd>l</kbd> lock / unlock</p><p><kbd>d</kbd> duplicate</p><p><kbd>c</kbd> next color</p><p><kbd>tab</kbd> next item</p><p><kbd>←↑↓→</kbd> nudge 1″ (<kbd>shift</kbd> 6″)</p>
         <p><kbd>delete</kbd> remove selected</p><p><kbd>ctrl</kbd>+<kbd>z</kbd> undo · <kbd>ctrl</kbd>+<kbd>shift</kbd>+<kbd>z</kbd> redo</p><p><kbd>esc</kbd> close / cancel</p><p><kbd>?</kbd> this sheet</p></div>
       <div><h4>mouse</h4>
         <p><b>drag empty space</b> spin</p><p><b>right-drag</b> slide view</p><p><b>scroll</b> zoom</p><p><b>click</b> select & edit</p>
@@ -181,6 +183,7 @@
     <p style="margin:0">this plan from above on one page, sized to fill it: rooms, sizes, wall lengths and furniture, with a key for small pieces. pick "save as pdf" in the print window.</p>
     <div class="row"><button id="printF" class="pri">print or save pdf</button><button id="backupX">close</button></div>
   </div>
+  <div id="histBox" hidden role="dialog" aria-label="undo history"><div class="hd"><b>undo history</b><button id="histX" aria-label="close">✕</button></div><p id="histN" class="tip"></p><ol id="histL"></ol></div>
   <div id="pickbar" hidden><span id="pickTxt"></span><button id="pickX">cancel</button></div>
   <div id="sunbar" hidden><button id="sunP" aria-label="play the day">▶</button><input id="sunH" type="range" min="0" max="24" step="0.25" value="15" aria-label="time of day"><b id="sunT">3:00 pm</b><button id="sunM" aria-label="more time of day options" aria-expanded="false">⋯</button><div id="sunMore"><button id="sunNow" title="follow your clock: the light matches the time right now" aria-label="use the time right now">now</button>
     <select id="sunS" aria-label="season"><option value="summer">summer</option><option value="spring">spring · fall</option><option value="winter">winter</option></select>
@@ -196,6 +199,7 @@
 <script src="main.js"></script>
 <script src="walk.js"></script>
 <script src="sun.js"></script>
+<script src="floor.js"></script>
 <script src="start.js"></script>
 <div id="printSheet" aria-hidden="true"></div>
 </body>

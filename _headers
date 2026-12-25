@@ -28,6 +28,8 @@
   Cache-Control: no-cache
 /sun.js
   Cache-Control: no-cache
+/floor.js
+  Cache-Control: no-cache
 /start.js
   Cache-Control: no-cache
 /styles.css
