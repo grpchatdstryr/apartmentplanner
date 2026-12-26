@@ -150,9 +150,11 @@ let P={},cur="",sel=null,hist=[],redo=[],redoBak=null,dirty=false,drag=null;
 const planOk=p=>!!p&&["rooms","furn","open","art"].every(k=>p[k]==null?k!=="rooms":Array.isArray(p[k])&&p[k].every(o=>o&&typeof o==="object"));
 let seenRaw=null;   // the saved text as this tab last read or wrote it
 try{seenRaw=localStorage.getItem("apt3d-v3");const s=JSON.parse(seenRaw);if(s&&s.P){P=s.P;cur=s.cur}}catch(e){}
-/* one damaged plan used to stop the whole page from opening. leave it out, and put the saved text aside so nothing is lost for good */
-{let bad=!!seenRaw&&!Object.keys(P).length;Object.keys(P).forEach(id=>{try{if(!planOk(P[id]))throw 0;fixPlan(P[id])}catch(e){delete P[id];bad=true}});
-  if(bad)try{localStorage.setItem("apt3d-broken",seenRaw)}catch(e){}}
+/* one damaged plan used to stop the whole page from opening. leave it out and put it aside, so nothing is lost for good.
+   only the damaged part: a second copy of everything could fill the storage */
+{const bad={};Object.keys(P).forEach(id=>{const was=JSON.stringify(P[id]);try{if(!planOk(P[id]))throw 0;fixPlan(P[id])}catch(e){bad[id]=was;delete P[id]}});
+  const aside=Object.keys(bad).length?JSON.stringify(bad):seenRaw&&!Object.keys(P).length?seenRaw:"";
+  if(aside)try{localStorage.setItem("apt3d-broken",aside)}catch(e){}}
 if(!Object.keys(P).length){
   FRESH=true;
   let old=null;try{old=JSON.parse(localStorage.getItem("apt3d-v2"))}catch(e){}
