@@ -147,13 +147,17 @@ function expandPlan(p){
 let FRESH=false;
 let GRP=new Set();   // shift-click: more pieces picked together. sel stays the one the card shows; dragging any of them moves all
 let P={},cur="",sel=null,hist=[],redo=[],redoBak=null,dirty=false,drag=null;
-try{const s=JSON.parse(localStorage.getItem("apt3d-v3"));if(s&&s.P){P=s.P;cur=s.cur}}catch(e){}
+const planOk=p=>!!p&&["rooms","furn","open","art"].every(k=>p[k]==null?k!=="rooms":Array.isArray(p[k])&&p[k].every(o=>o&&typeof o==="object"));
+let seenRaw=null;   // the saved text as this tab last read or wrote it
+try{seenRaw=localStorage.getItem("apt3d-v3");const s=JSON.parse(seenRaw);if(s&&s.P){P=s.P;cur=s.cur}}catch(e){}
+/* one damaged plan used to stop the whole page from opening. leave it out, and put the saved text aside so nothing is lost for good */
+{let bad=!!seenRaw&&!Object.keys(P).length;Object.keys(P).forEach(id=>{try{if(!planOk(P[id]))throw 0;fixPlan(P[id])}catch(e){delete P[id];bad=true}});
+  if(bad)try{localStorage.setItem("apt3d-broken",seenRaw)}catch(e){}}
 if(!Object.keys(P).length){
   FRESH=true;
   let old=null;try{old=JSON.parse(localStorage.getItem("apt3d-v2"))}catch(e){}
   P={a:Object.assign({name:"Plan A"},fixPlan(old&&Array.isArray(old.rooms)?old:expandPlan(fixPlan(clone(LISTING)))))};cur="a";
 }
-Object.values(P).forEach(fixPlan);
 /* plan names: no stacked "(file)" / "(shared)" tags, no two names the same, and no two plans with the same name and the exact same layout.
    the older plan wins, so a re-imported copy just points back at the one you have. returns the ids it dropped */
 const bareName=n=>String(n||"plan").replace(/(\s*\((file|shared|ai|copy)\))+\s*$/i,"").trim().slice(0,40)||"plan";
@@ -165,6 +169,8 @@ function tidyPlans(){const seen=new Map(),used=new Set(),gone=[];
   return gone}
 tidyPlans();
 if(!P[cur])cur=Object.keys(P)[0];
+const planStrs=()=>Object.fromEntries(Object.keys(P).map(id=>[id,JSON.stringify(P[id])]));
+let seenP=FRESH?{}:planStrs();   // each plan as it was then, to tell which side changed it
 let PREVIEW=null;   // a scene shown behind the start screen, never saved
 const plan=()=>PREVIEW||P[cur];
 
@@ -191,17 +197,42 @@ function status(t,c){const s=$("status");s.textContent=t;s.className=c||""}
    a failed save has to say so: the status turns red, and a message explains (again every minute while it keeps failing; phones hide the status) */
 let saveFail=0;
 function saveLocal(){
-  try{localStorage.setItem("apt3d-v3",JSON.stringify({P,cur}));
+  try{const now=localStorage.getItem("apt3d-v3");if(now&&now!==seenRaw)mergeSaved(now);
+    const S=planStrs(),raw=`{"P":{${Object.keys(S).map(id=>JSON.stringify(id)+":"+S[id]).join()}},"cur":${JSON.stringify(cur)}}`;
+    localStorage.setItem("apt3d-v3",raw);seenRaw=raw;seenP=S;
     if(saveFail){saveFail=0;status(db&&remoteReady?"saved · shareable":"saved on this device",db&&remoteReady?"ok":"");msg("saving works again")}
     return true}
   catch(e){status("not saved — storage full","bad");
     if(Date.now()-saveFail>60000)msg("couldn't save on this device — its storage is full. use backup → save file now, then remove some wall-art photos",9000);
     saveFail=saveFail&&Date.now()-saveFail<=60000?saveFail:Date.now();return false}}
+/* two tabs open: each one used to save its own list over the other's, so plans went missing. now a tab takes in what the other saved.
+   a plan changed only there: theirs. changed here too: ours. deleted on one side and not changed on the other: gone */
+const midEdit=()=>busy()||cardTyping||!!(window.FP&&FP.drag);
+function mergeSaved(raw){
+  let d;try{d=JSON.parse(raw).P}catch(e){return}if(!d||typeof d!=="object")return;
+  const next={},was={},mine=FRESH?{}:planStrs(),hold=midEdit();
+  Object.keys(d).forEach(id=>{try{if(!planOk(d[id]))return;fixPlan(d[id])}catch(e){return}
+    was[id]=JSON.stringify(d[id]);
+    if(!mine[id]){if(!seenP[id]||FRESH||was[id]!==seenP[id])next[id]=d[id]}
+    else next[id]=mine[id]!==seenP[id]||mine[id]===was[id]||(hold&&id===cur)?P[id]:d[id]});
+  Object.keys(mine).forEach(id=>{if(!was[id]&&(mine[id]!==seenP[id]||(hold&&id===cur)))next[id]=P[id]});
+  if(!Object.keys(next).length)return;
+  const swap=next[cur]!==P[cur];
+  if(swap){if(next[cur]&&!PREVIEW&&!FRESH)snap();else{hist=[];redo=[]}sel=null;GRP.clear()}   // undo still goes back to what was here
+  P=next;seenRaw=raw;seenP=was;if(!P[cur])cur=Object.keys(P)[0];
+  if(FRESH){FRESH=false;$("stX").hidden=false}   // not a first visit anymore: the start screen can close, and adding a plan keeps these
+  setTimeout(()=>{planUI();if(swap&&!PREVIEW){if(window.FP)FP.sel=null;build();renderCard()}});
+}
+let pullT=null;
+function pullSaved(){clearTimeout(pullT);if(midEdit()){pullT=setTimeout(pullSaved,800);return}   // not under someone's finger
+  try{const now=localStorage.getItem("apt3d-v3");if(now&&now!==seenRaw)mergeSaved(now)}catch(e){}}
+addEventListener("storage",e=>{if(e.key==="apt3d-v3")pullSaved();else if(e.key==="apt3d-home"&&e.newValue&&$("homeI").hidden){HOME=e.newValue;showHome()}});
+addEventListener("pageshow",e=>{if(e.persisted)pullSaved()});   // back button: the page wakes up as it was left
 // edits come in bursts (held arrow keys, typing sizes): write this device's copy once they settle, and always before the page goes away
 let localT=null;
 function flushLocal(){if(localT){clearTimeout(localT);localT=null;saveLocal()}}
 addEventListener("pagehide",flushLocal);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)flushLocal()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushLocal();else pullSaved()});
 const PEND=new Set();   // plans changed since the last online save (a file can add several at once)
 function persist(){
   if(typeof afSoon==="function")afSoon();   // auto-save file, when one is linked
