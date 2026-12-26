@@ -352,7 +352,7 @@ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,1,400);
 const ctl=new THREE.OrbitControls(cam,renderer.domElement);
 /* no browser right-click menu over the 3d view (right-drag slides the camera); text boxes keep theirs */
 view.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea,[contenteditable]"))e.preventDefault()});
-ctl.addEventListener("change",()=>{needs=true});ctl.autoRotateSpeed=.7;ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.zoomSpeed=.3;   /* wheel. pinch gets 1 below, so the room follows your fingers */
+ctl.addEventListener("change",()=>{needs=true});ctl.autoRotateSpeed=.7;ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.zoomSpeed=.3;   /* the wheel sets its own below. pinch gets 1, so the room follows your fingers */
 ctl.rotateSpeed=.7;ctl.panSpeed=.7;ctl.maxPolarAngle=Math.PI/2.1;ctl.minDistance=3;ctl.maxDistance=160;
 const hemi=new THREE.HemisphereLight(0xffffff,0xb8b2a8,0.55);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff4e6,1.25);
@@ -908,7 +908,7 @@ const cv=renderer.domElement;
 cv.tabIndex=-1;cv.style.outline="none";
 cv.addEventListener("pointerdown",()=>{try{window.focus();cv.focus({preventScroll:true})}catch(_){}},true);
 cv.addEventListener("pointerdown",e=>{ctl.zoomSpeed=e.pointerType==="touch"?1:.3;if(tween&&tween.peek){tween=null;ctl.enableDamping=true}},true);   // a finger down stops the slide: the piece shouldn't move under it
-cv.addEventListener("wheel",()=>{ctl.zoomSpeed=.3},{capture:true,passive:true});
+cv.addEventListener("wheel",e=>{ctl.zoomSpeed=Math.min(4,Math.max(.5,Math.abs(e.deltaY)*(e.ctrlKey?.2:.03)*(e.deltaMode?20:1)))},{capture:true,passive:true});   // a bigger scroll zooms more. a fixed step crawled on a mouse wheel
 /* touch: a finger needs more slack than a mouse before a tap counts as a drag */
 const slop=e=>e.pointerType==="touch"?10:5;
 /* a second finger means pinch / two-finger pan: drop any drag the first finger started and hand the gesture to the camera */
