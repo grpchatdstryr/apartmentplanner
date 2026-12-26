@@ -807,3 +807,6 @@ html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload 
   #fpSide{left:auto;right:6px;top:6px;bottom:calc(6px + var(--sb));width:272px;max-height:none;padding:10px 14px 12px}
   #fpHint{left:calc(50% - 142px);top:auto;bottom:calc(8px + var(--sb));max-width:calc(100% - 300px);font-size:13px}
 }
+#card .acts .ab{padding:0 4px;gap:5px}   /* "make double" fits */
+/* tablet upright: the floor plan toolbar reaches over the panel, so the panel starts below it */
+@media(min-width:701px) and (max-width:900px) and (min-height:501px){#fpSide{top:76px;max-height:calc(100% - 90px)}}

@@ -1859,7 +1859,8 @@ $("addB").onclick=()=>{if(VIEW){setView(false);openAdd(true);msg("back to editin
 $("items").addEventListener("click",e=>{const st=e.target.closest(".it.st");if(!st)return;openAdd(false);if(MODE!==st.dataset.mode)setMode(st.dataset.mode)});
 /* photo for wall art: crop to the frame's shape, shrink to 512 px, store as a small jpeg */
 function pickPhoto(i){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
-  inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(f.size>25e6){msg("that photo is too big (over 25 MB)");return}
+  inp.hidden=true;document.body.appendChild(inp);inp.oncancel=()=>inp.remove();   // on the page, not loose: safari can forget a loose one before the photo comes back
+  inp.onchange=()=>{const f=inp.files[0];inp.remove();if(!f)return;if(f.size>25e6){msg("that photo is too big (over 25 MB)");return}
     const url=URL.createObjectURL(f),img=new Image();
     img.onload=()=>{URL.revokeObjectURL(url);const a=plan().art[i];if(!a)return;
       const r=a.w/a.h,M=512,cw=r>=1?M:Math.round(M*r),ch=r>=1?Math.round(M/r):M,c=document.createElement("canvas");c.width=cw;c.height=ch;
