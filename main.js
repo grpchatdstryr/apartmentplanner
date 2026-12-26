@@ -178,10 +178,10 @@ const plan=()=>PREVIEW||P[cur];
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
-const msg=(t,ms)=>{const m=$("msg");m.textContent=t;m.classList.add("on");clearTimeout(msg.t);msg.t=setTimeout(()=>m.classList.remove("on"),ms||2200)};
+const msg=(t,ms)=>{const m=$("msg");m.textContent=t;m.classList.remove("act");m.classList.add("on");clearTimeout(msg.t);msg.t=setTimeout(()=>m.classList.remove("on"),ms||2200)};
 /* phones get no keyboard tip, so once: how to move around with fingers */
 function touchTip(delay){if(!TOUCH)return;try{if(localStorage.getItem("apt3d-ttip"))return}catch(e){return}
-  setTimeout(()=>{if(window.FP&&FP.on)return;try{if(localStorage.getItem("apt3d-ttip"))return;localStorage.setItem("apt3d-ttip","1")}catch(e){return}   // drawing the floor plan: these are the 3d gestures, so wait
+  setTimeout(()=>{if((window.FP&&FP.on)||$("msg").matches(".on.act"))return;try{if(localStorage.getItem("apt3d-ttip"))return;localStorage.setItem("apt3d-ttip","1")}catch(e){return}   // drawing the floor plan: these are the 3d gestures, so wait
     msg("drag to turn · pinch to zoom · two fingers to slide · tap things to edit",6000)},delay||0)}
 const floorOf=r=>r.f||(/bath|laundry/i.test(r.n)?"tile":/kitchen|entry/i.test(r.n)?"wood":"carpet");
 const isRug=f=>/rug/i.test(f.n);
@@ -190,7 +190,7 @@ const IMGI=new Map(),IMGR=[];
 const histEnc=p=>JSON.stringify(p,(k,v)=>{if(k==="img"&&typeof v==="string"&&v.length>256){let i=IMGI.get(v);if(i===undefined){i=IMGR.push(v)-1;IMGI.set(v,i)}return"\u0001"+i}return v});
 const histDec=s=>JSON.parse(s,(k,v)=>k==="img"&&typeof v==="string"&&v[0]==="\u0001"?IMGR[+v.slice(1)]:v);
 function snap(){hist.push(histEnc(plan()));if(hist.length>80)hist.shift();redoBak=redo;redo=[]}
-function updUR(){const u=$("undo"),r=$("redoB");if(u)u.classList.toggle("off",!hist.length);if(r)r.classList.toggle("off",!redo.length);if(typeof renderHist==="function")renderHist()}
+function updUR(){const u=$("undo"),r=$("redoB");if(u)u.classList.toggle("off",!hist.length&&!goneOk());if(r)r.classList.toggle("off",!redo.length);if(typeof renderHist==="function")renderHist()}
 
 /* ---------- saving: this device + shared db ---------- */
 let db=null,remoteReady=false,remoteEmpty=false,saveT=null;
@@ -313,11 +313,19 @@ let delArm=0,delId=null;   // the second tap only counts for the plan the first 
 $("delP").onclick=async()=>{
   if(Object.keys(P).length<2){msg("keep at least one plan");return}
   if(Date.now()-delArm>3000||delId!==cur){delArm=Date.now();delId=cur;$("delP").classList.add("arm");msg(`tap the trash again to delete "${plan().name}"`);setTimeout(()=>$("delP").classList.remove("arm"),3000);return}
-  const id=cur;delArm=0;delete P[id];cur=Object.keys(P)[0];sel=null;hist=[];redo=[];$("delP").classList.remove("arm");
+  const id=cur;delArm=0;GONE={id,p:P[id],keys:Object.keys(P),hist,redo,t:Date.now()};delete P[id];cur=Object.keys(P)[0];sel=null;hist=[];redo=[];$("delP").classList.remove("arm");
   persistLocal();planUI();build();renderCard();
+  msg(`"${GONE.p.name}" deleted`,GONE_MS);
+  {const b=document.createElement("button");b.textContent="undo";b.onclick=unDelete;$("msg").append(b);$("msg").classList.add("act")}
+  setTimeout(updUR,GONE_MS+50);
   if(db&&remoteReady){try{await db.doc("plans/"+id).delete()}catch(e){}}
-  msg("plan deleted");
 };
+/* a deleted plan can come back for 10 seconds: the button in the message, or undo. same spot in the menu, with its own undo steps */
+const GONE_MS=10000;let GONE=null;
+const goneOk=()=>!!GONE&&Date.now()-GONE.t<GONE_MS;
+function unDelete(){if(!goneOk())return;const g=GONE;GONE=null;
+  const all={...P,[g.id]:g.p},next={};g.keys.concat(Object.keys(all)).forEach(k=>{if(all[k])next[k]=all[k]});
+  P=next;cur=g.id;sel=null;hist=g.hist;redo=g.redo;planUI();persist();persistLocal();build();if(!(window.FP&&FP.on))frame(false);renderCard();msg(`"${g.p.name}" is back`)}
 
 /* ---------- 3d ---------- */
 const view=$("view");
@@ -1724,7 +1732,7 @@ function nudge(key,step){
 }
 /* something is being dragged or placed right now. undo would swap the plan out from under it */
 const busy=()=>!!(drag||wallDrag||(sdrag&&sdrag.i>=0));
-function undo(){if(busy())return;if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("undone")}
+function undo(){if(busy())return;if(!hist.length&&goneOk()){unDelete();return}if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("undone")}
 function redoAct(){if(busy())return;if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("redone")}
 $("undo").onclick=undo;
 /* ---------- undo history you can see ----------

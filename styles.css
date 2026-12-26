@@ -810,3 +810,7 @@ html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload 
 #card .acts .ab{padding:0 4px;gap:5px}   /* "make double" fits */
 /* tablet upright: the floor plan toolbar reaches over the panel, so the panel starts below it */
 @media(min-width:701px) and (max-width:900px) and (min-height:501px){#fpSide{top:76px;max-height:calc(100% - 90px)}}
+/* a message you can answer: "plan deleted · undo" */
+#msg.act{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px}#msg.act.on{pointer-events:auto}#msg.act:not(.on) button{visibility:hidden}
+#msg button{flex:none;min-height:34px;padding:0 14px;background:var(--panel);color:var(--ink);border:0;border-radius:999px;font-size:14px}
+@media(hover:none) and (pointer:coarse){#msg button{min-height:38px}}
