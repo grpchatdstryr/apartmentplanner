@@ -345,7 +345,7 @@ function fpRuleBox(){const f=$("fpLen"),t=FP.tr,i=$("fpLenI");if(FP.tool!=="pic"
 function fpFit(){const[W,H]=fWH(),p=plan();let b=p.rooms.length?bounds():null;const t=FP.tr;
   if(t&&!t.hide){const a=t.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),iw=t.W*t.s,ih=t.H*fSy(t),w=(iw*c+ih*s)/2,h=(iw*s+ih*c)/2,q={x0:t.cx-w,y0:t.cy-h,x1:t.cx+w,y1:t.cy+h};b=b?{x0:Math.min(b.x0,q.x0),y0:Math.min(b.y0,q.y0),x1:Math.max(b.x1,q.x1),y1:Math.max(b.y1,q.y1)}:q}
   if(!b)b={x0:-2,y0:-2,x1:28,y1:20};
-  const phone=W<=700,L=phone?16:40,Rr=phone?16:330,Tp=phone?60:76,B=phone?H*.36:64;FP.z=Math.max(4,Math.min(120,Math.min((W-L-Rr)/(b.x1-b.x0+1),(H-Tp-B)/(b.y1-b.y0+1))));
+  const side=matchMedia("(max-height:500px) and (min-width:560px)").matches,phone=W<=700&&!side,L=phone||side?16:40,Rr=phone?16:side?290:330,Tp=phone||side?60:76,B=phone?H*.36:side?14:64;FP.z=Math.max(4,Math.min(120,Math.min((W-L-Rr)/(b.x1-b.x0+1),(H-Tp-B)/(b.y1-b.y0+1))));
   FP.ox=L+(W-L-Rr)/2-(b.x0+b.x1)/2*FP.z;FP.oy=Tp+(H-Tp-B)/2-(b.y0+b.y1)/2*FP.z}
 function fpZoom(f,px,py){const z=Math.max(4,Math.min(260,FP.z*f));f=z/FP.z;FP.ox=px-(px-FP.ox)*f;FP.oy=py-(py-FP.oy)*f;FP.z=z;fpSoon()}
 let fpRaf=0;const fpSoon=()=>{if(!fpRaf)fpRaf=requestAnimationFrame(()=>{fpRaf=0;if(FP.on)fpDraw()})};
@@ -664,8 +664,10 @@ fpEl.addEventListener("dragover",e=>{e.preventDefault();fpEl.classList.add("over
 fpEl.addEventListener("drop",e=>{e.preventDefault();fpEl.classList.remove("over");fpPic([...e.dataTransfer.files].find(f=>/image|pdf/i.test(f.type)))});
 document.addEventListener("paste",e=>{if(!FP.on||PREVIEW||/INPUT|TEXTAREA/.test(e.target.tagName))return;const f=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>/^image\//.test(i.type));if(f){e.preventDefault();fpPic(f.getAsFile())}});
 addEventListener("resize",()=>{if(FP.on){fpDraw()}});
+matchMedia("(orientation:portrait)").addEventListener("change",()=>setTimeout(()=>{if(FP.on&&TOUCH){fpFit();fpDraw()}},250));
+moreHint($("fpTools"));
 /* a plan with nothing in it yet belongs here, not in an empty 3d scene */
-setTimeout(()=>{if(startEl.hidden&&!PREVIEW&&P[cur]&&!P[cur].rooms.length)fpOpen()},0);
+addEventListener("load",()=>{if(startEl.hidden&&!PREVIEW&&P[cur]&&!P[cur].rooms.length)fpOpen()});   // load, not a timer: safari could run that before start.js was there
 Object.assign(window,{fpOpen,fpClose,fpFresh,fpDraft});Object.assign(FP,{pw:fPw,ruler:fRuleW,xAt:fXAt,sy:fSy,keep:fpKeep});
 /* pictures of plans that were deleted a while ago */
 setTimeout(()=>fpDB("readonly",st=>st.getAll()).then(l=>(l||[]).forEach(t=>{if(!P[t.id]&&Date.now()-(t.at||0)>14*864e5)fpDB("readwrite",st=>st.delete(t.id)).catch(()=>{})})).catch(()=>{}),8000);

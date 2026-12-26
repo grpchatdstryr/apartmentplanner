@@ -726,3 +726,84 @@ body.viewing #histBox,body.walking #histBox,body.starting #histBox,body.viewing 
   #histBox{left:6px;right:6px;width:auto;max-height:56%}
 }
 @media(hover:none) and (pointer:coarse){#fpSide .fchips button,#fpSide .fr1 button,#fpSide .fr1 input,#fpSide .fr2>input,#fpSide .flook select,#fpSide .flook input{min-height:38px}#fpSide .fr2>input{font-size:16px}#fpSide .fmv .useg button{min-height:34px}#fpSide .fst input{font-size:17px!important}}
+
+/* ---------- phones: run-through (round 9) ---------- */
+html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload the page */
+#shareBox{max-height:calc(100% - 28px);overflow-y:auto}
+#shareBox #shBk{align-items:center}
+#card .ab.bad{margin:0}   /* the space below is for the warning text, it made delete shorter than its neighbors */
+#mode .seg,#mode .seg button,#mode>button,#pickbar button,#walkbar button{flex:none}   /* the text wraps, the buttons keep their size */
+#tools.more,#fpTools.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),rgba(0,0,0,.15));mask-image:linear-gradient(90deg,#000 calc(100% - 34px),rgba(0,0,0,.15))}   /* fades where there's more to swipe to */
+@media(hover:none) and (pointer:coarse){
+  /* swiping the toolbar from the walk button scrolls it. pulling it down still drags the person out */
+  #walkB{touch-action:pan-x}
+  .useg button{min-height:34px;padding:0 12px}.usys{min-height:34px}
+  #tmenu .tc button{width:34px;height:34px}
+  #histBox .hd button,#mlist .hd .ab{min-height:36px;min-width:36px}
+  #start .stf a{display:inline-block;padding:6px 0}
+  #bkText summary{min-height:38px;line-height:38px}
+}
+@media(max-width:700px),(max-height:500px) and (min-width:560px){
+  /* one swipe row. what you reach for most comes first, add stays put while the rest slides */
+  #tools{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  #tools::-webkit-scrollbar{display:none}
+  #tools>*{flex:none;order:9}
+  #tools .sep{display:none}
+  #tools #addB{order:0;position:sticky;left:0;z-index:1}
+  #tools #addB.on{background:color-mix(in srgb,var(--acc) 22%,var(--panel))}   /* solid: buttons slide under it */
+  #undo{order:1!important}#redoB{order:2!important}#b3d{order:3!important}#btop{order:4!important}#walkB{order:5!important}#mMeas{order:6!important}#mWalls{order:7!important}#sunB{order:8!important}
+  /* messages go under the toolbar while something sits at the bottom, so they never cover its buttons */
+  #stage:has(#card:not([hidden])) #msg,#stage:has(#mode:not([hidden])) #msg,#stage:has(#sunbar:not([hidden])) #msg,#stage:has(#fp:not([hidden])) #msg{top:58px;bottom:auto}
+  #stage:has(#pickbar:not([hidden])) #msg{top:auto;bottom:calc(76px + var(--sb))}
+  #pickbar{top:58px}
+  /* plan name gets the room, not the icon */
+  .grp .gi,.grp .sep{display:none}
+}
+@media(max-width:700px){
+  /* measuring: the tip gets its own line, the buttons a row below it */
+  #mode:has(#mKind:not([hidden])){flex-wrap:wrap;justify-content:space-between;width:calc(100% - 20px);padding:8px}
+  #mode:has(#mKind:not([hidden])) #modeTxt{order:-1;flex:1 0 100%;text-align:center;font-size:13px;line-height:1.35}
+  #mode .seg{margin-left:0}
+  #stage:has(#mode:not([hidden])) #mlist{bottom:calc(120px + var(--sb));max-height:30vh}
+  #card .acts .ab{padding:0 5px;gap:5px;font-size:12.5px}
+  #card{bottom:calc(10px + max(var(--sb),var(--kb,0px)));max-height:min(56%,calc(100% - var(--kb,0px) - 20px))}   /* --kb: how much the keyboard covers (main.js) */
+}
+@media(max-width:360px){
+  #secs svg{display:none}   /* words only, so the plan name has room */
+  .grp .tb{min-width:31px!important;padding:0 5px}
+  #sunbar{gap:3px}#sunbar b{width:7.9em;font-size:12px}#sunbar button{padding:0 11px}#sunbar input[type=range]{width:56px;min-width:48px}
+}
+/* phone on its side: one slim row on top, panels stand on the right, the room keeps the rest */
+@media(max-height:500px) and (min-width:560px){
+  header{flex-wrap:nowrap;gap:8px;padding:4px 10px;padding-top:max(4px,env(safe-area-inset-top,0px))}
+  header::after{display:none}
+  .brand{flex:0 1 auto;gap:8px;margin-right:0;max-width:170px}.bt{min-width:0}
+  .logo{width:28px;height:28px;border-radius:8px}.logo svg{width:17px;height:17px}
+  header h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #plans,#secs{order:0;padding:2px;border-radius:10px}#plans{flex:0 1 auto!important}#plan{max-width:170px}
+  .grp .tb{min-width:34px;height:34px;min-height:34px}#plan,#pname{min-height:32px}
+  #secs button{min-height:32px;padding:0 9px;font-size:13px;gap:5px}#secs button span{display:inline!important}#secs b{display:none}
+  #backupB,#ghB,#hstats{display:none}#shareBox #shBk{display:inline-flex}
+  .tb.hb,.tb.hb.pri{height:36px;min-height:36px;min-width:36px;padding:0 6px;border:0;background:none;color:var(--ink);box-shadow:none}.tb.hb.pri{color:var(--acc)}
+  #tools{padding:3px;left:6px;top:6px;max-width:calc(100% - 12px)}
+  #tools .tb{min-width:38px;height:36px;min-height:36px;padding:0 8px}.tb.wl input{width:64px}
+  #card{left:auto;right:6px;top:6px;bottom:auto;width:300px;max-height:calc(100% - 12px - var(--sb));padding:12px 14px}
+  #card .acts .ab{padding:0 5px;gap:5px;font-size:12.5px}
+  #shareBox,#backupBox{left:auto;right:6px;top:6px;width:min(440px,calc(100% - 12px));max-width:none;max-height:calc(100% - 12px)}
+  #add{left:6px;top:6px;width:min(360px,calc(100% - 12px));max-height:calc(100% - 12px);padding-top:8px}
+  #stage.adding #tools{z-index:2}
+  #add h2{font-size:18px}#add input{margin-top:4px}#add .note{display:none}
+  #histBox{left:6px;right:auto;top:52px;width:300px;max-height:calc(100% - 58px)}
+  #mlist{left:auto;right:6px;top:52px;bottom:calc(66px + var(--sb));width:260px;max-height:none}
+  #mode,#walkbar,#sunbar{bottom:calc(8px + var(--sb))}
+  #mode:has(#mKind:not([hidden])){flex-wrap:nowrap;width:max-content;padding:6px}#mode:has(#mKind:not([hidden])) #modeTxt{order:0;flex:0 1 auto}
+  #stage:has(#mode:not([hidden])) #mlist{bottom:calc(66px + var(--sb));max-height:none}
+  #msg{bottom:calc(14px + var(--sb))}body.walking #msg{bottom:calc(66px + var(--sb))}
+  #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(62px + var(--sb))}
+  body.walking #mode,body.walking #sunbar{bottom:calc(62px + var(--sb))}
+  #stage:has(#card:not([hidden])) #msg{left:calc(50% - 153px);max-width:calc(100% - 330px)}
+  #fpTools{left:6px;top:6px;padding:3px;max-width:calc(100% - 290px);overflow-x:auto;scrollbar-width:none}#fpTools::-webkit-scrollbar{display:none}#fpTools>*{flex:none}#fpTools .sep{display:none}
+  #fpTools .tb{min-width:38px;height:38px;min-height:38px;padding:0 9px}
+  #fpSide{left:auto;right:6px;top:6px;bottom:calc(6px + var(--sb));width:272px;max-height:none;padding:10px 14px 12px}
+  #fpHint{left:calc(50% - 142px);top:auto;bottom:calc(8px + var(--sb));max-width:calc(100% - 300px);font-size:13px}
+}

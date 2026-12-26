@@ -334,7 +334,7 @@ renderer.setPixelRatio(FULL_DPR);
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 let GRID=false;try{GRID=localStorage.getItem("apt3d-grid")==="1"}catch(e){}
-let HOVL=null,MSIG="";   // measure list: hovered line, last drawn list
+let HOVL=null,MSIG=null;   // measure list: hovered line, last drawn list
 let VIEW=false,WALK=false,hov=null,hovSaved=[],hovPend=null;const showLabels=()=>WALK?false:$("lbl").checked;
 let needs=true;const req=()=>{needs=true},reqS=()=>{needs=true;renderer.shadowMap.needsUpdate=true};
 view.appendChild(renderer.domElement);$("load").remove();
@@ -751,8 +751,9 @@ function fitDist(dir,toT,minD){
 function frame(top){
   if(view.clientHeight&&Math.abs(view.clientWidth/view.clientHeight-cam.aspect)>1e-3)size();   // the view may have just changed shape (start screen closing): fit to its real shape
   const b=bounds(),m=Math.max(b.x1-b.x0,b.y1-b.y0,10);
-  const toT=new THREE.Vector3(0,0,top?2:3),dir=top?new THREE.Vector3(0,2.3,.012).normalize():new THREE.Vector3(-.75,1.05,1.15).normalize();
-  const D=fitDist(dir,toT,m*(top?2.3:Math.hypot(.75,1.05,1.15)));ctl.maxDistance=Math.max(160,D*1.5);   // big plans on tall phones need room to back off
+  const low=view.clientHeight<460&&view.clientWidth>view.clientHeight;   // phone on its side: come as close as fits (the usual distance made the place tiny) and sit lower, clear of the toolbar
+  const toT=new THREE.Vector3(0,0,low?-3:top?2:3),dir=top?new THREE.Vector3(0,2.3,.012).normalize():new THREE.Vector3(-.75,1.05,1.15).normalize();
+  const D=fitDist(dir,toT,m*(top?2.3:Math.hypot(.75,1.05,1.15))*(low?.4:1));ctl.maxDistance=Math.max(160,D*1.5);   // big plans on tall phones need room to back off
   const toP=toT.clone().addScaledVector(dir,D);
   $("b3d").classList.toggle("on",!top);$("btop").classList.toggle("on",!!top);
   if(matchMedia("(prefers-reduced-motion: reduce)").matches||!cam.position.lengthSq()){ctl.target.copy(toT);cam.position.copy(toP);cam.lookAt(toT);tween=null;req();return}
@@ -776,6 +777,31 @@ function size(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
   if(w!==sizeW||h!==sizeH){sizeW=w;sizeH=h;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();renderer.render(scene,cam)}
   req()}
 const ro=new ResizeObserver(size);ro.observe(view);
+/* phone turned on its side (or back): fit the plan to the new shape */
+matchMedia("(orientation:portrait)").addEventListener("change",()=>{if(TOUCH)setTimeout(()=>{if(!WALK&&!PREVIEW&&!(window.FP&&FP.on))frame($("btop").classList.contains("on"))},250)});
+/* phones: the item card covers part of the view, so the piece you just picked could sit behind it. slide the view until it's in the open part */
+let peekK="";
+function peek(){const c=$("card");
+  if(!sel||c.hidden||WALK||VIEW||PREVIEW||MODE||drag||tween||!matchMedia("(max-width:700px),(max-height:500px) and (min-width:560px)").matches)return;
+  const o=plan()[sel.k]&&plan()[sel.k][sel.i];if(!o||sel.k==="rooms")return;
+  const X=sel.k==="furn"?o.x+o.w/2:o.o==="h"?o.c:o.k,Z=sel.k==="furn"?o.y+o.d/2:o.o==="h"?o.k:o.c,H=FLOOR+(sel.k==="art"?o.y:1.5);
+  const r=cv.getBoundingClientRect(),k=c.getBoundingClientRect(),low=k.width>r.width*.7;
+  const x0=r.left+50,x1=(low?r.right:k.left)-50,y0=$("tools").getBoundingClientRect().bottom+34,y1=(low?k.top:r.bottom)-34;if(x1<=x0)return;
+  cam.updateMatrixWorld();const p=new THREE.Vector3(X-BC.cx,H,Z-BC.cy),q=p.clone().project(cam),x=r.left+(q.x+1)/2*r.width,y=r.top+(1-q.y)/2*r.height;
+  if(x>=x0&&x<=x1&&y>=y0&&y<=y1)return;
+  aim({clientX:Math.min(x1,Math.max(x0,x)),clientY:y>=y0&&y<=y1?y:(y0+y1)/2});
+  const at=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-H),new THREE.Vector3());if(!at)return;
+  const d=p.sub(at);d.y=0;if(d.length()>60)return;
+  if(CALM){ctl.target.add(d);cam.position.add(d);req();return}
+  const s=new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target));
+  tween={t0:performance.now(),dur:320,fT:ctl.target.clone(),tT:ctl.target.clone().add(d),fS:s,tS:s.clone(),dTh:0,peek:true};ctl.enableDamping=false;req()}
+/* iphone lays the keyboard over the page: tell the card how much is covered, and put the page back when the keyboard goes */
+if(TOUCH&&window.visualViewport){const vv=visualViewport,kb=()=>{const h=vv.scale>1.05?0:Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop));document.documentElement.style.setProperty("--kb",(h>80?h:0)+"px")};
+  vv.addEventListener("resize",kb);vv.addEventListener("scroll",kb);
+  addEventListener("focusout",()=>setTimeout(()=>{if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))scrollTo(0,0)},120))}
+/* swipe rows: fade the right edge while there's more */
+function moreHint(el){const f=()=>el.classList.toggle("more",el.scrollWidth-el.clientWidth-el.scrollLeft>6);el.addEventListener("scroll",f,{passive:true});new ResizeObserver(f).observe(el);f()}
+moreHint($("tools"));
 $("b3d").onclick=()=>{if(WALK)exitWalk();frame(false)};$("btop").onclick=()=>{if(WALK)exitWalk();frame(true)};
 /* ---------- ceiling height: the real wall height. the slider shows 0 → ceiling ---------- */
 let CH=8;
@@ -873,7 +899,7 @@ let down=null;
 const cv=renderer.domElement;
 cv.tabIndex=-1;cv.style.outline="none";
 cv.addEventListener("pointerdown",()=>{try{window.focus();cv.focus({preventScroll:true})}catch(_){}},true);
-cv.addEventListener("pointerdown",e=>{ctl.zoomSpeed=e.pointerType==="touch"?1:.3},true);
+cv.addEventListener("pointerdown",e=>{ctl.zoomSpeed=e.pointerType==="touch"?1:.3;if(tween&&tween.peek){tween=null;ctl.enableDamping=true}},true);   // a finger down stops the slide: the piece shouldn't move under it
 cv.addEventListener("wheel",()=>{ctl.zoomSpeed=.3},{capture:true,passive:true});
 /* touch: a finger needs more slack than a mouse before a tap counts as a drag */
 const slop=e=>e.pointerType==="touch"?10:5;
@@ -1434,7 +1460,8 @@ function thumb(k){if(thumbs[k])return thumbs[k];const c=document.createElement("
 function setFloor(o,k){o.f=k;const ok=SWATCH[k].some(([,h])=>h===(o.c||"").toLowerCase());if(!ok)o.c=SWATCH[k][0][1]}
 function renderCard(){
   const c=$("card");
-  if(!sel||!plan()[sel.k]||!plan()[sel.k][sel.i]){c.hidden=true;sel=null;return}
+  if(!sel||!plan()[sel.k]||!plan()[sel.k][sel.i]){c.hidden=true;sel=null;peekK="";return}
+  const pk=cur+sel.k+sel.i;if(pk!==peekK){peekK=pk;requestAnimationFrame(peek)}
   if($("hint").hidden)showHint();
   const o=plan()[sel.k][sel.i],lk=locked(sel.k,o),dis=lk?" disabled":"";
   const U=unitOf(o),num=(f,l)=>`<label>${l}<input class="dim" inputmode="decimal" autocomplete="off" data-d="${f}" value="${esc(fmtLen(dv(o,f),U))}"${dis} title="${MET?"type 2.03 m, 203 cm or 6'8":"type 6'8, 80in or 6.5"} · scroll to nudge · shift-drag to scrub"></label>`;
@@ -2164,5 +2191,5 @@ function fpsTick(now){if(fpsLast&&now-fpsLast<250){const d=now-fpsLast;fpsN++;fp
   if(MLAB.length){
     for(const l of MLAB){if(!l.el)continue;v.copy(l.p).project(cam);l.el.style.display=v.z>1?"none":"";
       l.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-140%)`;
-      if(l.L===TM){l.el.classList.add("on");$("tmenu").style.transform=`translate(${Math.min(w-120,Math.max(120,(v.x+1)/2*w))}px,${(1-v.y)/2*h}px) translate(-50%,14px)`}}}
+      if(l.L===TM){l.el.classList.add("on");const ml=$("mlist"),my=!ml.hidden&&ml.offsetWidth>w*.7?ml.offsetTop-70:h;$("tmenu").style.transform=`translate(${Math.min(w-120,Math.max(120,(v.x+1)/2*w))}px,${Math.min(my,(1-v.y)/2*h)}px) translate(-50%,14px)`}}}
 })();

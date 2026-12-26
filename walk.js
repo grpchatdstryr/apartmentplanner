@@ -235,7 +235,8 @@ $("walkB").addEventListener("pointerdown", e => { if (!WALK && e.button === 0) w
 window.addEventListener("pointermove", e => {
   if (!wdrag) return;
   if (!wdrag.on) {
-    if (Math.hypot(e.clientX - wdrag.x, e.clientY - wdrag.y) < 6) return;
+    if (Math.hypot(e.clientX - wdrag.x, e.clientY - wdrag.y) < (e.pointerType === "touch" ? 12 : 6)) return;
+    if (e.pointerType === "touch" && Math.abs(e.clientX - wdrag.x) > Math.abs(e.clientY - wdrag.y)) { wdrag = null; return }   // sideways = swiping the toolbar
     wdrag.on = true; if (!wpick) armWalk(); pickBar("drop the person on the floor where you want to stand");
     const g = document.createElement("div"); g.id = "wghost"; g.innerHTML = $("walkB").innerHTML; document.body.appendChild(g); wdrag.g = g;
   }
