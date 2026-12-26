@@ -1,9 +1,12 @@
-# cloudflare pages security headers (static site, no server)
+# cloudflare security headers (static site, no server)
+# content-security-policy: only this site's own files run, and nothing can be sent anywhere else. the sha256 is the one small script
+# written inside index.html. change that script and its hash has to change too (the browser console prints the new one)
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-XaL8Th0jxO/xUq1c+vqA4URE6ikkBYl8UWEH0IweFiU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
 /fonts/*
   Cache-Control: public, max-age=2592000

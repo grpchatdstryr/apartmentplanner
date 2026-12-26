@@ -103,11 +103,11 @@ function enterWalk(pt) {
   if (WALK) return;
   if (MODE) setMode(MODE);
   openAdd(false); openHelp(false);
-  const back = { wh: $("wh").value, fov: cam.fov, near: cam.near };
+  const back = { wh: SUN ? SUN.wh : $("wh").value, fov: cam.fov, near: cam.near };
   WALK = true; sel = null; renderCard(); tween = null;
   $("wh").value = Math.max(plan().ch || WALK_WH, +back.wh); build();
   wk = { back, solids: wkSolids(), keys: new Set(), yaw: 0, pitch: -.08, glide: null, t: performance.now(), fly: null, look: null, vx: 0, vy: 0 };
-  const s = (pt && wkNear(pt)) || wkStart(); if (!s) { WALK = false; wk = null; build(); return }
+  const s = (pt && wkNear(pt)) || wkStart(); if (!s) { WALK = false; wk = null; $("wh").value = SUN ? CH : back.wh; build(); return }
   wk.p = s;
   // face the middle of the apartment (or the long way of the room)
   const b = bounds(), mx = (b.x0 + b.x1) / 2 - s.x, my = (b.y0 + b.y1) / 2 - s.y;
@@ -220,6 +220,7 @@ document.addEventListener("keydown", e => {
   if (k === "escape" || k === "k") { e.preventDefault(); exitWalk(); return }
   if (k === "m" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setMode("measure"); return }   // tape works while walking
   if (sel && k.startsWith("arrow")) { wk.keys.clear(); return } // arrows nudge the selected item (main.js)
+  if (e.ctrlKey || e.metaKey || e.altKey) return;   // cmd+s, cmd+d: the browser's. the mac never says when that letter is let go, so you'd keep walking
   if (/^(w|a|s|d|shift|arrow(up|down|left|right))$/.test(k)) { e.preventDefault(); wk.keys.add(k); req() }
 });
 document.addEventListener("keyup", e => { if (WALK) wk.keys.delete(e.key.toLowerCase()) });
@@ -238,6 +239,7 @@ window.addEventListener("pointermove", e => {
     wdrag.on = true; if (!wpick) armWalk(); pickBar("drop the person on the floor where you want to stand");
     const g = document.createElement("div"); g.id = "wghost"; g.innerHTML = $("walkB").innerHTML; document.body.appendChild(g); wdrag.g = g;
   }
+  if (!wpick) { wdrag.g.remove(); wdrag = null; wdropT = performance.now(); return }   // esc while dragging the person
   wdrag.g.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
   const fp = overFloor(e), r = wpick.ring;
   if (!fp) { if (r.visible) { r.visible = false; req() } return }

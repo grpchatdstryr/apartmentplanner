@@ -644,7 +644,7 @@ fS.addEventListener("contextmenu",e=>e.preventDefault());
 $("fpTools").addEventListener("click",e=>{const b=e.target.closest("[data-tool]");if(b)fpTool(b.dataset.tool)});
 $("fpPicB").onclick=()=>{if(!FP.tr)$("fpFile").click();else fpTool(FP.tool==="pic"?"sel":"pic")};
 $("fpFile").onchange=e=>{fpPic(e.target.files[0]);e.target.value=""};
-const fpUndo=()=>{if(FP.tool==="poly"&&FP.pts.length){FP.pts.pop();fpLenClose();fpAll()}else if(FP.tool==="pic"&&FP.trH.length)fpPicBack(FP.trH,FP.trR);else if(fGone())fpPicReturn();else undo()},fpRedo=()=>{if(!(FP.tool==="pic"&&fpPicBack(FP.trR,FP.trH)))redoAct()};
+const fpUndo=()=>{if(FP.drag&&FP.drag.live)return;if(FP.tool==="poly"&&FP.pts.length){FP.pts.pop();fpLenClose();fpAll()}else if(FP.tool==="pic"&&FP.trH.length)fpPicBack(FP.trH,FP.trR);else if(fGone())fpPicReturn();else undo()},fpRedo=()=>{if(!(FP.drag&&FP.drag.live)&&!(FP.tool==="pic"&&fpPicBack(FP.trR,FP.trH)))redoAct()};
 $("fpU").onclick=fpUndo;$("fpRe").onclick=fpRedo;$("fpH").onclick=()=>openHist($("histBox").hidden);$("fpF").onclick=()=>{fpFit();fpDraw()};
 document.addEventListener("keyup",e=>{if(e.key===" ")FP.space=false});
 document.addEventListener("keydown",e=>{if(!FP.on||PREVIEW||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key,m=e.ctrlKey||e.metaKey;

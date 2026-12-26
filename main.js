@@ -251,7 +251,7 @@ function showHome(){if(isDefHome(HOME))HOME=HOME_DEF;$("homeN").textContent=HOME
 /* browser tab: place · open plan (falls back to the site name before a plan exists) */
 function setTitle(){let n="";try{n=P&&P[cur]?bareName(plan().name):""}catch(e){}document.title=(HOME||HOME_DEF)+" · "+(n||"apartment planner")}
 function editHome(){const i=$("homeI");i.value=HOME;i.hidden=false;$("homeN").hidden=true;i.focus();i.select()}
-function endHome(ok){const i=$("homeI");if(i.hidden)return;if(ok&&i.value.trim()){HOME=i.value.trim().slice(0,40);try{localStorage.setItem("apt3d-home",HOME)}catch(e){}
+function endHome(ok){const i=$("homeI");if(i.hidden)return;if(ok&&i.value.trim()){HOME=i.value.trim().slice(0,40);try{localStorage.setItem("apt3d-home",HOME)}catch(e){}if(typeof afSoon==="function")afSoon();
   if(db&&remoteReady)db.doc("meta/home").set({name:HOME}).catch(()=>{})}i.hidden=true;$("homeN").hidden=false;showHome()}
 $("homeN").onclick=editHome;$("homeN").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();editHome()}};
 $("homeI").addEventListener("keydown",e=>{if(e.key==="Enter")endHome(true);if(e.key==="Escape")endHome(false)});
@@ -276,11 +276,11 @@ $("renP").onclick=()=>{const i=$("pname");i.value=plan().name;i.hidden=false;$("
 function endRename(ok){const i=$("pname");if(i.hidden)return;if(ok&&i.value.trim()){plan().name=i.value.trim().slice(0,40);tidyPlans();persist()}i.hidden=true;$("plan").hidden=false;planUI()}
 $("pname").addEventListener("keydown",e=>{if(e.key==="Enter")endRename(true);if(e.key==="Escape")endRename(false)});
 $("pname").addEventListener("blur",()=>endRename(true));
-let delArm=0;
+let delArm=0,delId=null;   // the second tap only counts for the plan the first tap named
 $("delP").onclick=async()=>{
   if(Object.keys(P).length<2){msg("keep at least one plan");return}
-  if(Date.now()-delArm>3000){delArm=Date.now();$("delP").classList.add("arm");msg(`tap the trash again to delete "${plan().name}"`);setTimeout(()=>$("delP").classList.remove("arm"),3000);return}
-  const id=cur;delete P[id];cur=Object.keys(P)[0];sel=null;hist=[];redo=[];$("delP").classList.remove("arm");
+  if(Date.now()-delArm>3000||delId!==cur){delArm=Date.now();delId=cur;$("delP").classList.add("arm");msg(`tap the trash again to delete "${plan().name}"`);setTimeout(()=>$("delP").classList.remove("arm"),3000);return}
+  const id=cur;delArm=0;delete P[id];cur=Object.keys(P)[0];sel=null;hist=[];redo=[];$("delP").classList.remove("arm");
   persistLocal();planUI();build();renderCard();
   if(db&&remoteReady){try{await db.doc("plans/"+id).delete()}catch(e){}}
   msg("plan deleted");
@@ -296,7 +296,8 @@ renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();m
 renderer.domElement.addEventListener("webglcontextrestored",()=>{build()});
 const TOUCH=matchMedia("(hover:none) and (pointer:coarse)").matches,PHONE=TOUCH&&Math.min(screen.width,screen.height)<600;
 const FULL_DPR=Math.min(devicePixelRatio,PHONE?1.5:2);   // phones: 1.5x looks the same at arm's length and draws ~45% fewer pixels (cooler, longer battery)
-let lowRes=false,lastMove=0,MOVE_DPR=Math.min(PHONE?1:1.25,FULL_DPR),emaDt=16,lastT=0;   // phones draw at 1x while the camera moves, then sharpen when it stopsrenderer.setPixelRatio(FULL_DPR);
+let lowRes=false,lastMove=0,MOVE_DPR=Math.min(PHONE?1:1.25,FULL_DPR),emaDt=16,lastT=0;   // phones draw at 1x while the camera moves, then sharpen when it stops
+renderer.setPixelRatio(FULL_DPR);
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 let GRID=false;try{GRID=localStorage.getItem("apt3d-grid")==="1"}catch(e){}
@@ -366,7 +367,10 @@ function clashes(){
   p.furn.forEach((f,i)=>{
     if(isRug(f)||isTop(f)||isMount(f))return;
     const rm=roomAt(f.x+f.w/2,f.y+f.d/2),e=ext(f);
-    if(!rm||e.x<rm.x+HT-pad||e.y<rm.y+HT-pad||e.x+e.w>rm.x+rm.w-HT+pad||e.y+e.d>rm.y+rm.d-HT+pad)bad.add(i);
+    /* past the room's edge only counts where there is a wall: a piece may stand across an open side (a joined room, no wall to the kitchen),
+       as long as its corners are still inside some room */
+    if(!rm||(e.x<rm.x+HT-pad&&solidWall("v",rm.x,e.y,e.y+e.d))||(e.y<rm.y+HT-pad&&solidWall("h",rm.y,e.x,e.x+e.w))||(e.x+e.w>rm.x+rm.w-HT+pad&&solidWall("v",rm.x+rm.w,e.y,e.y+e.d))||(e.y+e.d>rm.y+rm.d-HT+pad&&solidWall("h",rm.y+rm.d,e.x,e.x+e.w))
+      ||[[e.x+pad,e.y+pad],[e.x+e.w-pad,e.y+pad],[e.x+pad,e.y+e.d-pad],[e.x+e.w-pad,e.y+e.d-pad]].some(([x,y])=>e.w>2*pad&&e.d>2*pad&&!roomAt(x,y)))bad.add(i);
     p.furn.forEach((g,j)=>{if(j<=i||isRug(g)||isTop(g)||isMount(g)||tuck(f,g))return;
       if(overlapBy(f,g)>.15){bad.add(i);bad.add(j)}});
     (p.open||[]).forEach(d=>{if(d.t!=="door")return;const sw=swingRect(d);
@@ -843,7 +847,7 @@ const slop=e=>e.pointerType==="touch"?10:5;
 /* a second finger means pinch / two-finger pan: drop any drag the first finger started and hand the gesture to the camera */
 let touchN=0;
 cv.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;touchN=e.isPrimary?1:touchN+1;
-  if(touchN>1){down=null;if(drag)cancelDrag()}},true);
+  if(touchN>1){down=null;if(drag)cancelDrag();if(wallDrag)cancelWall()}},true);
 ["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,e=>{if(e.pointerType==="touch")touchN=Math.max(0,touchN-1)}));
 function cancelDrag(){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
   const s=hist.pop();if(d.moved&&s&&!PREVIEW)P[cur]=Object.assign(histDec(s),{name:plan().name});
@@ -915,7 +919,7 @@ cv.addEventListener("pointerup",e=>{
   if(wallDrag){wallUp();down=null;return}
   if(MODE){if(down&&!moved)modeClick(e);down=null;return}
   if(drag){const d=drag;drag=null;ctl.enabled=!WALK;view.className="grab";glowFadeOut();
-    if(d.moved&&moved){persist();build();renderCard()}else{hist.pop();if(redoBak)redo=redoBak;updUR()}down=null;return}
+    if(d.moved){persist();build();renderCard()}else{hist.pop();if(redoBak)redo=redoBak;updUR()}down=null;return}
   if(down&&!moved){aim(e);const hit=ray.intersectObjects(group.children,true).find(h=>h.object.userData.k);GRP.clear();
     sel=hit?{k:hit.object.userData.k,i:hit.object.userData.i}:null;build();renderCard()}
   down=null;
@@ -1002,6 +1006,9 @@ function wallUp(){
   if(!d.delta){hist.pop();if(redoBak)redo=redoBak;updUR()}else{persist();msg(`wall moved ${d.delta>0?"+":"-"}${fmtLen(Math.abs(d.delta))} — undo with cmd+z`)}
   build();renderCard();wHover=null;wallHL(null);setTimeout(()=>{if(MODE==="walls")$("modeTxt").textContent=`drag a wall to move it · rooms on both sides change together · ${MET?"5 cm":"3 in"} steps`},1600);
 }
+/* the drag was cut off (a second finger, the system took the touch): the wall goes back */
+function cancelWall(){wallDrag=null;ctl.enabled=!WALK;const s=hist.pop();if(s)P[cur]=Object.assign(histDec(s),{name:plan().name});if(redoBak)redo=redoBak;
+  setMode("walls",true);wHover=null;wallHL(null);build();renderCard()}
 $("mDone").onclick=()=>setMode(MODE);
 $("mClear").onclick=()=>{if(pins().length){snap();delete plan().tape;persist()}const n=mLines.length+0;mLines=[];mPend=null;tmClose();drawMeasures();clearBtn();msg("all tape lines cleared"+(n||hist.length?" · undo brings pinned ones back":""))};
 function placeAt(fp){const W=wallNear(fp,2);if(!W)return null;const w=MODE==="door"?2.67:MODE==="opening"?3:4,len=W.b-W.a;if(len<w+.2)return null;
@@ -1311,7 +1318,7 @@ const MINIV=new THREE.Vector3(),mini=$("mini"),mdock=$("mapdock"),mctx=mini.getC
 function drawMini(){
   if(mdock.classList.contains("off")||VIEW||mini.offsetParent===null)return;
   const r=Math.min(devicePixelRatio,2),W=mini.clientWidth,H=mini.clientHeight;
-  if(mini.width!==W*r){mini.width=W*r;mini.height=H*r}
+  const cw=Math.round(W*r),ch=Math.round(H*r);if(mini.width!==cw||mini.height!==ch){mini.width=cw;mini.height=ch}   // whole dots: a canvas can't be 262.5 wide, so it was made again every frame on 125% screens
   const g=mctx,b=bounds(),pw=b.x1-b.x0,pd=b.y1-b.y0,pad=12,sc=Math.min((W-pad*2)/pw,(H-pad*2)/pd),ox=(W-pw*sc)/2-b.x0*sc,oy=(H-pd*sc)/2-b.y0*sc;
   mGeo={sc,ox,oy};const X=x=>ox+x*sc,Y=y=>oy+y*sc;if(!miniCol)miniCol={ink:getComputedStyle(document.body).color,bg:getComputedStyle(mini).backgroundColor};
   g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
@@ -1493,7 +1500,8 @@ function deleteSel(){if(!sel)return;if(selLocked()){msg("it's locked — unlock 
 let cardTyping=false;
 $("card").addEventListener("focusin",e=>{if(e.target.dataset.f&&!cardTyping){snap();cardTyping=true}});
 $("card").addEventListener("focusin",e=>{const inp=e.target.closest&&e.target.closest(".dim");if(inp&&TOUCH)setTimeout(()=>{try{inp.select()}catch(_){}},0)});   // phones: tap a size, type the new one (no fighting the old 6′ 8″)
-$("card").addEventListener("focusout",()=>{cardTyping=false});
+/* clicked into the name and out again: nothing changed, so no undo step, and redo stays */
+$("card").addEventListener("focusout",()=>{if(cardTyping&&hist.length&&hist[hist.length-1]===histEnc(plan())){hist.pop();if(redoBak)redo=redoBak;updUR()}cardTyping=false});
 /* ---------- tape-measure sizes ---------- */
 function unitOf(o){if(o.u==="in"||o.u==="ft")return o.u;const m=Math.max(o.w||0,o.d||0,o.h||0);return m&&m<3?"in":"ft"}
 function fmtLen(v,u){if(MET)return fmtMet(v,u);const t=Math.round(v*24)/2,q=x=>(x%1?(Math.floor(x)||"")+"½":String(x));
@@ -1601,13 +1609,16 @@ document.addEventListener("keydown",e=>{
   if(WALK&&(/^(w|a|s|d|k|v|m|\?|shift|escape)$/i.test(e.key)||(!sel&&/^arrow/i.test(e.key))))return;
   if(!$("help").hidden){if(e.key==="Escape"||e.key==="?")openHelp(false);return}
   if(e.key==="?"&&!VIEW){openHelp(true);return}
-  if((e.key==="p"||e.key==="P")&&!e.ctrlKey&&!e.metaKey&&!e.altKey){savePhoto();return}
-  if(VIEW){if(e.key==="Escape"||e.key==="v"||e.key==="V")setView(false);return}
-  if(e.key==="v"||e.key==="V"){setView(true);return}
+  const mod=e.ctrlKey||e.metaKey||e.altKey;
+  if((e.key==="p"||e.key==="P")&&!mod){savePhoto();return}
+  if(VIEW){if(e.key==="Escape"||((e.key==="v"||e.key==="V")&&!mod))setView(false);return}
+  if(busy()&&!/^(r|escape)$/i.test(e.key))return;   // a piece or wall is in your hand: keys that change the plan wait until it's down
+  if((e.key==="v"||e.key==="V")&&!mod){setView(true);return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();if(e.shiftKey)redoAct();else undo();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();redoAct();return}
+  if(mod&&e.key!=="Escape")return;   // cmd+r, ctrl+a, ctrl+h… belong to the browser, they are not our letter keys
   if(e.key==="Tab"&&(document.activeElement===document.body||document.activeElement===cv)){e.preventDefault();cycleSel(e.shiftKey?-1:1);return}
-  if(sel&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const k=e.key.toLowerCase();
+  if(sel){const k=e.key.toLowerCase();
     if(k==="l"){act("lock");return}
     if(k==="d"&&sel.k==="furn"){if(selLocked()){msg("it's locked");return}act("dup");return}
     if(k==="c"){cycleColor();return}}
@@ -1636,22 +1647,25 @@ function showHint(){let seen=false;try{seen=localStorage.getItem("apt3d-hint")==
   $("hint").hidden=false;clearTimeout(showHint.t);showHint.t=setTimeout(hideHint,9000)}
 function hideHint(){$("hint").hidden=true;try{localStorage.setItem("apt3d-hint","1")}catch(e){}}
 $("hintX").onclick=hideHint;
-let nudgeT=0;
+let nudgeT=0,nudgeO=null;
 function nudge(key,step){
   const o=plan()[sel.k]&&plan()[sel.k][sel.i];if(!o||sel.k==="rooms")return;
   if(locked(sel.k,o)){msg("it's locked — unlock it to move it");return}
   let fx=ctl.target.x-cam.position.x,fz=ctl.target.z-cam.position.z;if(Math.hypot(fx,fz)<.5){fx=0;fz=-1}
   const up=Math.abs(fx)>Math.abs(fz)?[Math.sign(fx),0]:[0,Math.sign(fz)],right=[-up[1],up[0]];
   const v=key==="ArrowUp"?up:key==="ArrowDown"?[-up[0],-up[1]]:key==="ArrowRight"?right:[-right[0],-right[1]];
-  const now=performance.now();if(now-nudgeT>800)snap();nudgeT=now;
-  if(sel.k==="furn"){const [nx,ny]=wallClamp(o,o.x+v[0]*step,o.y+v[1]*step);if(Math.abs(nx-o.x)<1e-4&&Math.abs(ny-o.y)<1e-4){msg("against the wall");return}o.x=+nx.toFixed(MET?4:3);o.y=+ny.toFixed(MET?4:3)}
-  else if(sel.k==="art"){if(key==="ArrowUp"||key==="ArrowDown")o.y=+Math.min(CH-o.h/2-.1,Math.max(o.h/2+.25,o.y+(key==="ArrowUp"?step:-step))).toFixed(3);
-    else o.c=+(o.c+(o.o==="h"?v[0]:v[1])*step).toFixed(3)}
-  else if(sel.k==="open"){const d=(o.o==="h"?v[0]:v[1])||(o.o==="h"?v[1]:v[0]);o.c=+(o.c+d*step).toFixed(3)}
+  const now=performance.now(),mark=()=>{if(now-nudgeT>800||nudgeO!==o)snap();nudgeT=now;nudgeO=o};   // held keys are one undo step, another piece (or an undo) starts a new one
+  const W=sel.k==="furn"?null:wallNear(o.o==="h"?{x:o.c,y:o.k}:{x:o.k,y:o.c},3,o.o,o.k),slide=(c,m)=>+(W?Math.min(W.b-o.w/2-m,Math.max(W.a+o.w/2+m,c)):c).toFixed(3);   // doors and art stay on their wall
+  if(sel.k==="furn"){const [nx,ny]=wallClamp(o,o.x+v[0]*step,o.y+v[1]*step);if(Math.abs(nx-o.x)<1e-4&&Math.abs(ny-o.y)<1e-4){msg("against the wall");return}mark();o.x=+nx.toFixed(MET?4:3);o.y=+ny.toFixed(MET?4:3)}
+  else if(sel.k==="art"){mark();if(key==="ArrowUp"||key==="ArrowDown")o.y=+Math.min(CH-o.h/2-.1,Math.max(o.h/2+.25,o.y+(key==="ArrowUp"?step:-step))).toFixed(3);
+    else o.c=slide(o.c+(o.o==="h"?v[0]:v[1])*step,.05)}
+  else if(sel.k==="open"){const d=(o.o==="h"?v[0]:v[1])||(o.o==="h"?v[1]:v[0]);mark();o.c=slide(o.c+d*step,0)}
   persist();build();renderCard();
 }
-function undo(){if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("undone")}
-function redoAct(){if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("redone")}
+/* something is being dragged or placed right now. undo would swap the plan out from under it */
+const busy=()=>!!(drag||wallDrag||(sdrag&&sdrag.i>=0));
+function undo(){if(busy())return;if(!hist.length){msg("nothing to undo");return}redo.push(histEnc(plan()));P[cur]=Object.assign(histDec(hist.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("undone")}
+function redoAct(){if(busy())return;if(!redo.length){msg("nothing to redo");return}hist.push(histEnc(plan()));P[cur]=Object.assign(histDec(redo.pop()),{name:plan().name});sel=null;persist();build();renderCard();msg("redone")}
 $("undo").onclick=undo;
 /* ---------- undo history you can see ----------
    every undo step already holds the whole plan. the list says what each step changed by comparing it with the one before,
@@ -1689,7 +1703,7 @@ function histRows(){const all=[...hist,histEnc(plan()),...redo.slice().reverse()
 function renderHist(){const b=$("histBox");if(!b||b.hidden)return;const L=histRows();
   $("histL").innerHTML=L.slice().reverse().map(r=>`<li><button data-h="${r.i}" class="${r.now?"on":r.ahead?"ahead":""}"${r.now?' aria-current="step"':""}><i></i><span>${esc(r.t)}</span>${r.now?"<em>now</em>":""}</button></li>`).join("");
   $("histN").textContent=L.length<2?"nothing changed yet. every step you make shows up here.":"tap a step to go back to it. nothing is lost: the newer steps stay here until you change something."}
-function jumpHist(i){const all=[...hist,histEnc(plan()),...redo.slice().reverse()],c=hist.length;if(drag||wallDrag||i===c||!all[i])return;
+function jumpHist(i){const all=[...hist,histEnc(plan()),...redo.slice().reverse()],c=hist.length;if(busy()||i===c||!all[i])return;
   hist=all.slice(0,i);redo=all.slice(i+1).reverse();P[cur]=Object.assign(histDec(all[i]),{name:plan().name});sel=null;persist();build();renderCard();
   msg(i<c?`went back ${c-i} step${c-i>1?"s":""}`:`went forward ${i-c} step${i-c>1?"s":""}`)}
 function openHist(on){const b=$("histBox");if(on===!b.hidden)return;if(on){if(!$("add").hidden)openAdd(false);const st=$("stage").getBoundingClientRect(),tb=(typeof FP!=="undefined"&&FP.on?$("fpTools"):$("tools")).getBoundingClientRect();b.style.setProperty("--ht",Math.round(tb.bottom-st.top+8)+"px")}
@@ -1848,7 +1862,9 @@ window.addEventListener("pointerup",e=>{
   if(d.i>=0){persist();build();renderCard();msg(`${CATALOG[d.k].n} placed`);return}
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)armPlace(d);
 });
-window.addEventListener("pointercancel",()=>{if(sdrag&&!sdrag.sticky)sdrag=null;if(drag)cancelDrag()});   // put a half-dragged piece back, keep the undo list tidy
+/* a new piece that never got put down: take it out again, and its undo step with it */
+function dropNew(s){view.className="grab";if(s.i<0)return;plan()[s.art!==null?"art":"furn"].splice(s.i,1);hist.pop();if(redoBak)redo=redoBak;sel=null;build();renderCard()}
+window.addEventListener("pointercancel",()=>{if(sdrag&&!sdrag.sticky){const s=sdrag;sdrag=null;dropNew(s)}if(drag)cancelDrag();if(wallDrag)cancelWall()});   // put a half-dragged piece back, keep the undo list tidy
 
 /* tap a tile = it follows your cursor, click to put it down, esc or right-click to cancel */
 let pickCancel=null;
@@ -1859,8 +1875,7 @@ function armPlace(d){
   const art=d.art!==null,name=art?ART_CAT[d.art].n:CATALOG[d.k].n;
   sdrag={k:d.k,art:d.art,x:-1e4,y:-1e4,i:-1,el:d.el,id:-1,sticky:true};view.className="place";
   pickBar(TOUCH?`tap where the ${name} goes${art?" — tap a wall":""}`:`click where the ${name} goes${art?" — point at a wall":""} · esc to cancel`);
-  pickCancel=()=>{const s=sdrag;sdrag=null;pickCancel=null;pickBar(null);view.className="grab";
-    if(s&&s.i>=0){plan()[s.art!==null?"art":"furn"].splice(s.i,1);hist.pop();sel=null;build();renderCard()}};
+  pickCancel=()=>{const s=sdrag;sdrag=null;pickCancel=null;pickBar(null);view.className="grab";if(s)dropNew(s)};
 }
 cv.addEventListener("pointerdown",e=>{
   if(!sdrag||!sdrag.sticky)return;
@@ -1876,8 +1891,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pickCancel){e.stopI
 /* ---------- the plan as text (export box) ---------- */
 const jsText=()=>{$("js").value=JSON.stringify(plan(),null,1)};
 $("bkText").addEventListener("toggle",()=>{if($("bkText").open)jsText()});
-$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("js").value);msg("copied")}catch(e){$("js").select();msg("press ctrl+c to copy")}};
-$("loadJ").onclick=()=>{try{const v=JSON.parse($("js").value);if(!Array.isArray(v.rooms))throw 0;snap();P[cur]=fixPlan({name:plan().name,rooms:v.rooms,furn:Array.isArray(v.furn)?v.furn:[],open:Array.isArray(v.open)?v.open:undefined,art:Array.isArray(v.art)?v.art:undefined,ov:v.ov,ch:v.ch,iw:v.iw?1:undefined,nor:v.nor,tape:Array.isArray(v.tape)?v.tape:undefined});sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
+/* copy, load pasted and open file are wired in start.js, where everything read goes through one checker */
 
 /* ---------- backup file: all plans + home name ---------- */
 /* file name: apartment - layout - MM-DD-YYYY.json, e.g. "Single Bedroom Apartment - Current Layout - 12-15-2026.json".
@@ -1951,14 +1965,6 @@ function savePhoto(){
 }
 $("photoB").onclick=savePhoto;
 $("openF").onclick=()=>$("fileI").click();
-$("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{const v=JSON.parse(await f.text()),src=v&&v.plans&&typeof v.plans==="object"?v.plans:(v&&Array.isArray(v.rooms)?{x:v}:null);if(!src)throw 0;
-    let first=null,n=0;
-    Object.values(src).forEach(p=>{if(!p||!Array.isArray(p.rooms))return;const id="f"+Date.now().toString(36)+n;
-      P[id]=fixPlan({name:bareName(p.name),rooms:clone(p.rooms),furn:Array.isArray(p.furn)?clone(p.furn):[],open:Array.isArray(p.open)?clone(p.open):undefined,art:Array.isArray(p.art)?clone(p.art):undefined,ov:p.ov,ch:p.ch,iw:p.iw?1:undefined,nor:p.nor,tape:Array.isArray(p.tape)?clone(p.tape):undefined});
-      first=first||id;n++;cur=id;persist()});
-    if(!n)throw 0;cur=first;tidyPlans();sel=null;hist=[];redo=[];persistLocal();planUI();build();frame(false);renderCard();
-    msg(`${n} plan${n>1?"s":""} loaded — pick them in the plan menu`)}catch(_){msg("that file did not load")}};
 
 $("backupB").onclick=()=>{$("backupBox").hidden=!$("backupBox").hidden;["shareBox","costBox","fixBox"].forEach(b=>$(b).hidden=true);if(!$("backupBox").hidden&&$("bkText").open)jsText()};
 /* ---------- export: printable floor plan. one landscape page, drawn as plain svg, then the browser's own print dialog
@@ -1982,9 +1988,9 @@ function planSVG(L=prLayout()){
   const halo=t=>`<g fill="#fff" stroke="#fff" stroke-width="${n(u(.9))}" stroke-linejoin="round">${t}</g>${t}`;
   const FU=p.furn.filter(f=>!isTop(f)),solid=FU.filter(f=>!isRug(f));
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${n(vw*s)}mm" height="${n(vh*s)}mm" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" font-family="Inter,Helvetica,Arial,sans-serif" text-anchor="middle" dominant-baseline="central">`);
-  p.rooms.forEach(r=>out.push(`<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" fill="${r.c||"#ddd"}" fill-opacity=".12"/>`));
+  p.rooms.forEach(r=>out.push(`<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" fill="${esc(r.c||"#ddd")}" fill-opacity=".12"/>`));
   FU.forEach(f=>{const c=corners(f).map(q=>n(q[0])+","+n(q[1])).join(" "),rug=isRug(f);
-    out.push(`<polygon points="${c}" fill="${f.c||"#999"}" fill-opacity="${rug?.06:.2}" stroke="#444" stroke-width="${n(u(.22))}"${rug?` stroke-dasharray="${n(u(1))} ${n(u(.7))}"`:""}/>`)});
+    out.push(`<polygon points="${c}" fill="${esc(f.c||"#999")}" fill-opacity="${rug?.06:.2}" stroke="#444" stroke-width="${n(u(.22))}"${rug?` stroke-dasharray="${n(u(1))} ${n(u(.7))}"`:""}/>`)});
   WALLS.forEach(w=>out.push((w.o==="h"?`<line x1="${n(w.a)}" y1="${n(w.k)}" x2="${n(w.b)}" y2="${n(w.k)}"`:`<line x1="${n(w.k)}" y1="${n(w.a)}" x2="${n(w.k)}" y2="${n(w.b)}"`)+` stroke="#1d1d1f" stroke-width=".34" stroke-linecap="square"/>`));
   (p.open||[]).forEach(d=>{const a=d.c-d.w/2,z=d.c+d.w/2,x0=d.jn?(midRoom(p,d,a)?.2:-.17):0,x1=d.jn?(midRoom(p,d,z)?.2:-.17):0,Ln=(c,wd)=>out.push((d.o==="h"?`<line x1="${n(a-x0)}" y1="${n(d.k)}" x2="${n(z+x1)}" y2="${n(d.k)}"`:`<line x1="${n(d.k)}" y1="${n(a-x0)}" x2="${n(d.k)}" y2="${n(z+x1)}"`)+` stroke="${c}" stroke-width="${wd}"/>`);
     Ln("#fff",.4);if(d.t==="window"){Ln("#1d1d1f",.03);Ln("#5b8fc4",.14)}});   // doors and openings: a gap in the wall. windows: a thin blue line
@@ -2050,8 +2056,8 @@ function planSVG(L=prLayout()){
 function printPlan(){
   const p=plan(),L=prLayout(),el=$("printSheet"),area=planArea(p),nR=soloRooms(p).length,day=new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});
   const {svg,keyR,keyF}=planSVG(L),bu=MET?1/.3048:1,bl=[1,2,5,10,20,25].find(v=>v*bu*L.s>=18)||25;   // scale bar: a round length (ft or m) about 2 cm long or more
-  const rows=keyR.map(({r,mark})=>`<tr><td>${mark?`<i class="km">${mark}</i>`:""}${esc(r.n||"room")}</td><td>${r.j?"odd shape":`${esc(fmtFt(ISZ(r.w)))} × ${esc(fmtFt(ISZ(r.d)))}`}</td><td>${aNum(roomArea(p,r))}</td></tr>`).join("");
   const aNum=sf=>MET?trim0((sf*.09290304).toFixed(1)):Math.round(sf),aU=MET?"m²":"sq ft";
+  const rows=keyR.map(({r,mark})=>`<tr><td>${mark?`<i class="km">${mark}</i>`:""}${esc(r.n||"room")}</td><td>${r.j?"odd shape":`${esc(fmtFt(ISZ(r.w)))} × ${esc(fmtFt(ISZ(r.d)))}`}</td><td>${aNum(roomArea(p,r))}</td></tr>`).join("");
   const items=keyF.map(({no,f})=>`<li><i class="kn">${no}</i><span>${esc(f.n)}</span><em>${esc(fmtFt(f.w))} × ${esc(fmtFt(f.d))}</em></li>`).join("");
   el.innerHTML=`<style>@page{size:${L.o};margin:8mm}#printSheet{width:${L.pw}mm}#printSheet .pp{height:${L.ah}mm}</style>
     <header><b>${esc(p.name||"floor plan")}</b><span>${nR} room${nR===1?"":"s"} · ${aNum(area)} ${aU} · ${esc(day)}</span></header>

@@ -11,6 +11,8 @@ Thumbs.db
 # open one with backup -> open file.
 plans/
 *-plans.json
+# the auto-save file you can link in export
+*auto-save*.json
 # backup files from the app: "Apartment - Layout - MM-DD-YYYY.json" (and "(1)" copies)
 * - [0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]*.json
 * - [0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]*.png

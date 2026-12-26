@@ -35,7 +35,8 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- first visit (nothing saved yet): start in start-screen mode right away, so the toolbar never flashes in and out -->
+<!-- first visit (nothing saved yet): start in start-screen mode right away, so the toolbar never flashes in and out.
+     its hash is in _headers: change this script and update it there too -->
 <script>try{if(!localStorage.getItem("apt3d-v3")&&!location.hash.startsWith("#plan="))document.body.classList.add("starting")}catch(e){}</script>
 <noscript><main style="max-width:640px;margin:40px auto;font:16px/1.5 system-ui,sans-serif;padding:0 20px">
   <h1>apartment planner: free 3d room planner</h1>

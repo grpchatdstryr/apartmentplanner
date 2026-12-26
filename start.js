@@ -53,7 +53,7 @@ function cleanPlan(p){
     return o});
   const FR=FRAMES.map(f=>f[0]);
   const art=(Array.isArray(p.art)?p.art:[]).filter(a=>a&&typeof a==="object"&&/^(h|v)$/.test(a.o)).slice(0,80).map(a=>{
-    const o={n:str(a.n,"art"),o:a.o,k:num(a.k,-200,200,0),c:num(a.c,-200,200,0),w:num(a.w,.2,20,2),h:num(a.h,.2,20,2),y:num(a.y,0,12,5),side:a.side<0?-1:1,frame:FR.includes(a.frame)?a.frame:FR[0]};
+    const o={n:str(a.n,"art"),o:a.o,k:num(a.k,-200,200,0),c:num(a.c,-200,200,0),w:num(a.w,.2,20,2),h:num(a.h,.2,20,2),y:num(a.y,0,20,5),side:a.side<0?-1:1,frame:FR.includes(a.frame)?a.frame:FR[0]};
     if(a.v!=null)o.v=num(a.v,0,1e6,0);if(a.lock!=null)o.lock=!!a.lock;if(a.nomat===true)o.nomat=true;if(typeof a.mt==="number"&&isFinite(a.mt))o.mt=num(a.mt,1/24,5,.25);
     if(/^(shelf|clock|lights)$/.test(a.t))o.t=a.t;const col=hex(a.col);if(col)o.col=col;
     if(typeof a.img==="string"&&a.img.length<4e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.img))o.img=a.img;
@@ -66,22 +66,27 @@ function cleanPlan(p){
   if(tape.length)out.tape=tape;   // pinned tape lines
   return out;
 }
-/* accepts: a backup file {plans:{...}}, a plan list [..], or one plan {rooms:[..]}. returns clean plans. */
-function readPlans(text){
-  text=String(text||"").trim();
-  /* the ai writes a short check list, then a code block: use the block that has rooms in it */
-  const blocks=[...text.matchAll(/```[a-z]*\s*([\s\S]*?)```/gi)].map(m=>m[1]);
-  const blk=blocks.find(b=>/"rooms"|"plans"/.test(b))||blocks.find(b=>/[{[]/.test(b));
-  if(blk)text=blk.trim();else text=text.replace(/^```[a-z]*\s*/i,"").replace(/```\s*$/,"");
-  if(text.length>1e6)throw new Error("too big (over 1 MB)");
-  const s=text.indexOf("{"),a=text.indexOf("[");
-  if(s<0&&a<0)throw new Error("no json found");
-  const st=Math.min(...[s,a].filter(i=>i>=0)),en=Math.max(text.lastIndexOf("}"),text.lastIndexOf("]"));
-  const v=JSON.parse(text.slice(st,en+1).replace(/,\s*([}\]])/g,"$1"));
+/* accepts: a backup file {plans:{...}}, a plan list [..], or one plan {rooms:[..]}. returns clean plans.
+   max: how much text to take. backup files hold wall-art photos, so they may be much bigger than a pasted answer */
+const FILE_MAX=3e7;
+function readPlans(text,max=1e6){
+  text=String(text||"").trim();if(text.length>max)throw new Error(`too big (over ${Math.round(max/1e6)} MB)`);
+  let v;try{v=JSON.parse(text)}catch(_){v=digJson(text)}   // plain json (a file, a share link) is read as it is, so no name in it gets changed
   const list=Array.isArray(v)?v:v&&v.plans&&typeof v.plans==="object"?Object.values(v.plans):[v];
   const out=list.map(cleanPlan).filter(Boolean);
   if(!out.length)throw new Error("no rooms found");
   return out;
+}
+/* json somewhere inside an ai's answer */
+function digJson(text){
+  /* the ai writes a short check list, then a code block: use the block that has rooms in it */
+  const blocks=[...text.matchAll(/```[a-z]*\s*([\s\S]*?)```/gi)].map(m=>m[1]);
+  const blk=blocks.find(b=>/"rooms"|"plans"/.test(b))||blocks.find(b=>/[{[]/.test(b));
+  if(blk)text=blk.trim();else text=text.replace(/^```[a-z]*\s*/i,"").replace(/```\s*$/,"");
+  const s=text.indexOf("{"),a=text.indexOf("[");
+  if(s<0&&a<0)throw new Error("no json found");
+  const st=Math.min(...[s,a].filter(i=>i>=0)),en=Math.max(text.lastIndexOf("}"),text.lastIndexOf("]"));
+  return JSON.parse(text.slice(st,en+1).replace(/,\s*([}\]])/g,"$1"));
 }
 /* adds plans as new copies. on a fresh first visit it swaps out the untouched starter plan. */
 function addPlans(list){
@@ -373,13 +378,13 @@ function takeHome(h){h=String(h||"").trim().slice(0,40);if(!h||h===HOME||!(FRESH
 
 /* open file: goes through the same checker, adds copies */
 $("fileI").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{if(f.size>1e6)throw 0;const txt=await f.text(),list=readPlans(txt);takeHome(homeOf(txt));done(addPlans(list),"file opened")}catch(_){msg("that file did not load")}};
+  try{if(f.size>FILE_MAX){msg("that file is too big (over 30 MB)");return}const txt=await f.text(),list=readPlans(txt,FILE_MAX);takeHome(homeOf(txt));done(addPlans(list),"file opened")}catch(_){msg("that file did not load")}};
 
 /* export → copy: same helper */
 $("copy").onclick=async e=>{const b=e.currentTarget,ok=await copyText($("js").value);flash(b,ok);if(ok)msg("copied");else{$("js").select();msg(COPYK+" to copy")}};
 
 /* export → load pasted: also takes a whole backup file now (uses its first plan) */
-$("loadJ").onclick=()=>{try{const p=readPlans($("js").value)[0];snap();P[cur]=fixPlan(Object.assign(p,{name:plan().name}));sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
+$("loadJ").onclick=()=>{try{const p=readPlans($("js").value,FILE_MAX)[0];snap();P[cur]=fixPlan(Object.assign(p,{name:plan().name}));sel=null;persist();build();renderCard();msg("loaded")}catch(e){msg("that text did not load")}};
 
 /* ---------- share link: the whole plan packed into the link, no server ----------
    plan → json → deflate (lossless, like zip) → base64url → after the #.
@@ -395,15 +400,17 @@ async function packPlan(p){
 async function unpackPlan(code){
   const m=/^1\.([A-Za-z0-9_-]+)$/.exec(code);if(!m)throw new Error("not a plan link");
   const z=b64u.dec(m[1]);if(z.length>4e5)throw new Error("too big");
-  const out=await pipe(z,new DecompressionStream("deflate-raw"));if(out.length>2e6)throw new Error("too big");
-  return new TextDecoder().decode(out);
+  /* count while it unpacks and stop early: a small link made on purpose could unpack to hundreds of MB and freeze the tab */
+  const rd=new Blob([z]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(),parts=[];let n=0;
+  for(;;){const r=await rd.read();if(r.done)break;n+=r.value.length;if(n>2e6){rd.cancel().catch(()=>{});throw new Error("too big")}parts.push(r.value)}
+  return new Blob(parts).text();
 }
 const shareURL=code=>location.origin+location.pathname+"#plan="+code;
 async function openFromHash(){
   const h=location.hash.match(/^#plan=(.+)$/);if(!h)return false;
   history.replaceState(null,"",location.pathname+location.search);   // so a reload doesn't add it twice
   try{const txt=await unpackPlan(decodeURIComponent(h[1]));let home="";try{home=String(JSON.parse(txt).home||"").trim().slice(0,40)}catch(_){}
-    const list=readPlans(txt),pn=list[0].name;
+    const list=readPlans(txt,2e6),pn=list[0].name;
     takeHome(home);addPlans(list);startEl.hidden=true;
     msg(`opened "${pn}"${home?` from "${home}"`:""} — your own copy, changes won't affect theirs`);return true}
   catch(e){msg("that share link didn't open — it may be cut off. ask for a fresh link or the backup file.");return false}
@@ -480,7 +487,7 @@ if(startEl.hidden){touchTip(2600);try{sessionStorage.removeItem("apt3d-pane")}ca
    ballpark new prices for a mid-range US store, before tax and delivery. made-up precision would mislead,
    so numbers are round and the panel says so. built-ins that come with an apartment are not counted.
    "find" is a plain web search for the item and its size: no store deals, no affiliate links. */
-const PRICE=[["chaise sectional",1600],["desk with hutch",450],["stacked washer",0],["washer",0],["fridge",0],["bathtub",0],["toilet",0],["vanity",0],["kitchen island",0],
+const PRICE=[["chaise sectional",1600],["desk with hutch",450],["stacked washer",0],["washer",0],["fridge",0],["bathtub",0],["toilet",0],["vanity",0],["kitchen island",0],["counter top",0],["stove",0],["sink",0],
   ["king bed",1400],["queen bed",1100],["full bed",850],["twin bed",550],["bunk bed",900],["crib",300],["sectional",1600],["loveseat",750],["couch",1100],["sofa",1100],
   ["armchair",400],["bean bag",150],["coffee table",200],["tv stand",250],["dining table",450],["bar stool",90],["office chair",300],["desk chair",150],["chair",90],
   ["floor mirror",150],["desk lamp",40],["desk plant",25],["desk",250],["dresser",450],["nightstand",120],["small bookshelf",80],["bookshelf",150],["piano",800],
