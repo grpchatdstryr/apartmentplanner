@@ -963,3 +963,9 @@ p,small,.tip,.note{text-wrap:pretty}
 /* the magnifier under a finger is never behind the bars */
 #fpTools,#fpHint{transition:opacity .12s}#fp.lens #fpTools,#fp.lens #fpHint{opacity:0;pointer-events:none}
 #card .sz button{flex:1 1 40%}#card .sz small{white-space:nowrap}
+/* floor plan on a phone on its side: the size box, the three ways in and the messages all fit beside the panel */
+@media(max-height:500px) and (min-width:560px){
+  #fp[data-g=size] #fpSide>p:not(.note){display:none}#fp[data-g=size] #fpSide .fone{grid-template-columns:1fr 1fr;margin-top:8px}
+  #fpGo{padding:10px}#fpGo .fgc{padding:14px 18px}#fpGo h2{font-size:22px}#fpGo .fgo{margin-top:12px}#fpGo .fgp{height:60px}#fpGo .fgp svg{height:50px}#fpGo .fgl{margin-top:8px}
+  body.flooring #msg{left:calc(50% - 160px);max-width:calc(100% - 350px)}
+}
