@@ -168,6 +168,7 @@ function fpAdopt(p){const base=n=>String(n).replace(/\s+\d+$/,"").toLowerCase();
 /* ---------- the screen ---------- */
 if(typeof document!=="undefined"){
 const FP=window.FP={on:false,id:null,tool:"sel",kind:"door",z:20,ox:0,oy:0,sel:null,h:null,box:null,pts:[],trH:[],trR:[],hot:null,skip:false,one:false,drop:null,horiz:true,solo:false,side:{w:0,d:0},tr:null,drag:null,lens:null,E:null,g:null,path:"",more:false,ok:[],mark:null,pane:""};
+FP.sh=()=>FP.g==="size"?.55:FP.g?.44:.36;   // phones: how much of the screen the panel takes. the one-size step is taller, so its box is never below the fold
 const fI=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const FTOOLS=[
   ["sel","move","v",fI('<path d="M5 3l14 8-6 1.8L10 19z"/>'),"pick and move walls, rooms and doors · v"],
@@ -358,7 +359,9 @@ const fpPicMark=()=>{FP.trH.push(fPicState(FP.tr));if(FP.trH.length>60)FP.trH.sh
 function fpPicBack(from,to){if(!FP.tr||!from.length)return false;to.push(fPicState(FP.tr));Object.assign(FP.tr,from.pop());fpKeep();fpLenClose();fpAll();return true}
 /* the ruler sits on a wall and its real length was typed: size the picture to that, and level a photo that was a little crooked.
    one: only stretch it the way the ruler runs */
-function fpScale(L){const t=FP.tr;if(!t||!(L>0))return;const[a,b]=fRuleW(t),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1e-6)return;const f=L/len,had=t.scaled,r=fRule(t),px=len*FP.z;if(had&&Math.abs(f-1)<1e-5)return;fpPicMark();
+function fpScale(L){const t=FP.tr;if(!t||!(L>0))return;const[a,b]=fRuleW(t),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1e-6)return;const f=L/len,had=t.scaled,r=fRule(t),px=len*FP.z;if(had&&Math.abs(f-1)<1e-5)return;
+  if(!had){const n=(r.moved||"").length;if(!n||(n<2&&Math.min(Math.abs(dx),Math.abs(dy))>len*.021)){msg(n?"drag the other orange end onto the wall too":"drag both orange ends onto a wall first");fpAll();return}}   // typed too early: the picture would come out the wrong size, or tilted
+  fpPicMark();
   let off=0;if(FP.one&&had){if(Math.abs(r.b.u-r.a.u)*t.s>=Math.abs(r.b.v-r.a.v)*fSy(t)){t.sy=fSy(t);t.s*=f}else t.sy=fSy(t)*f}
   else{const ang=Math.atan2(dy,dx)*180/Math.PI;off=ang-Math.round(ang/90)*90;if(Math.abs(off)<1.2||Math.abs(off)>12)off=0;if(t.sy)t.sy*=f;t.s*=f;t.rot=fr4(t.rot-off)}
   const q=fRot(t,r.a.u*t.s,r.a.v*fSy(t));t.cx=a.x-q.x;t.cy=a.y-q.y;t.scaled=true;t.refs=[];fpKeep();const has=plan().rooms.length;
@@ -387,7 +390,7 @@ function fpRuleBox(){const f=$("fpLen"),t=FP.tr,i=$("fpLenI");if(FP.tool!=="pic"
 function fpFit(){const[W,H]=fWH(),p=plan();let b=p.rooms.length?bounds():null;const t=FP.tr;
   if(t&&!t.hide){const a=t.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),iw=t.W*t.s,ih=t.H*fSy(t),w=(iw*c+ih*s)/2,h=(iw*s+ih*c)/2,q={x0:t.cx-w,y0:t.cy-h,x1:t.cx+w,y1:t.cy+h};b=b?{x0:Math.min(b.x0,q.x0),y0:Math.min(b.y0,q.y0),x1:Math.max(b.x1,q.x1),y1:Math.max(b.y1,q.y1)}:q}
   if(!b)b={x0:-2,y0:-2,x1:28,y1:20};
-  const side=matchMedia("(max-height:500px) and (min-width:560px)").matches,phone=W<=700&&!side,L=phone||side?16:40,Rr=phone?16:side?326:TOUCH?370:350,Tp=phone?(FP.g?96:60):side?60:76,B=phone?H*(FP.g?.44:.36):side?14:64;FP.z=Math.max(4,Math.min(120,Math.min((W-L-Rr)/(b.x1-b.x0+1),(H-Tp-B)/(b.y1-b.y0+1))));
+  const side=matchMedia("(max-height:500px) and (min-width:560px)").matches,phone=W<=700&&!side,L=phone||side?16:40,Rr=phone?16:side?326:TOUCH?370:350,Tp=phone?(FP.g?96:60):side?60:76,B=phone?H*FP.sh()+18:side?14:64;FP.z=Math.max(4,Math.min(120,Math.min((W-L-Rr)/(b.x1-b.x0+1),(H-Tp-B)/(b.y1-b.y0+1))));
   FP.ox=L+(W-L-Rr)/2-(b.x0+b.x1)/2*FP.z;FP.oy=Tp+(H-Tp-B)/2-(b.y0+b.y1)/2*FP.z}
 function fpZoom(f,px,py){const z=Math.max(4,Math.min(260,FP.z*f));f=z/FP.z;FP.ox=px-(px-FP.ox)*f;FP.oy=py-(py-FP.oy)*f;FP.z=z;fpSoon()}
 /* bring a spot into view if it isn't already */
@@ -431,7 +434,8 @@ function fpOver(){const p=plan(),z=FP.z,o=[],s=FP.sel,E=fE(),tool=FP.tool;
   if(tool!=="pic"&&!FP.drag&&FP.g!=="start"&&FP.g!=="size")fCheck().forEach(c=>{const wall=/gap|overlap|double|hole/.test(c.t);if(!(c.hard||c.t==="hole"||FP.mark===c.id)||(FP.g!=="check"&&!/gap|overlap/.test(c.t)))return;
     c.at.forEach(q=>{const m=5/z;o.push(`<path class="${wall?"fpbad":"fpmay"}${FP.mark===c.id?" on":""}" d="${fRect(q.x-(q.w<m?m/2:0),q.y-(q.d<m?m/2:0),Math.max(q.w,m),Math.max(q.d,m))}"/>`)})});
   FP.dims=[];
-  const dims=B=>fpShape(B).forEach(e=>{const L=fpLenIn(e),px=(e.b-e.a)*z,t=fTxt(L),need=e.o==="h"?t.length*6.7+18:26;if(px<need)return;const m=(e.a+e.b)/2,off=e.s*16;
+  const dims=B=>fpShape(B).forEach(e=>{const L=fpLenIn(e),px=(e.b-e.a)*z,t=fTxt(L),need=e.o==="h"?t.length*6.7+18:26;if(px<need)return;const op=e.o==="v"&&e.s<0&&FP.dims.find(q=>q.o==="v"&&q.s>0&&q.k<e.k&&Math.abs(fpLenIn(q)-L)<.01);if(op&&(e.k-op.k)*z<t.length*13.4+30)return;   // same size on both sides and no space for two tags: one is enough
+    const m=(e.a+e.b)/2,off=e.s*16;
     const i=FP.dims.push(e)-1;o.push(fChip(e.o==="h"?X(m):X(e.k)+(e.s>0?1:-1)*(t.length*3.35+12),e.o==="h"?Y(e.k)+off:Y(m),t,"dim",`data-dim="${i}"`))});
   if(!s&&FP.hot!=null&&fPicks()&&p.rooms[FP.hot])o.push(`<path class="fpsel" d="${fpShape(fpMates(p,p.rooms[FP.hot])).map(e=>wallPath({...e,a:e.a-HT,b:e.b+HT},Math.max(5/z,T))).join("")}"/>`);
   if(s&&s.t==="room"){const r=p.rooms[s.i];if(r){const B=fpMates(p,r);o.push(`<path class="fpsel" d="${fpShape(B).map(e=>wallPath({...e,a:e.a-HT,b:e.b+HT},Math.max(4/z,T))).join("")}"/>`);if(fPicks()&&!FP.box&&!(FP.drag&&FP.drag.k==="room"))dims(B)}}
@@ -458,7 +462,7 @@ function fpOver(){const p=plan(),z=FP.z,o=[],s=FP.sel,E=fE(),tool=FP.tool;
     [[ax,ay],[bx,by]].forEach(([x,y])=>o.push(`<circle class="fpend" cx="${n1(x)}" cy="${n1(y)}" r="${R+4}"/><path class="fpend x" d="M${n1(x-uy*(R+9))} ${n1(y+ux*(R+9))}L${n1(x+uy*(R+9))} ${n1(y-ux*(R+9))}"/>`));
     const[x,y]=fXAt(),r=FP.touch||TOUCH?15:12;o.push(`<g class="fpxb"><title>remove the picture · delete</title><circle cx="${n1(x)}" cy="${n1(y)}" r="${r}"/><path d="M${n1(x-4.5)} ${n1(y-4.5)}l9 9M${n1(x+4.5)} ${n1(y-4.5)}l-9 9"/></g>`)}
   if(tool==="join"&&s)fpRooms(p).forEach(q=>{if(fpMates(p,p.rooms[s.i]).includes(q.r))return;if(fTouch(p,p.rooms[s.i],q.r))o.push(`<path class="fpcan" d="${q.B.map(b=>fRect(b.x,b.y,b.w,b.d)).join("")}"/>`)});
-  if(FP.lens){const L=FP.lens,R=58,[W]=fWH(),cx=Math.max(R+6,Math.min(W-R-6,L.x)),cy=L.y-108<R+4?L.y+108:L.y-108;o.push(`<clipPath id="fpLc"><circle cx="${n1(cx)}" cy="${n1(cy)}" r="${R}"/></clipPath><circle class="fplz" cx="${n1(cx)}" cy="${n1(cy)}" r="${R}"/><g clip-path="url(#fpLc)"><g transform="translate(${n1(cx)} ${n1(cy)}) scale(2.4) translate(${n1(-L.x)} ${n1(-L.y)})"><use href="#fpA"/></g><path class="fpx" d="M${n1(cx-R)} ${n1(cy)}h${2*R}M${n1(cx)} ${n1(cy-R)}v${2*R}"/></g><circle class="fplr" cx="${n1(cx)}" cy="${n1(cy)}" r="${R}"/>`)}
+  fpEl.classList.toggle("lens",!!FP.lens);if(FP.lens){const L=FP.lens,R=58,[W]=fWH(),cx=Math.max(R+6,Math.min(W-R-6,L.x)),cy=L.y-108<R+4?L.y+108:L.y-108;o.push(`<clipPath id="fpLc"><circle cx="${n1(cx)}" cy="${n1(cy)}" r="${R}"/></clipPath><circle class="fplz" cx="${n1(cx)}" cy="${n1(cy)}" r="${R}"/><g clip-path="url(#fpLc)"><g transform="translate(${n1(cx)} ${n1(cy)}) scale(2.4) translate(${n1(-L.x)} ${n1(-L.y)})"><use href="#fpA"/></g><path class="fpx" d="M${n1(cx-R)} ${n1(cy)}h${2*R}M${n1(cx)} ${n1(cy-R)}v${2*R}"/></g><circle class="fplr" cx="${n1(cx)}" cy="${n1(cy)}" r="${R}"/>`)}
   $("fpO").innerHTML=o.join("");fpRuleBox()}
 const fTouch=(p,r,q)=>{const A=fpMates(p,r).map(fbox),B=fpMates(p,q).map(fbox);return fpParts(fpMask([A,B],(x,y)=>fin(A,x,y)||fin(B,x,y))).length===1};
 
@@ -521,7 +525,7 @@ function fpSide(){const el=$("fpSide");if(!FP.on)return;const p=plan(),s=FP.sel,
       +(!R.length?`<p>${fPic()?"drag a box over a room on the picture, corner to corner.":"drag a box on the grid, about the right size. you type the real size after."}</p>`
         :FP.path==="pic"?`<p>${fStat(p,R)}. drag a box over each room. odd one? <button data-tool2="poly" class="lk">go corner to corner</button></p>`
         :real===plain.length&&gu?`<p class="fgood">every size is real. ${fStat(p,R)}</p>`:`<p>${FP.path==="ai"?"check the ai's work: type each size from your plan.":"type each real size, inside, wall to wall."} <span class="gs">gray</span> is still a guess${real?`: ${real} of ${plain.length} done`:""}.</p>`)
-      +(R.length?fRows(p,R):"")+fDrops();foot=nav("back","next: doors")}
+      +(R.length?fRows(p,R):"")+fDrops();foot=nav("back","next: doors");if(!R.length)foot=foot.replace('class="pri"',"disabled")}
   else if(g==="doors"){const need=fCheck().filter(c=>c.t==="door"||c.t==="front"),win=(p.open||[]).some(d=>d.t==="window");
     h=fHead("doors and windows")+(need.length?`<p>${need.length===1?esc(need[0].say):need.every(c=>c.t==="door")?`${need.length} spots have no door`:"rooms still need doors"}. the app can guess them, then you drag them to the right spot.</p>${need.some(c=>c.fix)?'<button data-a="autodoor" class="pri wide">add doors for me</button>':""}`
       :`<p class="fgood">every room has a way in.</p>${win?"":`<p class="note">windows let light in and show in 3d. pick window, then tap a wall.</p>`}`)+fKinds();foot=nav("back","next: check")}
@@ -679,6 +683,9 @@ function fpTap(w,e){const t=FP.tool;fpHover(w,e);
 /* a dropped-in closet or bath opens to the room it shares the longest wall with. part of the same undo step */
 function fpAutoDoor(r){const E=fE(),M=fpMates(plan(),r);let b=null;E.filter(e=>M.includes(e.r)).forEach(e=>{E.forEach(f=>{if(M.includes(f.r)||f.o!==e.o||f.s===e.s||Math.abs(f.k-e.k)>.012)return;const lo=Math.max(e.a,f.a),hi=Math.min(e.b,f.b);if(hi-lo>1.9&&(!b||hi-lo>b.hi-b.lo))b={e,lo,hi}})});if(!b)return;
   const c=(b.lo+b.hi)/2,k=FP.kind;FP.kind="door";const s=fpSpan(E,b.e.o,b.e.k,c),d=s&&fDoor(s,c);FP.kind=k;if(d){d.s=-b.e.s;if(/closet|laundry/.test(r.n)&&b.hi-b.lo>5){d.w=4;d.c=fr4(c);d.pair=true}plan().open.push(d);fpDid()}}
+/* a drag that starts here: what was grabbed, and the plan as it was */
+function fGrip(k,h,w){const p=plan(),D={k,w,h,ox:FP.ox,oy:FP.oy,base:null};if(k==="pan")return D;D.base={rooms:clone(p.rooms),open:clone(p.open||[]),art:(p.art||[]).map(a=>({...a}))};
+  D.full=fpFull(p).map(d=>p.open.indexOf(d));D.kept=fpBroken(p).map(b=>p.rooms[b.i].n+b.ax);return D}
 const fPt=new Map();let fPin=null;
 fS.addEventListener("mousedown",e=>e.preventDefault());   // phones send this after a tap: without it the length box would lose its keyboard again
 fS.addEventListener("pointerdown",e=>{if(e.button===2)return;if(FP.tool==="sel"&&!$("fpLen").hidden){const i=$("fpLenI"),v=i.value===FP.ask?null:parseLen(i.value,"ft"),fn=fpAskFn;fpLenClose();if(v>0&&fn)fn(v)}FP.touch=e.pointerType==="touch";const w=fW(e);fPt.set(e.pointerId,w);try{fS.setPointerCapture(e.pointerId)}catch(_){}
@@ -694,7 +701,7 @@ fS.addEventListener("pointerdown",e=>{if(e.button===2)return;if(FP.tool==="sel"&
       if(h.k==="rl"){const c=fRuleW(q)[h.end==="a"?0:1];h.gx=c.x-w.x;h.gy=c.y-w.y;if(FP.touch)FP.lens={x:X(c.x),y:Y(c.y)}}}}
   else if(t!=="sel")FP.drag={k:"tap",w,ox:FP.ox,oy:FP.oy};
   else{const h=pick,s=FP.sel,p=plan();let k="pan";if(h){if(h.t==="wall")k="wall";else if(h.t==="open")k="open";else if(s&&s.t==="room"&&s.i===h.i)k="room"}
-    FP.drag={k,w,h,ox:FP.ox,oy:FP.oy,base:k==="pan"?null:{rooms:clone(p.rooms),open:clone(p.open||[]),art:(p.art||[]).map(a=>({...a}))}};if(k!=="pan"){FP.drag.full=fpFull(p).map(d=>p.open.indexOf(d));FP.drag.kept=fpBroken(p).map(b=>p.rooms[b.i].n+b.ax)}}
+    FP.drag=fGrip(k,h,w)}
   fpSoon()});
 fS.addEventListener("pointermove",e=>{const w=fW(e);if(fPt.has(e.pointerId))fPt.set(e.pointerId,w);
   if(fPin&&fPt.size>=2){const[a,b]=[...fPt.values()],d=Math.hypot(a.px-b.px,a.py-b.py),mx=(a.px+b.px)/2,my=(a.py+b.py)/2;FP.ox+=mx-fPin.mx;FP.oy+=my-fPin.my;if(fPin.d>8)fpZoom(d/fPin.d,mx,my);fPin={d,mx,my};fpSoon();return}
@@ -703,9 +710,10 @@ fS.addEventListener("pointermove",e=>{const w=fW(e);if(fPt.has(e.pointerId))fPt.
   if(D.k==="tap"){if(FP.touch){fpHover(w,e);FP.lens={x:w.px,y:w.py};fpSoon()}else if(D.moved){FP.ox=D.ox+w.px-D.w.px;FP.oy=D.oy+w.py-D.w.py;fpSoon()}return}
   if(D.k==="box"){fpHover(w,e);if(FP.touch)FP.lens={x:w.px,y:w.py};fpSoon();return}
   if(!D.moved)return;
+  if(D.k==="dim"&&FP.tool==="sel"&&FP.g!=="size"&&FP.dims[D.i]){const q=FP.dims[D.i],c=q.o==="h"?D.w.x:D.w.y;FP.drag=Object.assign(fGrip("wall",{t:"wall",o:q.o,k:q.k,c:Math.max(q.a+.1,Math.min(q.b-.1,c))},D.w),{moved:true});fpDragTo(FP.drag,w,e);return}   // the size tag sits right where you'd grab the wall: a tap types, a drag moves the wall
   if(D.k==="pan"){FP.ox=D.ox+w.px-D.w.px;FP.oy=D.oy+w.py-D.w.py;fpSoon();return}
   if(D.k==="rl"){const t=FP.tr,r=fRule(t),oth=fRuleW(t)[D.end==="a"?1:0],q={x:w.x+D.gx,y:w.y+D.gy};if(!e.altKey){const dx=Math.abs(q.x-oth.x),dy=Math.abs(q.y-oth.y);if(dy<dx*.021)q.y=oth.y;else if(dx<dy*.021)q.x=oth.x}
-    r[D.end]=fPu(t,q);if(FP.touch)FP.lens={x:X(q.x),y:Y(q.y)};if(!fpRaf)fpRaf=requestAnimationFrame(()=>{fpRaf=0;if(FP.on)fpOver()});return}
+    r[D.end]=fPu(t,q);r.moved=(r.moved||"").replace(D.end,"")+D.end;if(FP.touch)FP.lens={x:X(q.x),y:Y(q.y)};if(!fpRaf)fpRaf=requestAnimationFrame(()=>{fpRaf=0;if(FP.on)fpOver()});return}
   if(D.k==="size"){fpPicSize(D,w);fpSoon();return}
   if(D.k==="pic"){FP.tr.cx=D.cx+w.x-D.w.x;FP.tr.cy=D.cy+w.y-D.w.y;fpSoon();return}
   if(D.k==="wall"||D.k==="room"||D.k==="open")fpDragTo(D,w,e)});

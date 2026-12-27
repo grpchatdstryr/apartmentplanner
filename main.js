@@ -291,7 +291,7 @@ $("homeN").onclick=editHome;$("homeN").onkeydown=e=>{if(e.key==="Enter"||e.key==
 $("homeI").addEventListener("keydown",e=>{if(e.key==="Enter")endHome(true);if(e.key==="Escape")endHome(false)});
 $("homeI").addEventListener("blur",()=>endHome(true));
 function statsLine(){const p=plan(),area=planArea(p),SR=soloRooms(p),beds=SR.filter(r=>/bed/i.test(r.n)).length,baths=SR.filter(r=>/bath/i.test(r.n)).length,items=p.furn.length+(p.art||[]).length;
-  $("hstats").textContent=`${fmtArea(area)} · ${beds} bed · ${baths} bath · ${items} item${items===1?"":"s"}`}
+  $("hstats").textContent=!p.rooms.length?"":`${fmtArea(area)} · ${beds} bed · ${baths} bath · ${items} item${items===1?"":"s"}`}
 showHome();
 
 /* ---------- plan picker ---------- */

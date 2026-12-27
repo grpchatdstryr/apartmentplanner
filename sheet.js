@@ -48,7 +48,7 @@ sheet($("card"),{
     [r.parentElement,t].forEach(x=>{if(x){x.classList.add("up");at.after(x);at=x}})},
   key:()=>sel?cur+sel.k+sel.i:"",moved:()=>peek(),close:()=>{const b=$("card").querySelector('[data-a="close"]');if(b)b.click()},
   small:(H,all)=>{const t=sel&&sel.k==="furn"&&($("card").querySelector(".turn")||$("card").querySelector(".top"));return t?t.offsetTop+t.offsetHeight+(t.classList.contains("turn")?14:Math.min(120,H*.2)):Math.min(all,H*.4)}});
-sheet($("fpSide"),{key:()=>window.FP?String(FP.g||"")+(/box|sel|door/.test(FP.tool)?"":FP.tool)+(FP.sel?FP.sel.t+(FP.sel.i??FP.sel.k):""):"",small:(H,all)=>Math.min(all,H*(window.FP&&FP.g?.44:.36))});   // the steps carry their back / next row along
+sheet($("fpSide"),{key:()=>window.FP?String(FP.g||"")+(/box|sel|door/.test(FP.tool)?"":FP.tool)+(FP.sel?FP.sel.t+(FP.sel.i??FP.sel.k):""):"",small:(H,all)=>Math.min(all,H*(window.FP?FP.sh():.36))});   // the steps carry their back / next row along
 sheet($("add"),{dismiss:true,close:()=>openAdd(false)});
 const shAll=()=>{document.body.classList.toggle("sheets",sheetsOn());SHT.forEach(s=>s.fit(true))};
 [shMq,shSide].forEach(m=>m.addEventListener("change",shAll));addEventListener("resize",shAll);shAll();
