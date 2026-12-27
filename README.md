@@ -23,7 +23,9 @@ python3 -m http.server 8000
 | `sheet.js` | phones: the item card and floor plan panel as sheets you drag |
 | `walk.js` | first-person walk mode |
 | `sun.js` | time of day: light through the windows by time and season |
-| `floor.js` | floor plan section: draw rooms from above, trace a picture, fix an ai draft |
+| `floor.js` | floor plan section: four guided steps, draw rooms from above, trace a picture, fix an ai draft |
+| `plancheck.js` | floor plan math with no screen: starting shapes, typed sizes, doors by themselves, the finish check |
+| `tests/` | tests for the wall math. `node --test tests/*.test.js`, no install needed |
 | `start.js` | start screen: templates, open file, set up with ai |
 | `fonts/` | inter + inter tight (variable woff2, sil open font license), hosted here so the page makes no google request |
 | `vendor/` | three.js r128 + orbit controls, copied in so the site needs no cdn |

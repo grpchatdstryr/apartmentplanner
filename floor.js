@@ -7,7 +7,7 @@
    box edges sit on the middle of the walls, like everywhere in the app. sizes shown and typed are inside, wall face to wall face.
 
    angled walls would need outlines (a list of corners) stored on the room instead of boxes. everything that reads shapes in this
-   file goes through fpShape / fpRegion / fpSetRoom, so that is where a slanted edge would go in. 3d (build in main.js) is the bigger part. */
+   file goes through fpShape / fpSetRoom, so that is where a slanted edge would go in. 3d (build in main.js) is the bigger part. */
 
 /* ---------- shapes: plain math on boxes {x,y,w,d}, no screen ---------- */
 const FMIN=.35;                                       // thinnest box a wall drag may leave, in feet
@@ -63,15 +63,17 @@ function fpSetRoom(p,r,boxes){const old=fpMates(p,r),at=p.rooms.indexOf(r);boxes
   p.rooms.splice(Math.min(at,p.rooms.indexOf(r))+1,0,...boxes.slice(1).map(b=>Object.assign(clone(r),b)));return r}
 const fpLike=(r,extra)=>{const o=clone(r);["x","y","w","d","j"].forEach(k=>delete o[k]);return Object.assign(o,extra)};
 function fpName(p,base){const u=new Set(p.rooms.map(r=>String(r.n).toLowerCase()));if(!u.has(base.toLowerCase()))return base;let k=2;while(u.has((base+" "+k).toLowerCase()))k++;return base+" "+k}
+/* a leftover sliver thinner than its own walls is not a room */
+const fpRoomy=B=>fpArea(B)>.6&&B.some(b=>Math.min(b.w,b.d)>FMIN);
 /* several separate pieces for one room: the biggest keeps the room, the others become rooms of their own */
-function fpSetParts(p,r,parts){parts=parts.filter(B=>fpArea(B)>.6).sort((a,b)=>fpArea(b)-fpArea(a));if(!parts.length){fpSetRoom(p,r,[]);return}
+function fpSetParts(p,r,parts){parts=parts.filter(fpRoomy).sort((a,b)=>fpArea(b)-fpArea(a));if(!parts.length){fpSetRoom(p,r,[]);return}
   fpSetRoom(p,r,parts[0]);parts.slice(1).forEach(B=>{const q=fpLike(r,{n:fpName(p,r.n)});Object.assign(q,B[0]);p.rooms.push(q);fpSetRoom(p,q,B)})}
 /* a new shape lands on the plan. drawn on top of a room it takes that space (a closet, a chimney). drawn around rooms, it gets
    what is left over (a hall around everything) */
 function fpAdd(p,boxes,meta){let mine=[boxes];const cutBy=[];
   fpRooms(p).forEach(({r,B})=>{const sh=fpShare(B,boxes);if(sh<.05)return;
     if(sh>=fpArea(B)*.97)mine=mine.flatMap(M=>fpCut(M,B));else{fpSetParts(p,r,fpCut(B,boxes));cutBy.push(r)}});
-  mine=mine.filter(B=>fpArea(B)>.6).sort((a,b)=>fpArea(b)-fpArea(a));if(!mine.length)return null;
+  mine=mine.filter(fpRoomy).sort((a,b)=>fpArea(b)-fpArea(a));if(!mine.length)return null;
   const r=Object.assign({n:"room"},meta,mine[0][0]);r.n=fpName(p,r.n);p.rooms.push(r);fpSetRoom(p,r,mine[0]);
   mine.slice(1).forEach(B=>{const q=fpLike(r,{n:fpName(p,r.n)});Object.assign(q,B[0]);p.rooms.push(q);fpSetRoom(p,q,B)});
   return{r,cutBy}}
@@ -155,15 +157,6 @@ function fpIssues(p){const R=fpRooms(p),out=[];
   for(let a=0;a<R.length;a++)for(let b=0;b<R.length;b++){if(a===b)continue;E[a].forEach(e=>{if(e.s>0)return;E[b].forEach(f=>{if(f.o!==e.o||f.s<0)return;const g=f.k-e.k,lo=Math.max(e.a,f.a),hi=Math.min(e.b,f.b);
       if(g>.012&&g<.6&&hi-lo>.3)out.push(Object.assign({t:"gap",A:R[a],Z:R[b],small:true,e,f},e.o==="v"?{x:e.k,y:lo,w:g,d:hi-lo}:{x:lo,y:e.k,w:hi-lo,d:g}))})})}
   return out}
-/* close small gaps and overlaps by moving the smaller room's wall. a bigger overlap: the smaller room keeps the space */
-function fpTidy(p){let n=0;for(let t=0;t<60;t++){const L=fpIssues(p).filter(q=>!q.skip);if(!L.length)break;let did=false;
-    for(const q of L){const sm=fpArea(q.A.B)<fpArea(q.Z.B)?q.A:q.Z,big=sm===q.A?q.Z:q.A;
-      if(q.t==="overlap"&&!q.small){fpSetParts(p,big.r,fpCut(big.B.map(fbox),sm.B.map(fbox)));did=true}
-      else{const v=q.t==="gap"?q.e.o==="v":q.w<=q.d,pick=(G,k)=>fpShape(G.B).find(e=>e.o===(v?"v":"h")&&Math.abs(e.k-k)<.012&&Math.min(e.b,v?q.y+q.d:q.x+q.w)-Math.max(e.a,v?q.y:q.x)>.01);
-        const k0=v?q.x:q.y,k1=k0+(v?q.w:q.d),es=pick(sm,k0)||pick(sm,k1);if(es){const to=Math.abs(es.k-k0)<.012?k1:k0;did=Math.abs(fpMoveWall(p,es,to-es.k))>1e-4}
-        if(!did){const eb=pick(big,k0)||pick(big,k1);if(eb){const to=Math.abs(eb.k-k0)<.012?k1:k0;did=Math.abs(fpMoveWall(p,eb,to-eb.k))>1e-4}}}
-      if(did){n++;break}}
-    if(!did)break}return n}
 /* an ai draft writes an L as "living" + "living 2" with no wall between: make that one real room */
 function fpAdopt(p){const base=n=>String(n).replace(/\s+\d+$/,"").toLowerCase();let hit=true;
   while(hit){hit=false;for(const d of p.open||[]){if(!d.nowall||d.jn)continue;const v=d.o==="v",at=s=>p.rooms.find(r=>v?d.k+s*.3>r.x&&d.k+s*.3<r.x+r.w&&d.c>r.y&&d.c<r.y+r.d:d.c>r.x&&d.c<r.x+r.w&&d.k+s*.3>r.y&&d.k+s*.3<r.y+r.d),a=at(-1),b=at(1);
@@ -174,22 +167,27 @@ function fpAdopt(p){const base=n=>String(n).replace(/\s+\d+$/,"").toLowerCase();
 
 /* ---------- the screen ---------- */
 if(typeof document!=="undefined"){
-const FP=window.FP={on:false,id:null,tool:"sel",kind:"door",z:20,ox:0,oy:0,sel:null,h:null,box:null,pts:[],trH:[],trR:[],hot:null,skip:false,one:false,drop:null,horiz:true,solo:false,side:{w:1,d:1},tr:null,drag:null,lens:null,E:null};
+const FP=window.FP={on:false,id:null,tool:"sel",kind:"door",z:20,ox:0,oy:0,sel:null,h:null,box:null,pts:[],trH:[],trR:[],hot:null,skip:false,one:false,drop:null,horiz:true,solo:false,side:{w:0,d:0},tr:null,drag:null,lens:null,E:null,g:null,path:"",more:false,ok:[],mark:null,pane:""};
 const fI=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const FTOOLS=[
-  ["sel","select","v",fI('<path d="M5 3l14 8-6 1.8L10 19z"/>'),"select and move · v"],
-  ["box","room","b",fI('<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 9v6M9 12h6"/>'),"drag out a room · b"],
-  ["poly","odd shape","c",fI('<path d="M4 4h16v9h-7v7H4z"/><circle cx="4" cy="4" r="1.6" fill="currentColor"/><circle cx="20" cy="13" r="1.6" fill="currentColor"/>'),"click corner to corner around any square-cornered shape · c"],
+  ["sel","move","v",fI('<path d="M5 3l14 8-6 1.8L10 19z"/>'),"pick and move walls, rooms and doors · v"],
+  ["box","draw","b",fI('<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 9v6M9 12h6"/>'),"drag out a room · b"],
   ["split","split","s",fI('<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 3v18" stroke-dasharray="2.5 2.5"/>'),"cut a room in two · s"],
   ["door","doors","d",fI('<path d="M4 20h3M17 20h3M7 20V7"/><path d="M7 7a13 13 0 0 1 10 13"/>'),"doors, openings and windows · d"]];
+const FKEYS={v:"sel",b:"box",c:"poly",s:"split",d:"door"};
+const FIC={poly:fI('<path d="M4 4h16v9h-7v7H4z"/><circle cx="4" cy="4" r="1.6" fill="currentColor"/><circle cx="20" cy="13" r="1.6" fill="currentColor"/>'),split:FTOOLS[2][3],
+  pic:fI('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M4 16l5-5 4 4 2.5-2.5L20 17"/><circle cx="15.5" cy="9" r="1.3"/>'),hist:fI('<path d="M4.5 9A8 8 0 1 1 4 13"/><path d="M4 4.5V9h4.5"/><path d="M12 8v4.5l3 2"/>'),
+  fit:fI('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),unit:fI('<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>'),ai:fI('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1-5.1-1.9 5.1-1.9z"/>'),
+  guide:fI('<circle cx="5" cy="6" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="5" cy="18" r="1.6"/><path d="M10 6h10M10 12h10M10 18h10"/>'),more:fI('<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>')};
 const fpEl=document.createElement("section");fpEl.id="fp";fpEl.hidden=true;fpEl.setAttribute("aria-label","floor plan editor");
+const fMi=(id,i,t,k,x)=>`<button id="${id}" ${x||""}>${i}<span>${t}</span>${k?`<kbd>${k}</kbd>`:""}</button>`;
 fpEl.innerHTML=`<svg id="fpS" role="application" aria-label="floor plan drawing"><g id="fpG"></g><g id="fpA"><image id="fpI" preserveAspectRatio="none"/><g id="fpR"></g></g><g id="fpO"></g></svg>
   <div id="fpTools" role="toolbar" aria-label="floor plan tools">${FTOOLS.map(([k,n,,i,t])=>`<button class="tb" data-tool="${k}" data-tip="${t}" aria-label="${n}">${i}<span>${n}</span></button>`).join("")}
-    <i class="sep"></i><button class="tb" id="fpPicB" data-tip="a picture of your plan to trace over" aria-label="picture to trace">${fI('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M4 16l5-5 4 4 2.5-2.5L20 17"/><circle cx="15.5" cy="9" r="1.3"/>')}<span>picture</span></button>
     <i class="sep"></i><button class="tb" id="fpU" data-tip="undo · ctrl+z" aria-label="undo">${fI('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}</button><button class="tb" id="fpRe" data-tip="redo · ctrl+shift+z" aria-label="redo">${fI('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')}</button>
-    <button class="tb histB" id="fpH" data-tip="undo history · h" aria-label="undo history">${fI('<path d="M4.5 9A8 8 0 1 1 4 13"/><path d="M4 4.5V9h4.5"/><path d="M12 8v4.5l3 2"/>')}</button>
-    <button class="tb" id="fpF" data-tip="fit it all on screen · f" aria-label="fit on screen">${fI('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</button></div>
-  <aside id="fpSide"></aside>
+    <i class="sep"></i><button class="tb" id="fpMoreB" data-tip="more tools" aria-label="more tools" aria-expanded="false" aria-controls="fpMore">${FIC.more}</button></div>
+  <div id="fpMore" hidden role="group" aria-label="more tools">${fMi("fpPoly",FIC.poly,"draw an odd shape","c",'data-tool="poly"')}${fMi("fpSplitB",FIC.split,"split a room","s",'data-tool="split"')}${fMi("fpPicB",FIC.pic,"trace a picture","")}<i></i>${fMi("fpF",FIC.fit,"fit on screen","f")}${fMi("fpH",FIC.hist,"undo history","h",'class="histB"')}${fMi("fpUn",FIC.unit,"show meters","u")}${fMi("fpAi",FIC.ai,"walls look wrong? ask an ai","")}<i></i>${fMi("fpGu",FIC.guide,"skip the steps","")}</div>
+  <aside id="fpSide" aria-label="floor plan panel"></aside>
+  <div id="fpGo" hidden></div>
   <div id="fpHint" aria-live="polite"></div>
   <form id="fpLen" hidden><label id="fpLenL" for="fpLenI"></label><input id="fpLenI" autocomplete="off" enterkeyhint="done"><button class="pri">ok</button></form>
   <input id="fpFile" type="file" accept="image/*" hidden>`;
@@ -200,16 +198,55 @@ const fTxt=v=>fmtLen(v,"ft"),fRoom=()=>FP.sel&&FP.sel.t==="room"?plan().rooms[FP
 const fE=()=>FP.E||(FP.E=fpEdges(plan()));
 const fAcross=(B,e)=>{const m=(e.a+e.b)/2,f=fpShape(B).filter(f=>f.o===e.o&&f.s===-e.s&&(f.k-e.k)*e.s>.01&&m>f.a&&m<f.b).sort((a,b)=>Math.abs(a.k-e.k)-Math.abs(b.k-e.k))[0];return f?Math.abs(f.k-e.k)-T:null};
 
+/* ---------- the four steps: start, rooms, doors, check ----------
+   a new plan walks through these. FP.g is the step you're on, null = all tools, no steps. "size" sits between start and rooms: one
+   real length, so the whole shape or picture has the right scale. FP.path is how the plan was started: shape, draw, pic or ai.
+   kept per browser for one plan at a time, so a reload or a look at the 3d brings you back to the same step */
+const FGS=[["start","start"],["rooms","rooms"],["doors","doors"],["check","check"]],FGKEY="apt3d-fpstep",FOKEY="apt3d-fpok";
+const fgSaved=()=>{try{const g=JSON.parse(localStorage.getItem(FGKEY)||"null");return g&&P[g.id]?g:null}catch(e){return null}};
+const fgKeep=(id,step,path)=>{try{if(step)localStorage.setItem(FGKEY,JSON.stringify({id,step,path}));else localStorage.removeItem(FGKEY)}catch(e){}};
+const fgTool=()=>FP.g==="doors"?"door":FP.g==="rooms"&&(!plan().rooms.length||fPic()||FP.path==="draw")?"box":"sel";
+function fgGo(step){FP.back=null;fpLenClose();fpMenu(false);FP.g=step;FP.sel=null;FP.mark=null;FP.pane="";fgKeep(FP.id,step,FP.path);if(step==="size"&&FP.path!=="pic"){const R=fpRooms(plan()).filter(q=>q.B.length===1).sort((a,b)=>fpArea(b.B)-fpArea(a.B));if(R.length)FP.sel={t:"room",i:R[0].i}}
+  const s=FP.sel;fpTool(step==="size"&&FP.path==="pic"?"pic":fgTool());FP.sel=s;if(step!=="start")fpFit();fpAll();$("fpSide").scrollTop=0;if(step==="size"&&s&&!TOUCH&&!FP.touch){const i=$("fpSide").querySelector('[data-l="sz"]');if(i){i.focus();i.select()}}}
+function fgNext(){const i=$("fpSide").querySelector('[data-l]:focus');if(i)fpCommit(i);const g=FP.g;
+  if(g==="size"){const q=$("fpSide").querySelector('[data-l="sz"]');if(q&&q.value!==q.defaultValue&&!fpCommit(q))return;fgGo("rooms")}else if(g==="rooms"){if(!plan().rooms.length){msg("draw a room first");return}fgGo("doors")}else if(g==="doors")fgGo("check")}
+function fgBack(){const g=FP.g;fgGo(g==="check"?"doors":g==="doors"?"rooms":g==="rooms"&&FP.path==="shape"&&plan().rooms.length&&fpRooms(plan()).some(q=>q.B.length===1)&&plan().rooms.length>1?"size":"start")}
+function fgOff(){FP.g=null;fgKeep();fpMenu(false);FP.pane="";fpTool(plan().rooms.length?"sel":"box");fpFit();fpAll()}
+/* a shape was picked: it becomes the plan in one undo step */
+function fgShape(k){const S=FSHAPES.find(q=>q.k===k);if(!S)return;FP.path="shape";fpEdit(p=>{const q=S.make();p.rooms=q.rooms;p.open=q.open;p.iw=1;syncJoins(p);return true},true,true);
+  if(S.k==="one"){fgGo("rooms");FP.sel={t:"room",i:0};fpAll();fpFocus()}else fgGo("size")}
+const fgPic=n=>n==="pic"?`<svg class="mini" viewBox="0 0 120 84" aria-hidden="true"><rect x="16" y="8" width="88" height="68" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/><g opacity=".35" fill="none" stroke="currentColor" stroke-width="2"><path d="M26 18h40v48H26zM66 18h28v22H66zM66 40h28v26H66z"/></g><rect x="26" y="18" width="40" height="48" fill="#b07a52" opacity=".8"/><path d="M26 72h40" stroke="#e0662b" stroke-width="2.6"/><circle cx="26" cy="72" r="3.4" fill="#e0662b"/><circle cx="66" cy="72" r="3.4" fill="#e0662b"/></svg>`:n==="shape"?planSvg(FSHAPES[2].make()):PIC_DRAW;
+/* the first card, in the middle of the empty grid */
+function fgCard(){const el=$("fpGo"),on=FP.g==="start";el.hidden=!on;if(!on){el.innerHTML="";return}const p=plan(),has=p.rooms.length,full=(p.furn||[]).length,shapes=FP.pane==="shapes";
+  const html=shapes?`<div class="fgc"><div class="fgh"><button data-a="gpane" data-v="" class="fgb" aria-label="back">←</button><div><h2>pick the closest shape</h2><p class="note">it doesn't have to match. you type your real sizes next.</p></div></div>
+      <div class="fgs">${FSHAPES.map(S=>`<button data-a="gshape" data-v="${S.k}"><span class="stm">${planSvg(S.make())}</span><b>${S.n}</b></button>`).join("")}</div></div>`
+    :`<div class="fgc"><h2>${has?"start another way":"set up your place"}</h2><p class="note">${has?"your rooms stay unless you pick a shape. undo brings them back.":"four short steps: start, rooms, doors, check. nothing here is final."}</p>
+      <div class="fgo"><button data-a="gpic">${`<span class="fgp">${fgPic("pic")}</span>`}<span class="fgt"><b>trace a picture</b><span>got a floor plan or a screenshot of one? this is the most exact.</span></span></button>
+      ${full?"":`<button data-a="gpane" data-v="shapes"><span class="fgp">${fgPic("shape")}</span><span class="fgt"><b>pick a shape</b><span>choose one close to yours, then type your sizes.</span></span></button>`}
+      <button data-a="gdraw"><span class="fgp">${fgPic("draw")}</span><span class="fgt"><b>${has?"keep going with my rooms":"draw it"}</b><span>${has?"add rooms and type sizes.":"drag rooms onto a grid, one by one."}</span></span></button></div>
+      <p class="fgl">${has?"":'<button data-a="ai">let ai make a rough draft</button>'}<button data-a="goff">skip the steps</button></p></div>`;
+  if(el.dataset.k!==html.length+(shapes?"s":"h")+has||!el.firstChild){el.innerHTML=html;el.dataset.k=html.length+(shapes?"s":"h")+has}}
+$("fpGo").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)fpAct(b.dataset.a,b.dataset.v)});
+function fpMenu(on){const m=$("fpMore"),b=$("fpMoreB");m.hidden=!on;b.classList.toggle("on",on);b.setAttribute("aria-expanded",on);if(on){openHist(false);const t=$("fpTools").getBoundingClientRect(),e=fpEl.getBoundingClientRect(),r=b.getBoundingClientRect();m.style.top=Math.round(t.bottom-e.top+6)+"px";m.style.left=Math.round(Math.max(6,Math.min(e.width-262,r.right-e.left-256)))+"px";
+  $("fpUn").querySelector("span").textContent=MET?"show feet":"show meters";$("fpGu").querySelector("span").textContent=FP.g?"skip the steps":"guide me step by step";$("fpPicB").querySelector("span").textContent=FP.tr?"picture under the plan":"trace a picture";$("fpAi").hidden=!plan().rooms.length}}
+/* what the check found, without the ones you said are fine. worked out once per change */
+const fCheck=()=>{const E=fE(),g=!!FP.g&&FP.path!=="pic";return(E.chk||(E.chk=fpCheck(plan(),{guess:g}))).filter(c=>!FP.ok.includes(c.id))};
+const fOkAll=()=>{try{return JSON.parse(localStorage.getItem(FOKEY)||"{}")||{}}catch(e){return{}}};
+function fOkAdd(id){FP.ok.push(id);const o=fOkAll();Object.keys(o).forEach(k=>{if(!P[k])delete o[k]});o[FP.id]=FP.ok.slice(-40);try{localStorage.setItem(FOKEY,JSON.stringify(o))}catch(e){}}
+
 /* ---------- opening and leaving ---------- */
 function fpOpen(i){if(PREVIEW||FP.on)return;if(SUN)sunOn(false);if(WALK)exitWalk();if(VIEW)setView(false);if(MODE)setMode(MODE);if(pickCancel)pickCancel();
   openAdd(false);openHist(false);["shareBox","backupBox","costBox","fixBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});
   const r=i!=null?plan().rooms[i]:null;sel=null;renderCard();GRP.clear();
   FP.on=true;fpEl.hidden=false;document.body.classList.add("flooring");$("secF").classList.add("on");$("sec3").classList.remove("on");fpLoad();
-  if(r)FP.sel={t:"room",i:plan().rooms.indexOf(r)};fpAll()}
-function fpLoad(){FP.id=cur;FP.sel=null;FP.hot=null;FP.tr=null;FP.trH=[];FP.trR=[];FP.gone=null;FP.skip=false;fpDrop();FP.tool=plan().rooms.length?"sel":"box";FP.E=null;fpFit();
-  const id=cur;fpDB("readonly",st=>st.get(id)).then(t=>{if(t&&t.gone){fpDB("readwrite",st=>st.delete(id)).catch(()=>{});return}if(t&&t.blob&&FP.id===id&&!FP.tr){fpUse(t);if(!t.scaled&&FP.tool==="box"&&!FP.box)FP.tool="pic";fpFit();fpAll()}}).catch(()=>{})}
+  if(r&&FP.g!=="start")FP.sel={t:"room",i:plan().rooms.indexOf(r)};fpAll()}
+function fpLoad(){FP.id=cur;FP.sel=null;FP.hot=null;FP.tr=null;FP.trH=[];FP.trR=[];FP.gone=null;FP.skip=false;fpDrop();FP.E=null;FP.mark=null;FP.pane="";fpMenu(false);
+  {const g=fgSaved(),mine=g&&g.id===cur;FP.path=mine?g.path||"":"";FP.g=mine&&FGS.concat([["size"]]).some(q=>q[0]===g.step)?g.step:plan().rooms.length?null:"start";const o=fOkAll()[cur];FP.ok=Array.isArray(o)?o.slice():[];
+   if(!mine)fpForget(plan())}   // walls can be moved in 3d too: a typed size that isn't true any more is forgotten
+  FP.tool=FP.g?fgTool():plan().rooms.length?"sel":"box";if(FP.g==="size"&&FP.path==="pic"){FP.g=plan().rooms.length?"rooms":"start"}fpFit();
+  const id=cur;fpDB("readonly",st=>st.get(id)).then(t=>{if(t&&t.gone){fpDB("readwrite",st=>st.delete(id)).catch(()=>{});return}if(t&&t.blob&&FP.id===id&&!FP.tr){fpUse(t);if(FP.g==="start"){FP.path="pic";FP.g=t.scaled?"rooms":"size";fgKeep(id,FP.g,"pic")}if(!t.scaled&&/box|sel/.test(FP.tool)&&!plan().rooms.length)FP.tool="pic";else if(FP.g)FP.tool=fgTool();fpFit();fpAll()}}).catch(()=>{})}
 /* quiet: another screen is taking over, so don't draw 3d for nothing */
-function fpClose(quiet){if(!FP.on)return;fpDrop();const p=plan(),bare=!p.rooms.length;openHist(false);
+function fpClose(quiet){if(!FP.on)return;fpDrop();const p=plan(),bare=!p.rooms.length;openHist(false);fpMenu(false);
   $("fixBox").hidden=true;FP.on=false;fpEl.hidden=true;document.body.classList.remove("flooring");$("secF").classList.remove("on");$("sec3").classList.add("on");
   if(bare){const others=Object.keys(P).filter(k=>k!==cur);
     if(quiet){if(!FP.tr&&others.length){delete P[cur];cur=others[others.length-1];hist=[];redo=[];planUI();persistLocal()}}
@@ -222,24 +259,29 @@ const _build3=build;build=function(){if(!FP.on||PREVIEW)return _build3.apply(thi
 function fpNew(name){return{name,rooms:[],open:[],furn:[],art:[],ov:4,iw:1}}
 function fpFresh(){FP.on=true;addPlans([fpNew("My floor plan")]);FP.on=false;startEl.hidden=true;fpOpen()}
 /* ai drafts land here too. a picture you had on an empty drawing comes along */
-function fpDraft(list){const from=cur,had=P[from]&&!P[from].rooms.length&&!PREVIEW0();FP.on=true;const n=addPlans(list);FP.on=false;const to=cur;startEl.hidden=true;
+function fpDraft(list){list.forEach(p=>fpNeat(p));const from=cur,had=P[from]&&!P[from].rooms.length&&!PREVIEW0();FP.on=true;const n=addPlans(list);FP.on=false;const to=cur;startEl.hidden=true;fgKeep(to,"rooms","ai");
   const go=()=>{fpOpen()};if(had&&from!==to)fpDB("readonly",st=>st.get(from)).then(t=>{if(t)return fpDB("readwrite",st=>st.put(Object.assign(t,{id:to}))).then(()=>fpDB("readwrite",st=>st.delete(from)))}).catch(()=>{}).then(()=>{if(P[from]&&!P[from].rooms.length){delete P[from];planUI();persistLocal()}if(FP.on&&FP.id===to&&!FP.tr)fpLoad(),fpAll()});
   go();return n}
 const PREVIEW0=()=>FRESH;
 
 /* ---------- edits: one undo step each ---------- */
-function fpEdit(fn,quiet){const p=plan(),full=fpFull(p),n0=(p.open||[]).length+(p.art||[]).length;snap();const r=fn(p);
+/* typed: the edit is a size someone typed (or a fix), so sizes typed before stay remembered even if this one bumped them */
+function fpEdit(fn,quiet,typed){const p=plan(),full=fpFull(p),kept=fpBroken(p).map(b=>p.rooms[b.i].n+b.ax);snap();const r=fn(p);
   if(r===false||r===null){hist.pop();if(redoBak)redo=redoBak;updUR();fpAll();return false}
-  const lost=fpTidyOpen(p,full);fpDid();if(lost&&!quiet)msg(`${lost} door${lost>1?"s or wall pieces":" or wall piece"} lost its wall and went away · undo brings it back`,4000);return r||true}
+  const lost=fpTidyOpen(p,full);if(!typed)fpForget(p,kept);fpDid();if(lost&&!quiet)msg(`${lost} door${lost>1?"s or wall pieces":" or wall piece"} lost its wall and went away · undo brings it back`,4000);return r||true}
 function fpDid(){syncJoins(plan());FP.E=null;persist();statsLine();updUR();fpAll()}
 const fMeta=n=>{const k=String(n).toLowerCase(),q=/bath|laundry/.test(k)?["tile","#eceef0"]:/kitchen|entry/.test(k)?["vinyl","#d9cfc0"]:/bed|closet/.test(k)?["carpet","#d8d2c8"]:/balcony|patio/.test(k)?["concrete","#b9b8b4"]:["wood","#b07a52"];return{n,f:q[0],c:FLOORS.includes(q[0])?q[1]:"#d8d2c8"}};
 /* a room was drawn or grown over its neighbors: they give up that space */
 function fpTake(p,r){const mine=fpMates(p,r).map(fbox);fpRooms(p).forEach(q=>{if(fpMates(p,r).includes(q.r))return;if(fpShare(q.B,mine)>.05)fpSetParts(p,q.r,fpCut(q.B.map(fbox),mine))})}
 function fpPut(boxes,meta){let R=null;if(fpEdit(p=>{R=fpAdd(p,boxes,Object.assign({},meta||fMeta("room")));return R?true:false})===false){msg("no space left there");return null}
-  FP.sel={t:"room",i:plan().rooms.indexOf(R.r)};if(R.cutBy.length)msg(`took its space out of ${R.cutBy.map(r=>r.n).join(", ")}`);return R.r}
+  FP.sel={t:"room",i:plan().rooms.indexOf(R.r)};fpShow(fpMates(plan(),R.r));if(R.cutBy.length)msg(`took its space out of ${R.cutBy.map(r=>r.n).join(", ")}`);return R.r}
 
 /* ---------- snapping ---------- */
 const fTol=()=>(FP.touch?15:9)/FP.z;
+/* the draw tool with the steps on also picks and moves: a press inside a room is that room, a press anywhere else draws. doors can be
+   picked with the door tool in hand */
+const fPicks=()=>FP.tool==="sel"||FP.tool==="door"||(FP.tool==="box"&&!!FP.g);
+const fGrab=h=>!!h&&(FP.tool==="sel"||h.t==="open"||(FP.tool==="box"&&!!FP.g&&!FP.box&&h.t==="room"));
 /* round to 3 inches (5 cm) on an empty grid. over a picture, or zoomed in, to the inch (1 cm), since you're following real lines */
 const fPic=()=>!!(FP.tr&&!FP.tr.hide);   // a picture is showing: corners are traced, see fpTrace
 const fStep=()=>{const fine=FP.z>55||fPic();return MET?(fine?1:5)/CM:fine?1/12:FP.z>14?.25:.5};
@@ -279,9 +321,9 @@ function fExact(pts){const q=pts.map(p=>({...p})),C=q.map((p,i)=>i?fSideCorr(q,i
     if(Math.abs(to-old)<1e-6)continue;b[ax]=to;const nx=q[(i+1)%q.length];if(i+1<q.length)nx[ax]=to}
   return q}
 function fpFinish(){const pts=FP.pts;if(pts.length<3){msg("click at least 3 corners first");return}
-  if(fPic()){const q=fClosed(pts),A=q.length>=4?fpArea(fpPoly(q)[0]||[]):0;FP.pts=[];fpLenClose();if(A<1){msg("that shape has no inside. try again, going around the room");fpAll();return}FP.tool="sel";fpPutTraced(q);fpFocus();return}
+  if(fPic()){const q=fClosed(pts),A=q.length>=4?fpArea(fpPoly(q)[0]||[]):0;FP.pts=[];fpLenClose();if(A<1){msg("that shape has no inside. try again, going around the room");fpAll();return}FP.tool=FP.g?fgTool():"sel";fpPutTraced(q);fpFocus();return}
   const q=fExact(fClosed(pts)),B=q.length>=4?fpPoly(q):[];FP.pts=[];fpLenClose();
-  if(!B.length||fpArea(B[0])<1){msg("that shape has no inside. try again, going around the room");fpAll();return}FP.tool="sel";fpPut(B[0]);fpFocus()}
+  if(!B.length||fpArea(B[0])<1){msg("that shape has no inside. try again, going around the room");fpAll();return}FP.tool=FP.g?fgTool():"sel";fpPut(B[0]);fpFocus()}
 
 /* ---------- picture underneath: kept in this browser only ---------- */
 const fpDB=(mode,fn)=>new Promise((ok,no)=>{try{const r=indexedDB.open("apt3d-trace",1);r.onupgradeneeded=()=>r.result.createObjectStore("t",{keyPath:"id"});
@@ -295,7 +337,7 @@ function fpPic(file){if(!file)return;if(/pdf/i.test(file.type)||/\.pdf$/i.test(f
   img.onload=()=>{const W0=img.naturalWidth||img.width,H0=img.naturalHeight||img.height,k=Math.min(1,2600/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(W0*k));c.height=Math.max(1,Math.round(H0*k));
     const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
     c.toBlob(b=>{if(!b){msg("couldn't read that picture");return}const p=plan(),q=p.rooms.length?bounds():null,s=q?Math.max((q.x1-q.x0)/c.width,(q.y1-q.y0)/c.height):36/Math.max(c.width,c.height);
-      FP.gone=null;fpUse({blob:b,W:c.width,H:c.height,s,rot:0,op:.6,cx:q?(q.x0+q.x1)/2:c.width*s/2,cy:q?(q.y0+q.y1)/2:c.height*s/2,scaled:false});FP.trH=[];FP.trR=[];FP.skip=false;fpKeep();fpFit();fpTool("pic")},"image/jpeg",.9)};
+      FP.gone=null;fpUse({blob:b,W:c.width,H:c.height,s,rot:0,op:.6,cx:q?(q.x0+q.x1)/2:c.width*s/2,cy:q?(q.y0+q.y1)/2:c.height*s/2,scaled:false});FP.trH=[];FP.trR=[];FP.skip=false;fpKeep();if(FP.g){FP.path="pic";FP.g="size";fgKeep(FP.id,"size","pic");fgCard()}fpFit();fpTool("pic")},"image/jpeg",.9)};
   img.src=url}
 /* off it goes, but undo brings it back. the saved copy is only marked, and cleared for good the next time this plan is opened here */
 function fpNoPic(){const t=FP.tr;if(!t)return;FP.gone={t,H:FP.trH,at:hist.length};FP.tr=null;FP.trH=[];FP.trR=[];clearTimeout(fpSaveT);const o=Object.assign({},t,{id:FP.id,at:Date.now(),gone:1});delete o.url;fpDB("readwrite",st=>st.put(o)).catch(()=>{});
@@ -321,7 +363,7 @@ function fpScale(L){const t=FP.tr;if(!t||!(L>0))return;const[a,b]=fRuleW(t),dx=b
   else{const ang=Math.atan2(dy,dx)*180/Math.PI;off=ang-Math.round(ang/90)*90;if(Math.abs(off)<1.2||Math.abs(off)>12)off=0;if(t.sy)t.sy*=f;t.s*=f;t.rot=fr4(t.rot-off)}
   const q=fRot(t,r.a.u*t.s,r.a.v*fSy(t));t.cx=a.x-q.x;t.cy=a.y-q.y;t.scaled=true;t.refs=[];fpKeep();const has=plan().rooms.length;
   const slip=2/px*Math.max(t.W*t.s,t.H*fSy(t));   // two dots off on screen, across the whole picture
-  if(!had)fpFit();if(!has)FP.tool="box";fpAll();
+  if(FP.g==="size"){FP.g="rooms";fgKeep(FP.id,"rooms","pic");FP.tool="box"}if(!had)fpFit();if(!has)FP.tool="box";fpAll();
   msg(`picture sized${off?" and straightened":""}. ${has?"now drag it so it lines up with your rooms":had?"keep drawing on top":"now draw rooms on top of it"}${slip>.6?". that was a short wall, so check it on a longer one":""}`,4500)}
 function fpSpin(deg){const t=FP.tr;fpPicMark();t.rot=((t.rot+deg)%360+360)%360;t.refs=[];fpKeep();fpAll()}
 /* pull a corner: bigger or smaller, the opposite corner stays put. pull a side: only that way */
@@ -345,12 +387,15 @@ function fpRuleBox(){const f=$("fpLen"),t=FP.tr,i=$("fpLenI");if(FP.tool!=="pic"
 function fpFit(){const[W,H]=fWH(),p=plan();let b=p.rooms.length?bounds():null;const t=FP.tr;
   if(t&&!t.hide){const a=t.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),iw=t.W*t.s,ih=t.H*fSy(t),w=(iw*c+ih*s)/2,h=(iw*s+ih*c)/2,q={x0:t.cx-w,y0:t.cy-h,x1:t.cx+w,y1:t.cy+h};b=b?{x0:Math.min(b.x0,q.x0),y0:Math.min(b.y0,q.y0),x1:Math.max(b.x1,q.x1),y1:Math.max(b.y1,q.y1)}:q}
   if(!b)b={x0:-2,y0:-2,x1:28,y1:20};
-  const side=matchMedia("(max-height:500px) and (min-width:560px)").matches,phone=W<=700&&!side,L=phone||side?16:40,Rr=phone?16:side?290:330,Tp=phone||side?60:76,B=phone?H*.36:side?14:64;FP.z=Math.max(4,Math.min(120,Math.min((W-L-Rr)/(b.x1-b.x0+1),(H-Tp-B)/(b.y1-b.y0+1))));
+  const side=matchMedia("(max-height:500px) and (min-width:560px)").matches,phone=W<=700&&!side,L=phone||side?16:40,Rr=phone?16:side?326:TOUCH?370:350,Tp=phone?(FP.g?96:60):side?60:76,B=phone?H*(FP.g?.44:.36):side?14:64;FP.z=Math.max(4,Math.min(120,Math.min((W-L-Rr)/(b.x1-b.x0+1),(H-Tp-B)/(b.y1-b.y0+1))));
   FP.ox=L+(W-L-Rr)/2-(b.x0+b.x1)/2*FP.z;FP.oy=Tp+(H-Tp-B)/2-(b.y0+b.y1)/2*FP.z}
 function fpZoom(f,px,py){const z=Math.max(4,Math.min(260,FP.z*f));f=z/FP.z;FP.ox=px-(px-FP.ox)*f;FP.oy=py-(py-FP.oy)*f;FP.z=z;fpSoon()}
+/* bring a spot into view if it isn't already */
+function fpShow(at){if(!at.length)return;const[W,H]=fWH(),phone=W<=700,x0=X(Math.min(...at.map(b=>b.x))),x1=X(Math.max(...at.map(b=>b.x+b.w))),y0=Y(Math.min(...at.map(b=>b.y))),y1=Y(Math.max(...at.map(b=>b.y+b.d)));if(x0<10||y0<70||x1>W-(phone?10:350)||y1>H*(phone?.54:1)-10)fpFit()}
 let fpRaf=0;const fpSoon=()=>{if(!fpRaf)fpRaf=requestAnimationFrame(()=>{fpRaf=0;if(FP.on)fpDraw()})};
-const fpAll=()=>{if(!FP.on)return;fpValid();fpDraw();fpSide()};
-function fpValid(){const s=FP.sel,p=plan();if(!s)return;if(s.t==="room"&&!p.rooms[s.i])FP.sel=null;if(s.t==="open"&&(!p.open[s.i]||p.open[s.i].jn))FP.sel=null;if(s.t==="wall"&&!fpSpan(fE(),s.o,s.k,s.c,.02))FP.sel=null}
+const fpAll=()=>{if(!FP.on)return;fpValid();fpEl.dataset.g=FP.g||"";fgCard();fpDraw();fpSide()};
+function fpValid(){const s=FP.sel,p=plan();if(FP.g==="start"&&FP.back&&p.rooms.length){FP.g=FP.back;FP.back=null;FP.tool=fgTool();fgKeep(FP.id,FP.g,FP.path)}   // undo emptied the plan, then redo filled it again
+  if(!p.rooms.length&&(FP.g==="doors"||FP.g==="check"||(FP.g==="size"&&FP.path!=="pic"))){{const was=FP.g;FP.g=FP.path==="shape"?"start":"rooms";FP.back=FP.g==="start"?was:null}FP.tool=fgTool();FP.sel=null;fgKeep(FP.id,FP.g,FP.path);return}if(!s)return;if(s.t==="room"&&!p.rooms[s.i])FP.sel=null;if(s.t==="open"&&(!p.open[s.i]||p.open[s.i].jn))FP.sel=null;if(s.t==="wall"&&!fpSpan(fE(),s.o,s.k,s.c,.02))FP.sel=null}
 
 /* ---------- drawing ---------- */
 const fRect=(x,y,w,d)=>`M${n1(X(x))} ${n1(Y(y))}h${n1(w*FP.z)}v${n1(d*FP.z)}h${n1(-w*FP.z)}z`;
@@ -375,19 +420,21 @@ function fpDraw(){const p=plan(),[W,H]=fWH(),z=FP.z,t=FP.tr;
     cuts.filter(d=>d.o===L.o&&Math.abs(d.k-L.k)<.3&&d.c>=L.a-.01&&d.c<=L.b+.01).sort((a,b)=>a.c-b.c).forEach(d=>{const a=d.c-d.w/2,b=d.c+d.w/2;if(!(d.jn&&a<L.a+.02))seg(at,Math.max(at,a));at=d.jn&&b>L.b-.02?e:Math.max(at,Math.min(e,b))});seg(at,e)});
   out.push(`<path class="fpwall" d="${pc.join("")}"/>`);
   if(!dim)cuts.forEach(d=>{if(!d.jn)out.push(fOpenSvg(d))});
-  const sr=FP.tool==="sel"?fRoom():null;
+  const sr=fPicks()?fRoom():null;
   if(!dim)R.forEach(({r,B})=>{const b=B.reduce((a,q)=>q.w*q.d>a.w*a.d?q:a),nm=String(r.n||"room"),w=(b.w-T)*z-6,h=(b.d-T)*z-4,s=B.length>1?fmtArea(roomArea(p,r)):`${fTxt(ISZ(b.w))} × ${fTxt(ISZ(b.d))}`,cx=X(b.x+b.w/2),cy=Y(b.y+b.d/2);if(sr===r&&(w<190||h<110))return;   // picked and small: its size tags need the space, and the panel shows its name
     const fs=[14,12,10].find(q=>nm.length*q*.58<w&&q*1.2<h);if(!fs)return;const two=s.length*(fs-2)*.55<w&&fs*2.5<h;out.push(fTag(cx,two?cy-fs*.55:cy,nm,fs,"nm"));if(two)out.push(fTag(cx,cy+fs*.75,s,Math.max(10,fs-2),"sz"))});
   out.push("</g>");$("fpR").innerHTML=out.join("");fpOver()}
 /* what changes while the pointer moves: selection, sizes, the shape being drawn */
 function fpOver(){const p=plan(),z=FP.z,o=[],s=FP.sel,E=fE(),tool=FP.tool;
   const wallPath=(e,th)=>e.o==="h"?fRect(e.a,e.k-th/2,e.b-e.a,th):fRect(e.k-th/2,e.a,th,e.b-e.a);
-  if(tool!=="pic"&&!FP.drag)(E.iss||(E.iss=fpIssues(p))).forEach(q=>{const m=5/z;o.push(`<path class="fpbad" d="${fRect(q.x-(q.w<m?m/2:0),q.y-(q.d<m?m/2:0),Math.max(q.w,m),Math.max(q.d,m))}"/>`)});
+  /* mistakes. on the check step all of them, otherwise only rooms that don't fit together */
+  if(tool!=="pic"&&!FP.drag&&FP.g!=="start"&&FP.g!=="size")fCheck().forEach(c=>{const wall=/gap|overlap|double|hole/.test(c.t);if(!(c.hard||c.t==="hole"||FP.mark===c.id)||(FP.g!=="check"&&!/gap|overlap/.test(c.t)))return;
+    c.at.forEach(q=>{const m=5/z;o.push(`<path class="${wall?"fpbad":"fpmay"}${FP.mark===c.id?" on":""}" d="${fRect(q.x-(q.w<m?m/2:0),q.y-(q.d<m?m/2:0),Math.max(q.w,m),Math.max(q.d,m))}"/>`)})});
   FP.dims=[];
   const dims=B=>fpShape(B).forEach(e=>{const L=fpLenIn(e),px=(e.b-e.a)*z,t=fTxt(L),need=e.o==="h"?t.length*6.7+18:26;if(px<need)return;const m=(e.a+e.b)/2,off=e.s*16;
     const i=FP.dims.push(e)-1;o.push(fChip(e.o==="h"?X(m):X(e.k)+(e.s>0?1:-1)*(t.length*3.35+12),e.o==="h"?Y(e.k)+off:Y(m),t,"dim",`data-dim="${i}"`))});
-  if(!s&&FP.hot!=null&&tool==="sel"&&p.rooms[FP.hot])o.push(`<path class="fpsel" d="${fpShape(fpMates(p,p.rooms[FP.hot])).map(e=>wallPath({...e,a:e.a-HT,b:e.b+HT},Math.max(5/z,T))).join("")}"/>`);
-  if(s&&s.t==="room"){const r=p.rooms[s.i];if(r){const B=fpMates(p,r);o.push(`<path class="fpsel" d="${fpShape(B).map(e=>wallPath({...e,a:e.a-HT,b:e.b+HT},Math.max(4/z,T))).join("")}"/>`);if(tool==="sel"&&!(FP.drag&&FP.drag.k==="room"))dims(B)}}
+  if(!s&&FP.hot!=null&&fPicks()&&p.rooms[FP.hot])o.push(`<path class="fpsel" d="${fpShape(fpMates(p,p.rooms[FP.hot])).map(e=>wallPath({...e,a:e.a-HT,b:e.b+HT},Math.max(5/z,T))).join("")}"/>`);
+  if(s&&s.t==="room"){const r=p.rooms[s.i];if(r){const B=fpMates(p,r);o.push(`<path class="fpsel" d="${fpShape(B).map(e=>wallPath({...e,a:e.a-HT,b:e.b+HT},Math.max(4/z,T))).join("")}"/>`);if(fPicks()&&!FP.box&&!(FP.drag&&FP.drag.k==="room"))dims(B)}}
   if(s&&s.t==="wall"){const w=fpSpan(E,s.o,s.k,s.c,.02);if(w){o.push(`<path class="fpsel" d="${wallPath(w,Math.max(7/z,T*1.3))}"/>`);w.sides.forEach(e=>{const v=fAcross(fpMates(p,e.r),e);if(v==null)return;const t=fTxt(v),mid=(w.a+w.b)/2,d=e.s*Math.min(Math.max(30,v*z/2),90);
       o.push(fChip(e.o==="h"?X(mid):X(e.k)+d,e.o==="h"?Y(e.k)+d:Y(mid),t,"live"))})}}
   if(s&&s.t==="open"){const d=p.open[s.i];if(d){const a=d.c-d.w/2,m=Math.max(9/z,T*1.6);o.push(`<path class="fpselo" d="${d.o==="h"?fRect(a,d.k-m/2,d.w,m):fRect(d.k-m/2,a,m,d.w)}"/>`);const w=fpSpan(E,d.o,d.k,d.c);
@@ -417,80 +464,123 @@ const fTouch=(p,r,q)=>{const A=fpMates(p,r).map(fbox),B=fpMates(p,q).map(fbox);r
 
 /* ---------- side panel ---------- */
 const FNAMES=["living","kitchen","bedroom","bath","closet","hall","dining","laundry","entry","balcony"];
-const FDROP=[["closet",6,2],["walk-in closet",5,6],["hall",10,3.5],["bath",5,8],["laundry",3,6]];
-const fDim=(f,l,v)=>`<div class="fdim"><label for="fd-${f}">${l}</label><div class="fst"><button data-n="${f}" data-v="-1" aria-label="${l} smaller">−</button><input id="fd-${f}" data-l="${f}" value="${esc(fTxt(v))}" autocomplete="off" enterkeyhint="done"><button data-n="${f}" data-v="1" aria-label="${l} bigger">+</button></div></div>`;
-/* floor and color of a room, in the list and in its own panel */
+/* rooms to drop in, at an everyday size (inside, feet) */
+const FDROP=[["bedroom",12,11],["bath",8,5],["kitchen",10,9],["living",16,13],["closet",6,2.5],["hall",10,3.5],["laundry",6,3],["entry",6,5],["dining",11,10],["balcony",10,5]];
+const fDropSz=v=>T+(MET?Math.round(v*CM/10)*10/CM:v);
+const fDim=(f,l,v,inl)=>`<div class="fdim${inl?" in":""}"><label for="fd-${f}">${l}</label><div class="fst"><button data-n="${f}" data-v="-1" aria-label="${l} smaller">−</button><input id="fd-${f}" data-l="${f}" value="${esc(fTxt(v))}" autocomplete="off" enterkeyhint="done"><button data-n="${f}" data-v="1" aria-label="${l} bigger">+</button></div></div>`;
+/* floor and color of a room */
 const fLook=(r,i)=>`<div class="flook"><select data-rf="${i}" aria-label="floor of ${esc(r.n)}">${FLOORS.map(v=>`<option${floorOf(r)===v?" selected":""}>${v}</option>`).join("")}</select><input type="color" data-rc="${i}" value="${hex(r.c)||"#d8d2c8"}" aria-label="floor color of ${esc(r.n)}" title="floor color"></div>`;
-const fSeg=(a,cur2,L)=>`<div class="useg" role="group">${L.map(([v,t])=>`<button data-a="${a}" data-v="${v}" class="${String(cur2)===String(v)?"on":""}">${t}</button>`).join("")}</div>`;
-function fpSide(){const el=$("fpSide");if(!FP.on)return;const p=plan(),s=FP.sel,t=FP.tr,tool=FP.tool,A=document.activeElement,keep=A&&el.contains(A)&&A.dataset.l?[A.dataset.l,A.selectionStart]:null;let h="";
-  const head=(ti,x)=>`<div class="fh"><h2>${ti}</h2>${x?'<button data-a="none" aria-label="close" class="fx">✕</button>':""}</div>`;
-  if(tool==="pic"&&t){h=head("picture",1);
+const fSeg=(a,cur2,L)=>`<div class="useg" role="group">${L.map(([v,t])=>`<button data-a="${a}" data-v="${v}" class="${String(cur2)===String(v)?"on":""}" aria-pressed="${String(cur2)===String(v)}">${t}</button>`).join("")}</div>`;
+const fMoreB=t=>`<button data-a="more" class="fmo${FP.more?" on":""}" aria-expanded="${FP.more}">${t}</button>`;
+const fHead=(ti,x)=>`<div class="fh"><h2>${ti}</h2>${x?'<button data-a="none" aria-label="close" class="fx">✕</button>':""}</div>`;
+const fUnits=()=>fSeg("unit",MET?"m":"ft",[["ft","ft"],["m","m"]]);
+const fUn=n=>/^room( \d+)?$/i.test(n||"");   // still has no real name
+/* gray sizes in the steps: nobody typed them yet. a traced picture has real sizes already */
+const fGuess=(r,ax)=>!!FP.g&&FP.path!=="pic"&&!r.j&&!(r.ms&&r.ms[ax]!=null);
+/* every room on one line: name, width × depth, more */
+const fRows=(p,R)=>`<ul class="flist">${R.map(q=>{const r=q.r,i=q.i,sz=(f,ax,l)=>`<input data-l="r${f}:${i}" value="${esc(fTxt(fpInside(r,ax)))}" autocomplete="off" enterkeyhint="next"${fGuess(r,ax)?' class="gs"':""} aria-label="${l} of ${esc(r.n)}${fGuess(r,ax)?", a guess":""}" title="${l}">`;
+  return`<li data-row="${i}"${FP.hot===i?' class="on"':""}><input class="frn" data-l="rn:${i}" value="${esc(r.n)}" maxlength="40" aria-label="room name">${q.B.length>1?`<span class="fodd">${esc(fmtArea(roomArea(p,r)))}</span>`:`${sz("w","w","width")}<i>×</i>${sz("d","d","depth")}`}<button data-a="pick" data-v="${i}" aria-label="more for ${esc(r.n)}" title="name, shape, split, join, delete">${fI('<path d="M9 5l7 7-7 7"/>')}</button></li>`}).join("")}</ul>`;
+const fDrops=()=>`<h4>add a room</h4><div class="fchips scr">${FDROP.map((d,i)=>`<button data-a="drop" data-v="${i}">${d[0]}</button>`).join("")}</div>`;
+const fKinds=()=>fSeg("kind",FP.kind,[["door","door"],["window","window"],["opening","opening"],["nowall","no wall"]])+`<p class="note">${FP.kind==="nowall"?"tap a wall between two rooms to take it out, like an open kitchen.":`tap a wall to put ${FP.kind==="opening"?"an opening":"a "+FP.kind} there. drag it to move it, tap it to change it.`}</p>`;
+/* one line per thing the check found */
+const fFound=L=>`<ul class="fck">${L.map(c=>`<li class="${c.hard?"hard":""}${FP.mark===c.id?" on":""}"><button class="fcw" data-a="look" data-v="${esc(c.id)}">${esc(c.say)}</button>${c.fix?`<button data-a="fix" data-v="${esc(c.id)}" class="${c.hard?"go":""}">${c.fix}</button>`:""}${c.look?`<button data-a="see" data-v="${esc(c.id)}">${c.look}</button>`:""}${c.t==="overlap"||c.t==="typed"?"":`<button class="fok" data-a="fine" data-v="${esc(c.id)}" aria-label="it's fine, hide this" title="it's fine, hide this">✕</button>`}</li>`).join("")}</ul>`;
+const fStat=(p,R)=>`${R.length} room${R.length>1?"s":""} · ${esc(fmtArea(planArea(p)))}`;
+function fpSide(){const el=$("fpSide");if(!FP.on)return;const p=plan(),s=FP.sel,t=FP.tr,tool=FP.tool,g=FP.g,A=document.activeElement,keep=A&&el.contains(A)&&A.dataset.l?[A.dataset.l,A.selectionStart]:null,R=fpRooms(p);let h="",foot="";
+  const nav=(back,next,a="gnext")=>`<button data-a="gback">${back}</button><button data-a="${a}" class="pri">${next}</button>`;
+  if(tool==="pic"&&t){const size=g==="size";h=size?fHead("one real size"):fHead("picture",1);
     if(t.hide)h+='<p>the picture is hidden.</p>';
-    else if(!t.scaled)h+=`<ol class="fsteps"><li>drag the <b>orange ends</b> onto a wall you know</li><li>type how long it is</li></ol><p class="note">aim at the inside corners, where the printed size starts and stops. a long wall is best.</p>`;
+    else if(!t.scaled)h+=`<ol class="fsteps"><li>drag the <b>orange ends</b> onto a wall you know</li><li>type how long it is, then <b>ok</b></li></ol><p class="note">aim at the inside corners, where the printed size starts and stops. a long wall is best.</p>`;
     else h+=`<ul class="fsteps"><li><b>corners</b> make it bigger or smaller</li><li><b>sides</b> stretch it one way</li><li><b>orange ruler</b> on a wall, type its length: exact</li></ul><label class="fchk"><input type="checkbox" data-one${FP.one?" checked":""}> typed length stretches it only that way</label>`;
-    h+=`${FP.trH.length?'<button data-a="picback" class="wide">undo last picture change</button>':""}<label class="frange">how strong it shows<input type="range" min=".1" max="1" step=".05" value="${t.op}" data-op aria-label="picture strength"></label>
+    h+=`${FP.trH.length&&!size?'<button data-a="picback" class="wide">undo last picture change</button>':""}`;
+    const ex=`<label class="frange">how strong it shows<input type="range" min=".1" max="1" step=".05" value="${t.op}" data-op aria-label="picture strength"></label>
       <div class="frow three"><button data-a="spin" data-v="90">turn 90°</button><button data-a="spin" data-v="-.5">−½°</button><button data-a="spin" data-v=".5">+½°</button></div>
-      <div class="frow three"><button data-a="hide">${t.hide?"show":"hide"}</button><button data-a="file">replace</button><button data-a="nopic" class="bad">remove</button></div><p class="note">it stays in this browser. share links and backup files leave it out. your rooms don't move when the picture does.</p>${t.scaled||t.hide?'<button data-a="none" class="pri wide">done</button>':'<button data-a="skip" class="wide">draw without a scale</button>'}`}
-  else if(tool==="door"){h=head("doors and windows",1)+fSeg("kind",FP.kind,[["door","door"],["opening","opening"],["window","window"],["nowall","no wall"]])+`<p class="note">${FP.kind==="nowall"?"tap a wall between two rooms to take all of it out, like an open kitchen.":"tap a wall where it goes. after, tap it with select to set its exact width and spot."}</p>`}
-  else if(tool==="split"){h=head("split a room",1)+fSeg("horiz",FP.horiz?1:0,[["1","across"],["0","up and down"]])+`<p class="note">tap inside a room where the new wall goes. to open it up again, use doors → no wall.</p>`}
-  else if(tool==="join"){h=head("join rooms",1)+`<p>tap a room next to it. the two become one room, with no wall between.</p>`}
-  else if(tool==="drop"&&FP.drop){h=head(FP.drop.n,1)+`<p>tap where it goes. it snaps to walls, takes its space out of the room under it, and gets a door.</p><div class="frow"><button data-a="turn">turn it</button></div>`}
-  else if(s&&s.t==="room"&&p.rooms[s.i]){const r=p.rooms[s.i],B=fpMates(p,r),one=B.length===1;
-    h=head("room",1)+`<input class="fname" data-l="name" value="${esc(r.n)}" aria-label="room name" maxlength="40"><div class="fchips">${FNAMES.map(n=>`<button data-a="name" data-v="${n}">${n}</button>`).join("")}</div>`
-      +(one?fDim("w","width",ISZ(r.w))+`<div class="fmv"><span>moves its</span>${fSeg("sw",FP.side.w,[[-1,"left wall"],[1,"right wall"]])}</div>`+fDim("d","depth",ISZ(r.d))+`<div class="fmv"><span>moves its</span>${fSeg("sd",FP.side.d,[[-1,"top wall"],[1,"bottom wall"]])}</div>`
-        :`<p>${esc(fmtArea(roomArea(p,r)))}, made of ${fpShape(B).length} walls. tap a size on the drawing to type it.</p>`)
-      +`${fLook(r,s.i)}
-      <label class="fchk"><input type="checkbox" data-solo${FP.solo?" checked":""}> leave the rooms next to it alone</label>
-      <div class="frow three"><button data-a="split">split</button><button data-a="join">join</button><button data-a="del" class="bad">delete</button></div>`}
-  else if(s&&s.t==="wall"){const w=fpSpan(fE(),s.o,s.k,s.c,.02);h=head("wall",1)+`<p>drag it, or type the size it should give a room.</p>`+w.sides.map((e,i)=>{const v=fAcross(fpMates(p,e.r),e);return v==null?"":fDim("x"+i,`${esc(e.r.n)} ${s.o==="v"?"width":"depth"}`,v)}).join("")+`<div class="frow"><button data-a="wdoor">add a door</button>${w.sides.length>1?'<button data-a="wopen">take it out</button>':""}</div>`}
-  else if(s&&s.t==="open"){const d=p.open[s.i],w=fpSpan(fE(),d.o,d.k,d.c),full=d.nowall&&w&&d.w>w.b-w.a-.3;h=head(d.t==="door"?"door":d.t==="window"?"window":full?"no wall here":"opening",1)+(full?"<p>these two rooms are open to each other.</p>":fDim("ow","width",d.w)+(w?fDim("oa",`from the ${d.o==="h"?"left":"top"} corner`,Math.max(0,d.c-d.w/2-w.a-(d.nowall?0:HT))):""))
-      +`<div class="frow three">${d.t==="door"?`<button data-a="osw">flip swing</button>${d.pair?"":'<button data-a="ohg">flip hinge</button>'}<button data-a="opr">${d.pair?"single":"double"}</button>`:""}<button data-a="del" class="bad">${full?"put wall back":"delete"}</button></div>`}
-  else{const R=fpRooms(p),iss=fE().iss||(fE().iss=fpIssues(p)),noDoor=R.length>1?R.filter(q=>!fE().some(e=>e.r===q.r&&(p.open||[]).some(d=>d.t!=="window"&&!d.jn&&d.o===e.o&&Math.abs(d.k-e.k)<.05&&d.c>e.a&&d.c<e.b))):[];
-    h=R.length?`<div class="fh"><h2>rooms</h2>${fSeg("unit",MET?"m":"ft",[["ft","ft"],["m","m"]])}</div>`:head("draw your floor plan");
-    if(!R.length)h+=`<p>drag a box on the grid. that's your first room. then type its size.</p><p class="note">the next room snaps onto it. odd shape? use <b>odd shape</b> and go corner to corner.</p>`;
-    else h+=`<p>${R.length} room${R.length>1?"s":""} · ${esc(fmtArea(planArea(p)))}, inside the walls. type a size and its walls move.</p>`;
+      <div class="frow three"><button data-a="hide">${t.hide?"show":"hide"}</button><button data-a="file">replace</button><button data-a="nopic" class="bad">remove</button></div><p class="note">it stays in this browser. share links and backup files leave it out. your rooms don't move when the picture does.</p>`;
+    if(size){h+=fMoreB("turn, replace or remove it")+(FP.more?ex:"");foot=nav("back","no size, just draw","skip").replace('class="pri"','class=""')}
+    else h+=ex+(t.scaled||t.hide?'<button data-a="none" class="pri wide">done</button>':'<button data-a="skip" class="wide">draw without a scale</button>')}
+  else if(s&&s.t==="open"&&p.open[s.i]&&fPicks()){const d=p.open[s.i],w=fpSpan(fE(),d.o,d.k,d.c),full=d.nowall&&w&&d.w>w.b-w.a-.3;h=fHead(d.t==="door"?"door":d.t==="window"?"window":full?"no wall here":"opening",1)+(full?"<p>these two rooms are open to each other.</p>":fDim("ow","width",d.w)+(w?fDim("oa",`from the ${d.o==="h"?"left":"top"} corner`,Math.max(0,d.c-d.w/2-w.a-(d.nowall?0:HT))):""))
+      +`<div class="frow${d.t==="door"?" two":""}">${d.t==="door"?`<button data-a="osw">flip swing</button>${d.pair?"":'<button data-a="ohg">flip hinge</button>'}<button data-a="opr">${d.pair?"make single":"make double"}</button>`:""}<button data-a="del" class="bad">${full?"put wall back":"delete"}</button></div>`}
+  else if(tool==="door"&&g!=="doors")h=fHead("doors and windows",1)+fKinds();
+  else if(tool==="split")h=fHead("split a room",1)+fSeg("horiz",FP.horiz?1:0,[["1","across"],["0","up and down"]])+`<p class="note">tap inside a room where the new wall goes. to open it up again, use doors → no wall.</p>`;
+  else if(tool==="join")h=fHead("join rooms",1)+`<p>tap a room next to it. the two become one room, with no wall between.</p>`;
+  else if(tool==="poly")h=fHead("odd shape",1)+`<p>go around the room, corner to corner. square corners only.</p>${FP.pts.length>2?'<button data-a="finish" class="pri wide">finish the shape</button>':""}`;
+  else if(tool==="drop"&&FP.drop)h=fHead(esc(FP.drop.n),1)+`<p>${FP.touch||TOUCH?"tap":"click"} about where it goes. it snaps against the nearest wall. you type its real size after.</p><div class="frow"><button data-a="turn">turn it</button></div>`;
+  else if(g==="size"){const L=R.filter(q=>q.B.length===1),r=s&&s.t==="room"&&p.rooms[s.i]&&!p.rooms[s.i].j?p.rooms[s.i]:L[0]&&L[0].r;
+    h=fHead("one real size").replace("</h2>","</h2>"+fUnits())+`<p>pick a room you know a size of. the whole shape grows or shrinks to match.</p>`;
+    if(r)h+=`<div class="fone"><select data-sr aria-label="room">${L.map(q=>`<option value="${q.i}"${q.r===r?" selected":""}>${esc(q.r.n)}</option>`).join("")}</select>${fSeg("sax",FP.sax||"w",[["w","width ↔"],["d","depth ↕"]])}</div>${fDim("sz",`${esc(r.n)}, ${FP.sax==="d"?"top to bottom":"left to right"}`,fpInside(r,FP.sax||"w"))}<p class="note">measure inside, wall to wall. don't know any? go on, you can type them all next.</p>`;
+    foot=nav("back","next: rooms")}
+  else if(s&&s.t==="room"&&p.rooms[s.i]){const r=p.rooms[s.i],B=fpMates(p,r),one=B.length===1,un=fUn(r.n);
+    h=fHead(un?"what room is this?":"room",1)+(un||FP.more?`<div class="fchips scr">${FNAMES.map(n=>`<button data-a="name" data-v="${n}">${n}</button>`).join("")}</div>`:"")+`<input class="fname" data-l="name" value="${esc(r.n)}" aria-label="room name" maxlength="40">`
+      +(one?fDim("w","width",fpInside(r,"w"),1)+fDim("d","depth",fpInside(r,"d"),1):`<p>${esc(fmtArea(roomArea(p,r)))}, made of ${fpShape(B).length} walls. tap a size on the drawing to type it.</p>`)
+      +`<div class="frow">${fMoreB("more options")}<button data-a="del" class="bad">delete</button></div>`
+      +(FP.more?`<div class="fxt"><div class="frow"><button data-a="split">split in two</button><button data-a="join">join to another</button></div><h4>floor</h4>${fLook(r,s.i)}${one?`<h4>when you type a size, move</h4><div class="fmv">${fSeg("sw",FP.side.w,[[0,"best wall"],[-1,"left"],[1,"right"]])}</div><div class="fmv">${fSeg("sd",FP.side.d,[[0,"best wall"],[-1,"top"],[1,"bottom"]])}</div>`:""}
+      <label class="fchk"><input type="checkbox" data-solo${FP.solo?" checked":""}> leave the rooms next to it alone</label></div>`:"");
+    if(g==="rooms")foot='<button data-a="none">all rooms</button><button data-a="gnext" class="pri">next: doors</button>'}
+  else if(s&&s.t==="wall"){const w=fpSpan(fE(),s.o,s.k,s.c,.02);h=fHead("wall",1)+`<p>drag it, or type the size it should give a room.</p>`+w.sides.map((e,i)=>{const v=fAcross(fpMates(p,e.r),e);return v==null?"":fDim("x"+i,`${esc(e.r.n)} ${s.o==="v"?"width":"depth"}`,v)}).join("")+`<div class="frow"><button data-a="wdoor">add a door</button>${w.sides.length>1?'<button data-a="wopen">take it out</button>':""}</div>`}
+  else if(g==="rooms"){const plain=R.filter(q=>q.B.length===1),real=plain.filter(q=>!fGuess(q.r,"w")&&!fGuess(q.r,"d")).length,gu=plain.length&&FP.path!=="pic";
+    h=fHead(R.length?"your rooms":"your first room").replace("</h2>","</h2>"+fUnits())
+      +(!R.length?`<p>${fPic()?"drag a box over a room on the picture, corner to corner.":"drag a box on the grid, about the right size. you type the real size after."}</p>`
+        :FP.path==="pic"?`<p>${fStat(p,R)}. drag a box over each room. odd one? <button data-tool2="poly" class="lk">go corner to corner</button></p>`
+        :real===plain.length&&gu?`<p class="fgood">every size is real. ${fStat(p,R)}</p>`:`<p>${FP.path==="ai"?"check the ai's work: type each size from your plan.":"type each real size, inside, wall to wall."} <span class="gs">gray</span> is still a guess${real?`: ${real} of ${plain.length} done`:""}.</p>`)
+      +(R.length?fRows(p,R):"")+fDrops();foot=nav("back","next: doors")}
+  else if(g==="doors"){const need=fCheck().filter(c=>c.t==="door"||c.t==="front"),win=(p.open||[]).some(d=>d.t==="window");
+    h=fHead("doors and windows")+(need.length?`<p>${need.length===1?esc(need[0].say):need.every(c=>c.t==="door")?`${need.length} spots have no door`:"rooms still need doors"}. the app can guess them, then you drag them to the right spot.</p>${need.some(c=>c.fix)?'<button data-a="autodoor" class="pri wide">add doors for me</button>':""}`
+      :`<p class="fgood">every room has a way in.</p>${win?"":`<p class="note">windows let light in and show in 3d. pick window, then tap a wall.</p>`}`)+fKinds();foot=nav("back","next: check")}
+  else if(g==="check"){const L=fCheck(),hard=L.filter(c=>c.hard);h=fHead(hard.length?`${hard.length} thing${hard.length>1?"s":""} to fix`:"looks good")+(hard.length?"":`<p class="fgood">${fStat(p,R)}. rooms line up and every room has a way in.</p>`)
+      +(hard.filter(c=>c.fix).length>1?'<button data-a="fixall" class="pri wide">fix them for me</button>':"")+(L.length?fFound(L):"")+(hard.length?'<p class="note">tap one to see where it is. undo takes a fix back.</p>':'<p class="note">next you walk around in it and add furniture. you can come back to the walls any time.</p>');
+    foot=nav("back","furnish it in 3d","done")}
+  else{const L=R.length?fCheck():[],hard=L.filter(c=>c.hard);
+    h=R.length?`<div class="fh"><h2>rooms</h2>${fUnits()}</div>`:fHead("draw your floor plan");
+    if(!R.length)h+=`<p>drag a box on the grid. that's your first room. then type its size.</p>`;
+    else h+=`<p>${fStat(p,R)}, inside the walls. type a size and its walls move.</p>`;
     if(R.length&&!p.iw&&!p.rooms.some(r=>r.j))h+=`<p class="fwarn">this plan is from before sizes meant inside the room, so each room is ${esc(fTxt(T))} small.</p><button data-a="toin" class="pri wide">make sizes wall to wall</button>`;
-    if(!t)h+=`<button data-a="file" class="wide">${fI('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M4 16l5-5 4 4 2.5-2.5L20 17"/>')}trace a picture <small>optional</small></button>`;
-    else if(!t.scaled)h+=`<p class="fwarn">your picture has no size yet, so traced rooms will be off.</p><button data-a="pic" class="pri wide">size the picture</button>`;
-    if(!R.length)h+=`<button data-a="ai" class="wide">${fI('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1-5.1-1.9 5.1-1.9z"/>')}let ai make a rough draft</button>`;
-    if(iss.length)h+=`<p class="fwarn">${iss.length} spot${iss.length>1?"s":""} where rooms don't line up (red).</p><button data-a="tidy" class="pri wide">line them up</button>`;
-    if(R.length){h+=`<ul class="flist">${R.map(q=>{const r=q.r,i=q.i;return`<li data-row="${i}"${FP.hot===i?' class="on"':""}><div class="fr1"><input data-l="rn:${i}" value="${esc(r.n)}" maxlength="40" aria-label="room name"><button data-a="pick" data-v="${i}" aria-label="more for ${esc(r.n)}" title="shape, split, join, delete">more</button></div>
-        <div class="fr2">${q.B.length>1?`<span class="fodd">${esc(fmtArea(roomArea(p,r)))}, odd shape</span>`:`<input data-l="rw:${i}" value="${esc(fTxt(ISZ(r.w)))}" autocomplete="off" enterkeyhint="done" aria-label="width of ${esc(r.n)}" title="width"><i>×</i><input data-l="rd:${i}" value="${esc(fTxt(ISZ(r.d)))}" autocomplete="off" enterkeyhint="done" aria-label="depth of ${esc(r.n)}" title="depth">`}${fLook(r,i)}</div></li>`}).join("")}</ul>
-      <button data-a="addroom" class="wide">+ room</button><h4>drop in</h4><div class="fchips">${FDROP.map((d,i)=>`<button data-a="drop" data-v="${i}">${d[0]}</button>`).join("")}</div>`;
-      if(noDoor.length)h+=`<p class="note">no door yet: ${esc(noDoor.slice(0,5).map(q=>q.r.n).join(", "))}${noDoor.length>5?"…":""}</p>`;
-      h+='<button data-a="fixai" class="wide">walls look wrong? ask an ai</button><button data-a="done" class="pri wide">furnish it in 3d</button>'}}
+    if(t&&!t.scaled)h+=`<p class="fwarn">your picture has no size yet, so traced rooms will be off.</p><button data-a="pic" class="pri wide">size the picture</button>`;
+    if(hard.length)h+=`<button data-a="opencheck" class="wide fwb" aria-expanded="${FP.pane==="check"}">${hard.length} thing${hard.length>1?"s":""} to fix</button>${FP.pane==="check"?(hard.filter(c=>c.fix).length>1?'<button data-a="fixall" class="pri wide">fix them for me</button>':"")+fFound(L):""}`;
+    if(R.length)h+=fRows(p,R);
+    h+=fDrops();
+    if(!R.length&&!t)h+=`<button data-a="file" class="wide">${FIC.pic}trace a picture</button>`;
+    if(!R.length)h+=`<button data-a="gon" class="wide">${FIC.guide}guide me step by step</button>`;
+    else h+='<button data-a="done" class="pri wide">furnish it in 3d</button>'}
+  if(g&&g!=="start"){const at=g==="size"?0:FGS.findIndex(q=>q[0]===g);h=`<nav class="fgn" aria-label="steps">${FGS.map(([k,n],i)=>`<button data-a="gstep" data-v="${k}" class="${i<at?"was":i===at?"on":""}"${i===at?' aria-current="step"':""}><i></i>${n}</button>`).join("")}</nav>`+h;if(foot)h+=`<div class="fgf">${foot}</div>`}
   FP.busy=true;el.innerHTML=h;FP.busy=false;if(keep){const q=el.querySelector(`[data-l="${keep[0]}"]`);if(q)q.focus()}
-  fpEl.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===tool));$("fpPicB").classList.toggle("on",tool==="pic");$("fpU").classList.toggle("off",!hist.length&&!FP.pts.length&&!(tool==="pic"&&FP.trH.length)&&!fGone());$("fpRe").classList.toggle("off",!redo.length&&!(tool==="pic"&&FP.trR.length));fS.dataset.tool=tool;
-  const tch=FP.touch||TOUCH,hint=tool==="box"?(FP.box?"now the opposite corner":tch?"drag to draw a room":"drag to draw a room, or click two corners"):tool==="poly"?(FP.pts.length<1?"tap a corner of the room":FP.pts.length<3?(tch?"tap the next corner":"next corner. or type a length and press enter"):tch?"keep going around":"keep going around. click the first dot to finish"):tool==="pic"&&t&&!t.hide?(t.scaled?"drag a corner to resize, drag the middle to move":"put the orange ends on a wall, then type its length"):"";
-  const he=$("fpHint");he.innerHTML=hint?`<span>${hint}</span>${tool==="poly"&&FP.pts.length>2?'<button data-a="finish">finish</button>':""}${tool==="poly"&&tch&&FP.pts.length>1?'<button data-a="plen">type length</button>':""}`:"";he.hidden=!hint}
-const fpFocus=()=>{fpAll();if(TOUCH||FP.touch)return;const q=$("fpSide").querySelector('[data-l="w"]');if(q){q.focus();q.select()}};
+  fpEl.querySelectorAll("[data-tool]").forEach(b=>{b.classList.toggle("on",b.dataset.tool===tool);b.setAttribute("aria-pressed",b.dataset.tool===tool)});$("fpPicB").classList.toggle("on",tool==="pic");$("fpU").classList.toggle("off",!hist.length&&!FP.pts.length&&!(tool==="pic"&&FP.trH.length)&&!fGone());$("fpRe").classList.toggle("off",!redo.length&&!(tool==="pic"&&FP.trR.length));fS.dataset.tool=tool;
+  const tch=FP.touch||TOUCH,tap=tch?"tap":"click",hint=tool==="box"?(FP.box?"now the opposite corner":R.length&&g?(fPic()?"drag over the next room":s?"":`drag out the next room, or ${tap} one to change it`):tch?"drag to draw a room":"drag to draw a room, or click two corners"):tool==="poly"?(FP.pts.length<1?`${tap} a corner of the room`:FP.pts.length<3?(tch?"tap the next corner":"next corner. or type a length and press enter"):tch?"keep going around":"keep going around. click the first dot to finish")
+    :tool==="pic"&&t&&!t.hide?(t.scaled?"drag a corner to resize, drag the middle to move":"put the orange ends on a wall, then type its length"):tool==="drop"&&FP.drop?`${tap} where the ${FP.drop.n} goes`:tool==="split"?`${tap} where the new wall goes`:tool==="join"?`${tap} the room to join`:"";
+  const he=$("fpHint");he.innerHTML=hint?`<span>${esc(hint)}</span>${tool==="poly"&&FP.pts.length>2?'<button data-a="finish">finish</button>':""}${tool==="poly"&&tch&&FP.pts.length>1?'<button data-a="plen">type length</button>':""}`:"";he.hidden=!hint||g==="start"}
+const fpFocus=()=>{fpAll();if(TOUCH||FP.touch)return;const q=$("fpSide").querySelector('[data-l="w"]');if(q){q.focus({preventScroll:true});q.select()}};
 function fpDrop(){FP.box=null;FP.pts=[];FP.h=null;FP.near=false;FP.cut=null;FP.ghost=null;FP.lens=null;FP.drag=null;FP.drop=null;fpLenClose()}
 function fpTool(k){if((k==="box"||k==="poly")&&fPic()&&!FP.tr.scaled&&!FP.skip){k="pic";msg("first the picture's size, so your rooms come out right",3500)}
-  if(k==="pic"&&FP.tr&&FP.tr.hide){FP.tr.hide=false;fpKeep()}FP.rule=false;FP.hot=null;fpDrop();if(k!=="join")FP.sel=k==="sel"?FP.sel:null;FP.tool=k;fpAll()}
+  if(k==="pic"&&FP.tr&&FP.tr.hide){FP.tr.hide=false;fpKeep()}FP.rule=false;FP.hot=null;fpMenu(false);fpDrop();if(k!=="join")FP.sel=k==="sel"?FP.sel:null;FP.tool=k;fpAll()}
 
 /* ---------- typed sizes ---------- */
 const fBad=()=>msg(MET?"didn't get that. try 3.53 m or 353 cm":"didn't get that. try 12'3 or 147in",3000);
 const fShort=(want,got)=>{if(Math.abs(want-got)>.01)msg("that's as far as it goes: the room next to it would vanish",3500)};
-function fpSize(ax,v,row){const r=row||fRoom();if(!r)return;v=Math.max(.5,Math.min(150,v));const d=v-ISZ(r[ax]);if(Math.abs(d)<5e-4)return;const hi=FP.side[ax]>0,vv=ax==="w",W={o:vv?"v":"h",k:vv?(hi?r.x+r.w:r.x):(hi?r.y+r.d:r.y),a:vv?r.y:r.x,b:vv?r.y+r.d:r.x+r.w};
-  let got=0;fpEdit(p=>{got=fpMoveWall(p,W,hi?d:-d,FP.solo?fpMates(p,r):null);if(!got)return false;if(FP.solo)fpTake(p,r);return true});if(row)FP.hot=plan().rooms.indexOf(r);else FP.sel={t:"room",i:plan().rooms.indexOf(r)};fShort(Math.abs(d),Math.abs(got));fpAll()}
-/* one side of an odd shape: the wall at its far end moves */
-function fpSideLen(e,v){const r=fRoom();if(!r)return;const B=fpMates(plan(),r),hi=FP.side[e.o==="h"?"w":"d"]>0,k=hi?e.b:e.a,W=fpShape(B).find(f=>f.o!==e.o&&Math.abs(f.k-k)<.01&&(Math.abs(f.a-e.k)<.01||Math.abs(f.b-e.k)<.01)),d=v-fpLenIn(e);if(!W||Math.abs(d)<5e-4)return;
-  let got=0;fpEdit(p=>{got=fpMoveWall(p,W,hi?d:-d,FP.solo?B:null);if(!got)return false;if(FP.solo)fpTake(p,r);return true});FP.sel={t:"room",i:plan().rooms.indexOf(r)};fShort(Math.abs(d),Math.abs(got));fpAll()}
+const fHit2=q=>q&&q.hit&&q.hit.length&&msg(`${fpSay(...q.hit)} had to change too. ${FP.g?"the check will show it":"undo takes it back"}`,4500);
+function fpSize(ax,v,row){const r=row||fRoom();if(!r||r.j)return;const i=plan().rooms.indexOf(r);v=Math.max(.5,Math.min(150,v));let q=null;
+  if(Math.abs(v-fpInside(r,ax))<5e-4){if(FP.g&&fGuess(r,ax)){fpSetSize(plan(),i,ax,v,{});persist();FP.E=null;fpAll()}return}   // typed the size it already has: now it's a real one
+  fpEdit(p=>{q=fpSetSize(p,i,ax,v,{side:FP.side[ax],solo:FP.solo});return q.ok&&Math.abs(q.got-fpInside(r,ax))>5e-4?true:false},true,true);
+  if(row)FP.hot=i;else FP.sel={t:"room",i};if(q&&q.ok){fShort(v,q.got);if(Math.abs(v-q.got)<.01&&!fHit2(q)&&q.lost)msg(`${q.lost} door${q.lost>1?"s":""} lost its wall and went away · undo brings it back`,4000)}else fShort(v,0);fpAll()}
+/* one side of an odd shape: a wall at one of its ends moves. of a plain room: its width or depth */
+function fpSideLen(e,v){const r=fRoom();if(!r)return;const vv=e.o==="h",ax=vv?"w":"d";if(!r.j){fpSize(ax,v);return}const p0=plan(),i=p0.rooms.indexOf(r),d=v-fpLenIn(e),S=fpShape(fpMates(p0,r)),sd=FP.side[ax];if(Math.abs(d)<5e-4)return;
+  const end=k=>S.find(f=>f.o!==e.o&&Math.abs(f.k-k)<.01&&(Math.abs(f.a-e.k)<.01||Math.abs(f.b-e.k)<.01)),way=(k,s,cost)=>{const W=end(k);return W&&{cost,go:p=>{const me=FP.solo?fpMates(p,p.rooms[i]):null;const got=fpMoveWall(p,W,s*d,me);if(!got)return false;if(me)fpTake(p,p.rooms[i]);p.off=Math.abs(Math.abs(got)-Math.abs(d))}}};
+  const L=[sd>=0&&way(e.b,1,0),sd<=0&&way(e.a,-1,1)].filter(Boolean),b=L.length?fpBest(p0,L,q=>(q.off||0)*100):null;if(!b){fShort(v,0);return}fpEdit(p=>{fpSwap(p,b.q);return true},false,true);FP.sel={t:"room",i};fShort(b.q.off||0,0);fpAll()}
 function fpWallSize(i,v){const s=FP.sel,w=fpSpan(fE(),s.o,s.k,s.c,.02),e=w&&w.sides[i];if(!e)return;const v0=fAcross(fpMates(plan(),e.r),e),d=v-v0;if(v0==null||Math.abs(d)<5e-4)return;let got=0;
-  fpEdit(p=>(got=fpMoveWall(p,{o:w.o,k:w.k,a:w.a,b:w.b},-e.s*d))?true:false);s.k=fr4(s.k+got);FP.sel=s;fShort(Math.abs(d),Math.abs(got));fpAll()}
+  fpEdit(p=>{got=fpMoveWall(p,{o:w.o,k:w.k,a:w.a,b:w.b},-e.s*d);if(got&&Math.abs(Math.abs(got)-Math.abs(d))<.01&&!e.r.j){const ax=w.o==="v"?"w":"d";e.r.ms=Object.assign({},e.r.ms,{[ax]:fpInside(e.r,ax)})}return got?true:false},false,true);s.k=fr4(s.k+got);FP.sel=s;fShort(Math.abs(d),Math.abs(got));fpAll()}
 function fpOpenDim(f,v){const d=plan().open[FP.sel.i],w=fpSpan(fE(),d.o,d.k,d.c);if(!w)return;const m=d.nowall?0:HT,lo=w.a+m,hi=w.b-m;fpEdit(()=>{if(f==="ow"){const a=d.c-d.w/2;d.w=fr4(Math.max(.5,Math.min(hi-lo,v)));d.c=fr4(Math.min(hi-d.w/2,Math.max(lo+d.w/2,a+d.w/2)))}else d.c=fr4(Math.min(hi-d.w/2,Math.max(lo+d.w/2,lo+v+d.w/2)));return true})}
-function fpCommit(inp){const f=inp.dataset.l;if(!f||!FP.on)return;
+function fpCommit(inp){const f=inp.dataset.l;if(!f||!FP.on)return true;
+  if(f==="sz"){const v=parseLen(inp.value,"ft"),s=FP.sel,i=s&&s.t==="room"?s.i:fpRooms(plan()).filter(q=>q.B.length===1).map(q=>q.i)[0],ax=FP.sax||"w";if(!(v>=1&&v<=150)){fBad();fpSide();return false}
+    if(fTxt(v)===inp.defaultValue&&inp.value===inp.defaultValue)return true;let ok=false;fpEdit(p=>ok=fpScaleTo(p,i,ax,v),true,true);if(!ok){msg("that's too far from this shape. pick another shape, or type the rooms one by one",4000);return false}
+    FP.sel={t:"room",i};fpFit();fpAll();msg(`${plan().rooms[i].n} is ${fTxt(v)} now, and the rest follows`,2500);return true}
   const m=/^r([nwd]):(\d+)$/.exec(f);if(m){const r=plan().rooms[+m[2]],v=m[1]==="n"?inp.value.trim().slice(0,40):parseLen(inp.value,"ft");if(!r||inp.value===inp.defaultValue)return;
-    if(m[1]==="n"){if(v)fpEdit(p=>{fpMates(p,r).forEach(q=>q.n=v);return true});else inp.value=inp.defaultValue;return}
-    if(!(v>0)){fBad();fpSide();return}if(fTxt(v)===inp.defaultValue){inp.value=inp.defaultValue;return}fpSize(m[1],v,r);return}
+    if(m[1]==="n"){if(v)fpEdit(p=>{fpMates(p,r).forEach(q=>q.n=v);return true},true,true);else inp.value=inp.defaultValue;return}
+    if(!(v>0)){fBad();fpSide();return}fpSize(m[1],v,r);return}
   if(!FP.sel)return;
-  if(f==="name"){const r=fRoom(),v=inp.value.trim().slice(0,40);if(r&&v&&v!==r.n)fpEdit(p=>{fpMates(p,r).forEach(q=>q.n=v);return true});return}
+  if(f==="name"){const r=fRoom(),v=inp.value.trim().slice(0,40);if(r&&v&&v!==r.n)fpEdit(p=>{fpMates(p,r).forEach(q=>q.n=v);return true},true,true);return}
   const v=parseLen(inp.value,"ft");if(v===null||v<0||(v===0&&f!=="oa")){fBad();fpSide();return}
   if(fTxt(v)===inp.defaultValue&&inp.value===inp.defaultValue)return;
   if(f==="w"||f==="d")fpSize(f,v);else if(f[0]==="x")fpWallSize(+f.slice(1),v);else fpOpenDim(f,v)}
 const fSd=$("fpSide");
-fSd.addEventListener("change",e=>{if(FP.busy)return;if(e.target.dataset.l)fpCommit(e.target);else if(e.target.dataset.solo!==undefined)FP.solo=e.target.checked;else if(e.target.dataset.one!==undefined)FP.one=e.target.checked;
-  else if(e.target.dataset.rf!==undefined||e.target.dataset.rc!==undefined){const k=e.target.dataset.rf!==undefined,r=plan().rooms[+(k?e.target.dataset.rf:e.target.dataset.rc)],v=e.target.value;if(r)fpEdit(p=>{fpMates(p,r).forEach(q=>k?setFloor(q,v):q.c=v);return true})}});
+fSd.addEventListener("change",e=>{if(FP.busy)return;if(e.target.dataset.sr!==undefined){FP.sel={t:"room",i:+e.target.value};fpAll();return}if(e.target.dataset.l)fpCommit(e.target);else if(e.target.dataset.solo!==undefined)FP.solo=e.target.checked;else if(e.target.dataset.one!==undefined)FP.one=e.target.checked;
+  else if(e.target.dataset.rf!==undefined||e.target.dataset.rc!==undefined){const k=e.target.dataset.rf!==undefined,r=plan().rooms[+(k?e.target.dataset.rf:e.target.dataset.rc)],v=e.target.value;if(r)fpEdit(p=>{fpMates(p,r).forEach(q=>k?setFloor(q,v):q.c=v);return true},true,true)}});
 /* the row you're on lights up its room on the drawing */
 const fHot=i=>{if(FP.hot===i||FP.sel)return;FP.hot=i;if(FP.on)fpOver();fSd.querySelectorAll("[data-row]").forEach(l=>l.classList.toggle("on",+l.dataset.row===i))};
 const fRowOf=e=>{const l=e&&e.closest&&e.closest("[data-row]");return l?+l.dataset.row:null};
@@ -499,29 +589,40 @@ fSd.addEventListener("focusin",e=>{const i=fRowOf(e.target);if(i!=null)fHot(i)})
 fSd.addEventListener("input",e=>{if(e.target.dataset.op!==undefined&&FP.tr){FP.tr.op=+e.target.value;$("fpI").setAttribute("opacity",FP.tr.op);fpKeep()}});
 fSd.addEventListener("focusin",e=>{if(e.target.dataset.l&&!/^(name|rn)/.test(e.target.dataset.l))e.target.select()});
 fSd.addEventListener("keydown",e=>{const i=e.target;if(!i.dataset.l)return;e.stopPropagation();
-  if(e.key==="Enter"){e.preventDefault();const f=i.dataset.l;fpCommit(i);const nx=f==="w"?fSd.querySelector('[data-l="d"]'):/^rw/.test(f)?fSd.querySelector(`[data-l="${f.replace("w","d")}"]`):null;if(nx){nx.focus();nx.select()}else if(document.activeElement)document.activeElement.blur()}
+  if(e.key==="Enter"){e.preventDefault();const f=i.dataset.l;fpCommit(i);const rows=[...fSd.querySelectorAll('[data-l^="rw"],[data-l^="rd"]')],nx=f==="w"?fSd.querySelector('[data-l="d"]'):/^r[wd]/.test(f)?rows[rows.findIndex(q=>q.dataset.l===f)+1]:null;if(nx){nx.focus();nx.select()}else if(document.activeElement)document.activeElement.blur()}
   if(e.key==="Escape"){i.value=i.defaultValue;i.blur()}
   if((e.key==="ArrowUp"||e.key==="ArrowDown")&&!/^(name|rn)/.test(i.dataset.l)){e.preventDefault();fpNudge(i.dataset.l,e.key==="ArrowUp"?1:-1)}});
-function fpNudge(f,n){const i=fSd.querySelector(`[data-l="${f}"]`),v=i&&parseLen(i.value,"ft");if(v==null)return;const st=MET?1/CM:1/12,to=Math.max(0,(Math.round(v/st)+n)*st);if(f==="w"||f==="d")fpSize(f,to);else if(f[0]==="r")fpSize(f[1],to,plan().rooms[+f.slice(3)]);else if(f[0]==="x")fpWallSize(+f.slice(1),to);else fpOpenDim(f,to)}
+function fpNudge(f,n){const i=fSd.querySelector(`[data-l="${f}"]`),v=i&&parseLen(i.value,"ft");if(v==null)return;const st=MET?1/CM:1/12,to=Math.max(0,(Math.round(v/st)+n)*st);if(f==="sz"){i.value=fTxt(to);fpCommit(i)}else if(f==="w"||f==="d")fpSize(f,to);else if(f[0]==="r")fpSize(f[1],to,plan().rooms[+f.slice(3)]);else if(f[0]==="x")fpWallSize(+f.slice(1),to);else fpOpenDim(f,to)}
 /* a button pressed while a typed size is still waiting: take the size first, then do what the button says. (if the box lost focus on the
    way down, the panel would redraw under the finger and the press would be lost) */
 fSd.addEventListener("mousedown",e=>{if(e.target.closest("button"))e.preventDefault()});
-fSd.addEventListener("click",e=>{const n=e.target.closest("[data-n]"),b=e.target.closest("[data-a]"),i=document.activeElement;if((n||b)&&i&&fSd.contains(i)&&i.dataset.l&&i.value!==i.defaultValue)fpCommit(i);if(n){fpNudge(n.dataset.n,+n.dataset.v);return}if(b)fpAct(b.dataset.a,b.dataset.v)});
+fSd.addEventListener("click",e=>{const n=e.target.closest("[data-n]"),b=e.target.closest("[data-a]"),i=document.activeElement;if((n||b)&&i&&fSd.contains(i)&&i.dataset.l&&i.value!==i.defaultValue&&fpCommit(i)===false)return;if(n){fpNudge(n.dataset.n,+n.dataset.v);return}if(b)fpAct(b.dataset.a,b.dataset.v);const t2=e.target.closest("[data-tool2]");if(t2)fpTool(t2.dataset.tool2)});
 $("fpHint").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)fpAct(b.dataset.a)});
 function fpAct(a,v){const p=plan(),s=FP.sel;
   const li=$("fpLenI");if(FP.rule&&/^(none|skip)$/.test(a)&&li.value!==FP.ask){const v=parseLen(li.value,"ft");if(v>0){fpLenClose();fpScale(v);if(a==="skip")return}}   // a length was typed but not sent: use it
-  if(a==="none"){FP.sel=null;fpTool("sel")}else if(a==="skip"){FP.skip=true;fpTool(p.rooms.length?"sel":"box")}else if(a==="picback")fpPicBack(FP.trH,FP.trR);else if(a==="unit")setUnits(v==="m");else if(a==="addroom")fpTool("box");
-  else if(a==="fixai")openFix();else if(a==="toin"){fpEdit(q=>{expandPlan(q);return true});msg(`every room grew ${fTxt(T)}, so sizes are now wall to wall · undo to go back`,4000)}else if(a==="done")fpClose();else if(a==="file")$("fpFile").click();else if(a==="pic")fpTool("pic");
+  if(a==="none"){FP.sel=null;fpTool(FP.g&&!(FP.tool==="sel"&&FP.g==="rooms")?fgTool():"sel")}else if(a==="skip"){FP.skip=true;if(FP.g==="size"){fgGo("rooms");return}fpTool(p.rooms.length?"sel":"box")}
+  else if(a==="gnext")fgNext();else if(a==="gback"){if(FP.g==="size"&&FP.path==="pic"){FP.sel=null;fpTool("sel")}fgBack()}else if(a==="goff")fgOff();else if(a==="gon"){fgGo(p.rooms.length?"rooms":"start")}
+  else if(a==="gstep"){if(v==="start"||p.rooms.length)fgGo(v);else msg("draw a room first")}
+  else if(a==="gpane"){FP.pane=v||"";fgCard();const b=$("fpGo").querySelector("button");if(b&&!TOUCH)b.focus()}else if(a==="gshape")fgShape(v)
+  else if(a==="gdraw"){if(!FP.path||!p.rooms.length)FP.path="draw";fgGo("rooms")}else if(a==="gpic"){if(FP.tr){FP.path="pic";FP.g=FP.tr.scaled?"rooms":"size";fgKeep(FP.id,FP.g,"pic");fpTool(FP.tr.scaled?"box":"pic")}else $("fpFile").click()}
+  else if(a==="sax"){FP.sax=v;fpAll();const i=$("fpSide").querySelector('[data-l="sz"]');if(i&&!TOUCH){i.focus();i.select()}}
+  else if(a==="more"){FP.more=!FP.more;fpSide()}
+  else if(a==="opencheck"){FP.pane=FP.pane==="check"?"":"check";FP.mark=null;fpAll()}
+  else if(a==="look"||a==="see"){const c=fCheck().find(c=>c.id===v);if(!c)return;if(a==="see"&&c.t==="guess"){fgGo("rooms");return}if(a==="see"){FP.sel={t:"room",i:c.rooms[0]};FP.tool="sel";fpAll();fpFocus();return}FP.mark=FP.mark===v?null:v;if(FP.mark)fpShow(c.at);fpAll()}
+  else if(a==="fine"){fOkAdd(v);FP.mark=null;fpAll()}
+  else if(a==="fix"){const c=fCheck().find(c=>c.id===v);if(!c)return;FP.mark=null;FP.sel=null;let ok=false;fpEdit(q=>ok=fpFix(q,c),true,true);msg(ok?"fixed · undo takes it back":"that one needs a hand: drag the walls, or type a size",3000)}
+  else if(a==="fixall"){let n=0;FP.mark=null;FP.sel=null;fpEdit(q=>(n=fpFixAll(q,FP.ok))?true:false,true,true);const left=fCheck().filter(c=>c.hard).length;msg(n?`fixed ${n}${left?`, ${left} left for you`:""} · undo takes it back`:"those need a hand: drag the walls, or type a size",3500)}
+  else if(a==="autodoor"){let n=0;fpEdit(q=>(n=fpAutoDoors(q))?true:false,true,true);msg(n?`added ${n} door${n>1?"s":""}. drag each one to its real spot`:"no wall is long enough for a door there",3500)}else if(a==="picback")fpPicBack(FP.trH,FP.trR);else if(a==="unit")setUnits(v==="m");else if(a==="addroom")fpTool("box");
+  else if(a==="fixai"){fpMenu(false);openFix()}else if(a==="toin"){fpEdit(q=>{expandPlan(q);return true});msg(`every room grew ${fTxt(T)}, so sizes are now wall to wall · undo to go back`,4000)}else if(a==="done"){if(FP.g==="check")fgKeep();fpClose()}else if(a==="file")$("fpFile").click();else if(a==="pic")fpTool("pic");
   else if(a==="spin")fpSpin(+v);else if(a==="hide"){FP.tr.hide=!FP.tr.hide;fpKeep();fpAll()}else if(a==="nopic")fpNoPic();
   else if(a==="ai"){const b=startEl;openStart();pane("stAi");b.hidden=false}
   else if(a==="kind"){FP.kind=v;FP.ghost=null;fpAll()}else if(a==="horiz"){FP.horiz=v==="1";fpAll()}
   else if(a==="sw"||a==="sd"){FP.side[a[1]]=+v;fpSide()}
   else if(a==="split"){fpTool("split")}else if(a==="join"){fpTool("join")}
-  else if(a==="name"){const r=fRoom();if(r)fpEdit(p=>{const B=fpMates(p,r);const o=B.map(q=>q.n);B.forEach(q=>q.n="");const m=fMeta(v);m.n=fpName(p,v);B.forEach(q=>Object.assign(q,m));return true})}
+  else if(a==="name"){const r=fRoom();if(r)fpEdit(p=>{const B=fpMates(p,r);const o=B.map(q=>q.n);B.forEach(q=>q.n="");const m=fMeta(v);m.n=fpName(p,v);B.forEach(q=>Object.assign(q,m));return true},true,true)}
   else if(a==="del")fpDel();
-  else if(a==="tidy"){let n=0;fpEdit(p=>(n=fpTidy(p))?true:false);msg(n?`lined up ${n} spot${n>1?"s":""}`:"those need a hand: drag the red walls together",3000)}
-  else if(a==="drop"){const d=FDROP[+v];fpTool("drop");FP.drop={n:d[0],w:d[1]+T,d:d[2]+T};fpAll()}else if(a==="turn"){const d=FP.drop;[d.w,d.d]=[d.d,d.w];fpAll()}
-  else if(a==="pick"){FP.sel={t:"room",i:+v};FP.tool="sel";fpAll()}
+  else if(a==="drop"){const d=FDROP[+v],o={n:d[0],w:fr4(fDropSz(d[1])),d:fr4(fDropSz(d[2]))};if(!p.rooms.length&&!fPic()){fpDropIn(o,{x:-HT,y:-HT});fpFit();fpFocus();return}fpTool("drop");FP.drop=o;fpAll()}else if(a==="turn"){const d=FP.drop;[d.w,d.d]=[d.d,d.w];fpAll()}
+  else if(a==="pick"){FP.sel={t:"room",i:+v};if(!fPicks()||FP.tool==="door")FP.tool="sel";fpAll()}
   else if(a==="finish")fpFinish();else if(a==="plen"){const l=FP.pts[FP.pts.length-1];fpAsk("how long was that wall?",X(l.x),Y(l.y),"",t=>fpSeg(t,true))}
   else if(a==="wdoor"){const w=fpSpan(fE(),s.o,s.k,s.c,.02);FP.kind="door";const g=fDoor(w,(w.a+w.b)/2);if(g)fpDoorPut(g);else msg("that wall is too short for a door")}
   else if(a==="wopen"){const w=fpSpan(fE(),s.o,s.k,s.c,.02),k=FP.kind;FP.kind="nowall";const g=fDoor(w,(w.a+w.b)/2);FP.kind=k;if(g)fpDoorPut(g)}
@@ -563,7 +664,9 @@ function fpHover(w,e){const free=e&&e.altKey,t=FP.tool;FP.free=!!free;
   if(t==="box")FP.h=fSnap(w,FP.box,free);
   else if(t==="poly"){const f=FP.pts[0];FP.near=!!f&&FP.pts.length>2&&Math.hypot(X(f.x)-w.px,Y(f.y)-w.py)<(FP.touch?24:14);FP.h=fCorner(w,free)}
   else if(t==="split")fpCutAt(w);else if(t==="door")fpGhost(w);
-  else if(t==="drop"&&FP.drop)FP.h=fSnapBox(w.x-FP.drop.w/2,w.y-FP.drop.d/2,FP.drop.w,FP.drop.d);}
+  else if(t==="drop"&&FP.drop)FP.h=free?{x:fr4(w.x-FP.drop.w/2),y:fr4(w.y-FP.drop.d/2)}:fpPlace(plan(),FP.drop.w,FP.drop.d,w)}
+/* a room from the list lands on the plan */
+function fpDropIn(d,h){FP.drop=null;FP.tool=FP.g?fgTool():"sel";const r=fpPut([{x:h.x,y:h.y,w:fr4(d.w),d:fr4(d.d)}],fMeta(d.n));if(r&&!FP.g)fpAutoDoor(r);return r}
 /* the click itself */
 function fpTap(w,e){const t=FP.tool;fpHover(w,e);
   if(t==="poly"){if(FP.near){fpFinish();return}const h=FP.h,l=FP.pts[FP.pts.length-1],k=FP.pts[FP.pts.length-2];if(l&&Math.abs(h.x-l.x)+Math.abs(h.y-l.y)<.3)return;
@@ -571,7 +674,7 @@ function fpTap(w,e){const t=FP.tool;fpHover(w,e);
   else if(t==="split"){const c=FP.cut;if(!c){msg("tap inside a room");return}let ok=null;fpEdit(p=>(ok=fpSplit(p,c.r,c.o,c.k,c.c))?true:false);FP.cut=null;if(!ok)msg("that line doesn't cut the room in two");else{FP.tool="sel";FP.sel={t:"room",i:plan().rooms.indexOf(c.r)};msg("split in two. name each one, or type its size")}}
   else if(t==="door"){if(FP.ghost)fpDoorPut(FP.ghost);else msg(FP.kind==="nowall"?"tap a wall between two rooms":"tap closer to a wall that has space");FP.ghost=null}
   else if(t==="join"){const h=fHit(w),r=fRoom(),q=h&&h.t==="room"?plan().rooms[h.i]:plan().rooms.find(q=>w.x>q.x&&w.x<q.x+q.w&&w.y>q.y&&w.y<q.y+q.d);if(!r||!q||fpMates(plan(),r).includes(q))return;let ok=false;fpEdit(p=>(ok=fpJoin(p,r,q))?true:false);FP.tool="sel";if(ok)FP.sel={t:"room",i:plan().rooms.indexOf(r)};else msg("those two don't touch. drag them together first")}
-  else if(t==="drop"&&FP.drop){const d=FP.drop,h=FP.h;FP.drop=null;FP.tool="sel";const r=fpPut([{x:h.x,y:h.y,w:fr4(d.w),d:fr4(d.d)}],fMeta(d.n));if(r)fpAutoDoor(r)}
+  else if(t==="drop"&&FP.drop){fpDropIn(FP.drop,FP.h);fpFocus();return}
   fpAll()}
 /* a dropped-in closet or bath opens to the room it shares the longest wall with. part of the same undo step */
 function fpAutoDoor(r){const E=fE(),M=fpMates(plan(),r);let b=null;E.filter(e=>M.includes(e.r)).forEach(e=>{E.forEach(f=>{if(M.includes(f.r)||f.o!==e.o||f.s===e.s||Math.abs(f.k-e.k)>.012)return;const lo=Math.max(e.a,f.a),hi=Math.min(e.b,f.b);if(hi-lo>1.9&&(!b||hi-lo>b.hi-b.lo))b={e,lo,hi}})});if(!b)return;
@@ -582,20 +685,20 @@ fS.addEventListener("pointerdown",e=>{if(e.button===2)return;if(FP.tool==="sel"&
   if(document.activeElement&&fSd.contains(document.activeElement))document.activeElement.blur();
   if(fPt.size===2){const[a,b]=[...fPt.values()];if(FP.drag&&FP.drag.live)fpCancel();if(FP.drag&&FP.drag.t0&&FP.tr)Object.assign(FP.tr,FP.drag.t0);FP.drag=null;FP.lens=null;if(FP.tool==="box"&&FP.boxNew)FP.box=null;fPin={d:Math.hypot(a.px-b.px,a.py-b.py),mx:(a.px+b.px)/2,my:(a.py+b.py)/2};return}
   if(fPt.size>2)return;
-  const D=e.target.closest&&e.target.closest("[data-dim]");if(D&&FP.tool==="sel"){FP.drag={k:"dim",i:+D.dataset.dim,w};return}
+  const D=e.target.closest&&e.target.closest("[data-dim]");if(D&&fPicks()&&!FP.box){FP.drag={k:"dim",i:+D.dataset.dim,w};return}
   if(e.button===1||FP.space){FP.drag={k:"pan",w,ox:FP.ox,oy:FP.oy};return}
-  const t=FP.tool;fpHover(w,e);if(FP.touch&&t!=="sel"&&t!=="pic")FP.lens={x:w.px,y:w.py};
+  fpMenu(false);const pick=fPicks()?fHit(w):null,t=fGrab(pick)?"sel":FP.tool;if(t==="box"&&FP.g&&FP.sel&&!FP.box)FP.drop0=true;else FP.drop0=false;fpHover(w,e);if(t==="sel"){FP.h=null;FP.ghost=null}if(FP.touch&&t!=="sel"&&t!=="pic")FP.lens={x:w.px,y:w.py};
   if(t==="box"){if(!FP.box){FP.box=FP.h;FP.boxNew=true}else FP.boxNew=false;FP.drag={k:"box",w}}
   else if(t==="pic"&&fPic()){const h=fPicHit(w),q=FP.tr;FP.lens=null;if(!h)FP.drag={k:"pan",w,ox:FP.ox,oy:FP.oy};else{FP.drag=Object.assign(h,{w,t0:fPicState(q),cx:q.cx,cy:q.cy});
       if(h.k==="x")h.t0=null;if(h.k==="size"){h.opp=fPw(q,-h.hx*q.W/2,-h.hy*q.H/2);const c=fPw(q,h.hx*q.W/2,h.hy*q.H/2);h.gx=c.x-w.x;h.gy=c.y-w.y}
       if(h.k==="rl"){const c=fRuleW(q)[h.end==="a"?0:1];h.gx=c.x-w.x;h.gy=c.y-w.y;if(FP.touch)FP.lens={x:X(c.x),y:Y(c.y)}}}}
   else if(t!=="sel")FP.drag={k:"tap",w,ox:FP.ox,oy:FP.oy};
-  else{const h=fHit(w),s=FP.sel,p=plan();let k="pan";if(h){if(h.t==="wall")k="wall";else if(h.t==="open")k="open";else if(s&&s.t==="room"&&s.i===h.i)k="room"}
-    FP.drag={k,w,h,ox:FP.ox,oy:FP.oy,base:k==="pan"?null:{rooms:clone(p.rooms),open:clone(p.open||[]),art:(p.art||[]).map(a=>({...a}))}};if(k!=="pan")FP.drag.full=fpFull(p).map(d=>p.open.indexOf(d))}
+  else{const h=pick,s=FP.sel,p=plan();let k="pan";if(h){if(h.t==="wall")k="wall";else if(h.t==="open")k="open";else if(s&&s.t==="room"&&s.i===h.i)k="room"}
+    FP.drag={k,w,h,ox:FP.ox,oy:FP.oy,base:k==="pan"?null:{rooms:clone(p.rooms),open:clone(p.open||[]),art:(p.art||[]).map(a=>({...a}))}};if(k!=="pan"){FP.drag.full=fpFull(p).map(d=>p.open.indexOf(d));FP.drag.kept=fpBroken(p).map(b=>p.rooms[b.i].n+b.ax)}}
   fpSoon()});
 fS.addEventListener("pointermove",e=>{const w=fW(e);if(fPt.has(e.pointerId))fPt.set(e.pointerId,w);
   if(fPin&&fPt.size>=2){const[a,b]=[...fPt.values()],d=Math.hypot(a.px-b.px,a.py-b.py),mx=(a.px+b.px)/2,my=(a.py+b.py)/2;FP.ox+=mx-fPin.mx;FP.oy+=my-fPin.my;if(fPin.d>8)fpZoom(d/fPin.d,mx,my);fPin={d,mx,my};fpSoon();return}
-  const D=FP.drag;if(!D){if(e.pointerType==="touch")return;FP.touch=false;fpHover(w,e);if(FP.tool==="sel"){const h=fHit(w),c=e.target.closest&&e.target.closest("[data-dim]");fS.style.cursor=c?"text":!h?"":h.t==="wall"?(h.o==="v"?"ew-resize":"ns-resize"):h.t==="open"?"grab":FP.sel&&FP.sel.t==="room"&&FP.sel.i===h.i?"move":"pointer"}else{fS.style.cursor="";if(FP.tool==="pic"&&fPic()){const h=fPicHit(w);fS.style.cursor=!h?"grab":h.k==="x"?"pointer":h.k==="rl"?"crosshair":h.k==="pic"?"move":h.hx&&h.hy?(h.hx*h.hy>0?"nwse-resize":"nesw-resize"):h.hx?"ew-resize":"ns-resize";return}if(!fpRaf)fpRaf=requestAnimationFrame(()=>{fpRaf=0;if(FP.on)fpOver()})}return}
+  const D=FP.drag;if(!D){if(e.pointerType==="touch")return;FP.touch=false;fpHover(w,e);const gr=FP.tool!=="sel"&&fPicks()&&fHit(w);if(gr&&fGrab(gr)){FP.h=null;FP.ghost=null}if(FP.tool==="sel"||(gr&&fGrab(gr))){if(FP.tool!=="sel"&&!fpRaf)fpRaf=requestAnimationFrame(()=>{fpRaf=0;if(FP.on)fpOver()});const h=gr||fHit(w),c=e.target.closest&&e.target.closest("[data-dim]");fS.style.cursor=c?"text":!h?"":h.t==="wall"?(h.o==="v"?"ew-resize":"ns-resize"):h.t==="open"?"grab":FP.sel&&FP.sel.t==="room"&&FP.sel.i===h.i?"move":"pointer"}else{fS.style.cursor="";if(FP.tool==="pic"&&fPic()){const h=fPicHit(w);fS.style.cursor=!h?"grab":h.k==="x"?"pointer":h.k==="rl"?"crosshair":h.k==="pic"?"move":h.hx&&h.hy?(h.hx*h.hy>0?"nwse-resize":"nesw-resize"):h.hx?"ew-resize":"ns-resize";return}if(!fpRaf)fpRaf=requestAnimationFrame(()=>{fpRaf=0;if(FP.on)fpOver()})}return}
   const far=Math.hypot(w.px-D.w.px,w.py-D.w.py),slop=FP.touch?9:4;if(far>slop)D.moved=true;
   if(D.k==="tap"){if(FP.touch){fpHover(w,e);FP.lens={x:w.px,y:w.py};fpSoon()}else if(D.moved){FP.ox=D.ox+w.px-D.w.px;FP.oy=D.oy+w.py-D.w.py;fpSoon()}return}
   if(D.k==="box"){fpHover(w,e);if(FP.touch)FP.lens={x:w.px,y:w.py};fpSoon();return}
@@ -622,15 +725,15 @@ function fpCancel(){const D=FP.drag,p=plan();if(D&&D.live){p.rooms=D.base.rooms;
 const fEnd=(e,ok)=>{const w=fW(e);fPt.delete(e.pointerId);const D=FP.drag;FP.lens=null;
   if(fPin){if(fPt.size<2)fPin=null;if(!fPt.size)fpAll();return}
   FP.drag=null;if(!D)return;if(!ok){if(D.t0&&FP.tr)Object.assign(FP.tr,D.t0);FP.drag=D;fpCancel();fpDrop();fpAll();return}
-  if(D.k==="dim"){if(!D.moved){const q=FP.dims[D.i],r=e;if(q)fpAsk("this wall, inside",w.px,w.py,fTxt(fpLenIn(q)),v=>fpSideLen(q,v))}return}
-  if(D.k==="box"){fpHover(w,e);const a=FP.box,h=FP.h,wd=Math.abs(a.x-h.x),dp=Math.abs(a.y-h.y);if(FP.boxNew&&!D.moved){fpAll();return}   // a click, not a drag: the next click is the other corner
+  if(D.k==="dim"){if(!D.moved){const q=FP.dims[D.i],r=e;if(q)fpAsk("this wall, inside",w.px,w.py,fTxt(fpLenIn(q)),v=>{const r=fRoom();if(FP.g==="size"&&r&&!r.j){FP.sax=q.o==="h"?"w":"d";fpAll();const i=$("fpSide").querySelector('[data-l="sz"]');if(i){i.value=fTxt(v);if(fpCommit(i)!==false)fpAll()}}else fpSideLen(q,v)})}return}
+  if(D.k==="box"){fpHover(w,e);const a=FP.box,h=FP.h,wd=Math.abs(a.x-h.x),dp=Math.abs(a.y-h.y);if(FP.boxNew&&!D.moved){if(FP.drop0){FP.box=null;FP.h=null;FP.sel=null}fpAll();return}   // a click, not a drag: the next click is the other corner
     FP.box=null;if(wd<.8||dp<.8){if(D.moved||!FP.boxNew)msg("that's too small for a room");fpAll();return}
-    FP.tool="sel";if(fPic())fpPutTraced(fBoxPts(a,h),FP.free);else fpPut([fBoxWalls(a,h)]);fpFocus();return}
+    FP.tool=FP.g?fgTool():"sel";if(fPic())fpPutTraced(fBoxPts(a,h),FP.free);else{const b=fBoxWalls(a,h);fpPut([FP.free?b:fpHug(plan(),b,FP.g?1.6:.55)])}if(FP.touch)FP.h=null;fpFocus();return}
   if(D.k==="tap"){if(!FP.touch&&D.moved){fpAll();return}fpTap(w,e);if(FP.touch){FP.h=null;fpAll()}return}
   if(D.k==="x"){if(!D.moved)fpNoPic();return}
   if(D.k==="pic"||D.k==="size"||D.k==="rl"){const t=FP.tr;if(D.moved&&t){if(D.k!=="rl"){t.refs=[];if(D.k==="size"&&plan().rooms.length)t.scaled=true}   // sized by eye, against rooms that have sizes
       FP.trH.push(D.t0);FP.trR=[];fpKeep()}fpAll();if(D.k==="rl"&&D.moved&&!FP.touch&&!TOUCH){const i=$("fpLenI");i.focus();i.select()}return}
-  if(D.live){if(!D.ch){FP.drag=D;fpCancel();fpAll();return}FP.E=null;if(D.k==="room"){const s=FP.sel;FP.sel=s}fpDid();if(D.lost)msg(`${D.lost} door${D.lost>1?"s":""} lost its wall · undo brings it back`,3500);return}
+  if(D.live){if(!D.ch){FP.drag=D;fpCancel();fpAll();return}FP.E=null;if(D.k==="room"){const s=FP.sel;FP.sel=s}fpForget(plan(),D.kept);fpDid();if(D.lost)msg(`${D.lost} door${D.lost>1?"s":""} lost its wall · undo brings it back`,3500);return}
   if(D.k==="pan"&&D.moved)return;
   if(FP.tool==="pic"){if(FP.tr&&FP.tr.scaled)fpTool("sel");return}   // a click next to the picture lets go of it
   if(!D.h&&fPic()&&fOnPic(FP.tr,w)){fpTool("pic");return}            // a click on the picture picks it up
@@ -641,24 +744,25 @@ fS.addEventListener("wheel",e=>{e.preventDefault();const w=fW(e);if(!e.ctrlKey&&
 fS.addEventListener("contextmenu",e=>e.preventDefault());
 
 /* ---------- buttons, keys, files ---------- */
-$("fpTools").addEventListener("click",e=>{const b=e.target.closest("[data-tool]");if(b)fpTool(b.dataset.tool)});
-$("fpPicB").onclick=()=>{if(!FP.tr)$("fpFile").click();else fpTool(FP.tool==="pic"?"sel":"pic")};
+[$("fpTools"),$("fpMore")].forEach(x=>x.addEventListener("click",e=>{const b=e.target.closest("[data-tool]");if(b)fpTool(b.dataset.tool)}));
+$("fpMoreB").onclick=()=>fpMenu($("fpMore").hidden);$("fpUn").onclick=()=>{fpMenu(false);setUnits(!MET)};$("fpAi").onclick=()=>fpAct("fixai");$("fpGu").onclick=()=>fpAct(FP.g?"goff":"gon");
+$("fpPicB").onclick=()=>{fpMenu(false);if(!FP.tr)$("fpFile").click();else fpTool(FP.tool==="pic"?"sel":"pic")};
 $("fpFile").onchange=e=>{fpPic(e.target.files[0]);e.target.value=""};
 const fpUndo=()=>{if(FP.drag&&FP.drag.live)return;if(FP.tool==="poly"&&FP.pts.length){FP.pts.pop();fpLenClose();fpAll()}else if(FP.tool==="pic"&&FP.trH.length)fpPicBack(FP.trH,FP.trR);else if(fGone())fpPicReturn();else undo()},fpRedo=()=>{if(!(FP.drag&&FP.drag.live)&&!(FP.tool==="pic"&&fpPicBack(FP.trR,FP.trH)))redoAct()};
-$("fpU").onclick=fpUndo;$("fpRe").onclick=fpRedo;$("fpH").onclick=()=>openHist($("histBox").hidden);$("fpF").onclick=()=>{fpFit();fpDraw()};
+$("fpU").onclick=fpUndo;$("fpRe").onclick=fpRedo;$("fpH").onclick=()=>{fpMenu(false);openHist($("histBox").hidden)};$("fpF").onclick=()=>{fpMenu(false);fpFit();fpDraw()};
 document.addEventListener("keyup",e=>{if(e.key===" ")FP.space=false});
 document.addEventListener("keydown",e=>{if(!FP.on||PREVIEW||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key,m=e.ctrlKey||e.metaKey;
   if(m&&/^[zy]$/i.test(k)){e.preventDefault();e.stopPropagation();if(e.shiftKey||/y/i.test(k))fpRedo();else fpUndo();return}
   if(m||e.altKey)return;if(k==="Tab"){e.stopPropagation();return}   // tab moves between buttons here
   if((k==="Enter"||k===" ")&&e.target.closest&&e.target.closest("button")){e.stopPropagation();return}
-  e.stopPropagation();const q=FTOOLS.find(t=>t[2]===k.toLowerCase());
+  e.stopPropagation();if(FP.g==="start"){if(k==="Escape"&&FP.pane)fpAct("gpane","");return}const q=FP.g==="size"?null:FKEYS[k.toLowerCase()];
   if(FP.tool==="poly"&&FP.pts.length&&FP.h&&/^[\d.]$/.test(k)){e.preventDefault();const l=FP.h;fpAsk("length of this wall",X(l.x),Y(l.y),k,v=>fpSeg(v));return}
-  if(q)fpTool(q[0]);else if(/^f$/i.test(k)){fpFit();fpDraw()}else if(/^h$/i.test(k))openHist($("histBox").hidden);else if(/^u$/i.test(k))setUnits(!MET);
+  if(q)fpTool(q);else if(/^f$/i.test(k)){fpFit();fpDraw()}else if(/^h$/i.test(k))openHist($("histBox").hidden);else if(/^u$/i.test(k))setUnits(!MET);
   else if(k===" "){FP.space=true;e.preventDefault()}
   else if(/^r$/i.test(k)){if(FP.drop)fpAct("turn");else if(FP.tool==="split"){FP.horiz=!FP.horiz;FP.cut=null;fpAll()}}
   else if(k==="Enter"&&FP.tool==="poly")fpFinish();
   else if(k==="Delete"||k==="Backspace"){e.preventDefault();if(FP.tool==="poly"&&FP.pts.length)fpUndo();else if(FP.tool==="pic"&&fPic())fpNoPic();else fpDel()}
-  else if(k==="Escape"){if(FP.drag&&FP.drag.live){fpCancel();fpAll()}else if(!$("histBox").hidden)openHist(false);else if(FP.box||FP.pts.length){const t=FP.tool;fpDrop();FP.tool=t;fpAll()}else if(FP.tool!=="sel")fpTool("sel");else if(FP.sel){FP.sel=null;fpAll()}}},true);
+  else if(k==="Escape"){if(FP.drag&&FP.drag.live){fpCancel();fpAll()}else if(!$("fpMore").hidden)fpMenu(false);else if(!$("histBox").hidden)openHist(false);else if(FP.box||FP.pts.length){const t=FP.tool;fpDrop();FP.tool=t;fpAll()}else if(FP.sel){FP.sel=null;fpAll()}else if(FP.tool!==(FP.g?fgTool():"sel"))fpAct("none");else if(FP.mark){FP.mark=null;fpAll()}}},true);
 /* drop a file on it, or paste a screenshot */
 fpEl.addEventListener("dragover",e=>{e.preventDefault();fpEl.classList.add("over")});fpEl.addEventListener("dragleave",()=>fpEl.classList.remove("over"));
 fpEl.addEventListener("drop",e=>{e.preventDefault();fpEl.classList.remove("over");fpPic([...e.dataTransfer.files].find(f=>/image|pdf/i.test(f.type)))});
@@ -668,8 +772,8 @@ matchMedia("(orientation:portrait)").addEventListener("change",()=>setTimeout(()
 moreHint($("fpTools"));
 /* a plan with nothing in it yet belongs here, not in an empty 3d scene */
 addEventListener("load",()=>{if(startEl.hidden&&!PREVIEW&&P[cur]&&!P[cur].rooms.length)fpOpen()});   // load, not a timer: safari could run that before start.js was there
-Object.assign(window,{fpOpen,fpClose,fpFresh,fpDraft});Object.assign(FP,{pw:fPw,ruler:fRuleW,xAt:fXAt,sy:fSy,keep:fpKeep});
+Object.assign(window,{fpOpen,fpClose,fpFresh,fpDraft});Object.assign(FP,{go:fgGo,check:fCheck,pw:fPw,ruler:fRuleW,xAt:fXAt,sy:fSy,keep:fpKeep});
 /* pictures of plans that were deleted a while ago */
 setTimeout(()=>fpDB("readonly",st=>st.getAll()).then(l=>(l||[]).forEach(t=>{if(!P[t.id]&&Date.now()-(t.at||0)>14*864e5)fpDB("readwrite",st=>st.delete(t.id)).catch(()=>{})})).catch(()=>{}),8000);
 }
-if(typeof module!=="undefined")module.exports={fpTrace,fpMask,fpBoxes,fpParts,fpShape,fpLenIn,fpPoly,fpAdd,fpSplit,fpJoin,fpMoveWall,fpWallSet,fpMoveRoom,fpTidyOpen,fpFull,fpIssues,fpTidy,fpAdopt,fpRooms,fpEdges,fpSpan,fpArea,fpSetRoom,fpCut};
+if(typeof module!=="undefined")module.exports={fpTrace,fpMask,fpBoxes,fpParts,fpShape,fpLenIn,fpPoly,fpAdd,fpSplit,fpJoin,fpMoveWall,fpWallSet,fpMoveRoom,fpTidyOpen,fpFull,fpIssues,fpAdopt,fpRooms,fpEdges,fpSpan,fpArea,fpSetRoom,fpCut};

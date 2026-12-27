@@ -277,7 +277,7 @@ startEl.innerHTML=`
     <p class="stsub">free. no sign up. right in your browser.</p>
     <div class="stcards">
       <button class="stcard main" data-go="tpl"><span class="stpic">${planSvg(TEMPLATES.listing.make())}</span><b>start from a template</b><span>1-bed, studio, or blank. reshape it after.</span></button>
-      <button class="stcard" data-go="draw"><span class="stpic">${PIC_DRAW}</span><b>draw your floor plan</b><span>start on an empty grid, or trace a picture of it.</span></button>
+      <button class="stcard" data-go="draw"><span class="stpic">${PIC_DRAW}</span><b>set up your own place</b><span>trace a picture, pick a shape or draw it. four short steps.</span></button>
       <button class="stcard" data-go="ai"><span class="stpic">${PIC_AI}</span><b>build walls with ai</b><span>ai makes a rough draft. you fix it after.</span></button>
       <button class="stcard" data-go="file"><span class="stpic">${PIC_FILE}</span><b>open a saved plan</b><span>load a backup file you saved before.</span></button>
     </div>
