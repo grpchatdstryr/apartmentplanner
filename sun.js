@@ -9,7 +9,7 @@ const SUN_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const SUN_HOME = { pos: sun.position.clone(), col: sun.color.getHex(), int: sun.intensity, hemi: hemi.intensity, sky: hemi.color.getHex() };
 const SUN_WHITE = new THREE.Color(0xffffff);
 let SUN = null;   // {hour, season, wh} while the sun view is on
-const CEILM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });   // draws nothing, still casts shadow
+const CEILM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); CEILM.userData.shared = 1;   // draws nothing, still casts shadow
 
 // where the sun is: elevation and compass bearing (both radians) for a day of the year and a local solar hour
 function sunAt(day, hour, lat = SUN_LAT) {

@@ -176,7 +176,7 @@ function cageGeo(b,t,flat){
 const SELT=.032,SELV=new THREE.Matrix4(),SELR=new THREE.Matrix4(),SELS=new THREE.Matrix4(),SELX=new THREE.Vector3(),SELB=new THREE.Box3();
 function selCage(g,bad){
   g.updateMatrixWorld(true);SELV.copy(g.matrixWorld).invert();const pos=[];let parts=[];
-  g.traverse(o=>{const m=o.material;if(!o.isMesh||!o.geometry||!o.visible||!o.geometry.attributes.position||(m&&(m.visible===false||m.transparent&&m.opacity<.6)))return;
+  g.traverse(o=>{const m=o.material;if(!o.isMesh||!o.geometry||o.isPack||!(o.visible||o.packed)||!o.geometry.attributes.position||(m&&(m.visible===false||m.transparent&&m.opacity<.6)))return;
     if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox,c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
     SELR.multiplyMatrices(SELV,o.matrixWorld);const e=SELR.elements,ws=[Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10])],k=[1,1,1];
     let flat=0,thin=0;["x","y","z"].forEach((ax,j)=>{const real=sz[ax]*ws[j];if(real<.004)flat++;else k[j]=(real+2*SELT)/real;if(real<.09)thin++});if(flat)return;   // flat cards and planes have no rim to outline

@@ -330,14 +330,17 @@ function unDelete(){if(!goneOk())return;const g=GONE;GONE=null;
 /* ---------- 3d ---------- */
 const view=$("view");
 if(!window.THREE){$("load").textContent="3d engine did not load — check connection and reload";throw new Error("no three")}
+const TOUCH=matchMedia("(hover:none) and (pointer:coarse)").matches,PHONE=TOUCH&&Math.min(screen.width,screen.height)<600;
 let renderer;
-try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,logarithmicDepthBuffer:true,powerPreference:"high-performance"})}
+/* the log depth buffer writes depth by hand for every dot, so a phone chip can't skip dots that end up hidden behind others: it paints
+   them all. a plain 24 bit one is sharp enough here (about 1/100 in at 60 ft), so phones and tablets use that when they have it */
+const newGL=log=>new THREE.WebGLRenderer({antialias:true,alpha:true,logarithmicDepthBuffer:log,powerPreference:"high-performance"});
+try{renderer=newGL(!TOUCH);if(TOUCH){const g=renderer.getContext();if(g.getParameter(g.DEPTH_BITS)<24){renderer.dispose();renderer.forceContextLoss();renderer=newGL(true)}}}
 catch(e){$("load").textContent="this browser can't show 3d (webgl is off or unsupported). try chrome, edge, firefox or safari, and turn on hardware acceleration.";throw e}
 renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();msg("graphics reset — redrawing…")});
 renderer.domElement.addEventListener("webglcontextrestored",()=>{build()});
-const TOUCH=matchMedia("(hover:none) and (pointer:coarse)").matches,PHONE=TOUCH&&Math.min(screen.width,screen.height)<600;
-const FULL_DPR=Math.min(devicePixelRatio,PHONE?1.5:2);   // phones: 1.5x looks the same at arm's length and draws ~45% fewer pixels (cooler, longer battery)
-let lowRes=false,lastMove=0,MOVE_DPR=Math.min(PHONE?1:1.25,FULL_DPR),emaDt=16,lastT=0;   // phones draw at 1x while the camera moves, then sharpen when it stops
+const FULL_DPR=Math.min(devicePixelRatio,2);
+let lowRes=false,lastMove=0,MOVE_DPR=TOUCH?FULL_DPR:Math.min(1.25,FULL_DPR),emaDt=16,lastT=0;   // phones start sharp while moving too, and only go softer if this one can't keep up (tuneRes in fast.js)
 renderer.setPixelRatio(FULL_DPR);
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
@@ -442,7 +445,8 @@ const edgeTex=(()=>{const c=document.createElement("canvas");c.width=256;c.heigh
   g.fillStyle=a;g.fillRect(0,0,256,64);g.globalCompositeOperation="destination-in";
   const b=g.createLinearGradient(0,64,0,0);b.addColorStop(0,"#fff");b.addColorStop(.35,"rgba(255,255,255,.45)");b.addColorStop(1,"rgba(255,255,255,0)");
   g.fillStyle=b;g.fillRect(0,0,256,64);const t=new THREE.CanvasTexture(c);return t})();
-function clearG(gr){gr.children.slice().forEach(o=>{gr.remove(o);o.traverse(m=>{if(m.geometry&&!KEEPG.has(m.geometry))m.geometry.dispose();if(m.material)m.material.dispose()})})}
+KEEP.add(edgeTex);
+function clearG(gr){gr.children.slice().forEach(o=>{gr.remove(o);toss(o)})}   // thrown away after the next picture is drawn (fast.js)
 const ROT={B:0,T:Math.PI,L:-Math.PI/2,R:Math.PI/2};
 function edges(f){
   if(f.a)return[];   // turned pieces don't sit flush on a wall, so no contact strip
@@ -559,9 +563,8 @@ function build(){
   if(buildRaf){cancelAnimationFrame(buildRaf);buildRaf=0}
   syncCeil();miniCol=null;
   hov=null;hovSaved=[];lifts=[];
-  scene.remove(group);
-  group.traverse(o=>{if(o.geometry&&!KEEPG.has(o.geometry))o.geometry.dispose();if(o.material){if(o.material.map&&!KEEP.has(o.material.map))o.material.map.dispose();o.material.dispose()}});
-  group=new THREE.Group();scene.add(group);WMESH=[];
+  scene.remove(group);toss(group);
+  group=new THREE.Group();scene.add(group);WMESH=[];WPACK=[];const kept=new Map();
   const p=plan();syncJoins(p);const b=bounds(),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,wh=parseFloat($("wh").value);BC={cx,cy};
   const dark=document.documentElement.dataset.theme==="dark"||(document.documentElement.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.ShadowMaterial({opacity:dark?.45:.16}));
@@ -676,9 +679,9 @@ function build(){
     ST={on:!VIEW&&(!!(sel&&sel.k==="furn"&&sel.i===i)||GRP.has(i)),bad:!VIEW&&BAD_SET.has(i)};
     if(isTop(f))f.e=surfaceUnder(f);
     const nn=String(f.n).toLowerCase();BOXR=/crib|coat rack|cat tree|treadmill|bar cart|shoe rack/.test(nn)?0:/bed|couch|sofa|loveseat|chair|bean|pillow|ottoman/.test(nn)?.11:/table|desk|counter|peninsula|vanity/.test(nn)?.03:/tub|toilet|fridge|washer|dryer/.test(nn)?.08:.05;
-    const g=piece(f,i);BOXR=0;if(ST.on)selCage(g,ST.bad);g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);if(f.a)g.rotation.y-=tilt(f);group.add(g);furnObjs[i]=g;
+    const g=TOUCH?fastPiece(f,i,kept):piece(f,i);BOXR=0;if(ST.on)selCage(g,ST.bad);g.position.set(f.x-cx+f.w/2,FLOOR+(f.e||0),f.y-cy+f.d/2);if(f.a)g.rotation.y-=tilt(f);group.add(g);furnObjs[i]=g;
   });
-  ST={on:false,bad:false};
+  ST={on:false,bad:false};PIECES=kept;   // pieces nobody used again leave with the old group
   artGroup=new THREE.Group();group.add(artGroup);drawAllArt();
   labels.sort((a,b)=>b.a-a.a);   // big rooms first: they keep their tag when tags would overlap
   $("labels").innerHTML=showLabels()?labels.map(l=>`<div class="lb" style="display:none">${l.html}</div>`).join(""):"";
@@ -830,7 +833,8 @@ function applyWH(nw){
   for(const w of WMESH){
     if(w.cap){w.me.visible=nw>.02&&(!w.vis||w.vis(nw));w.me.position.y=FLOOR+nw+(w.y1-w.y0)/2;continue}
     const top=w.tr?Math.min(nw,w.max??Infinity):Math.min(w.y1,nw),hh=top-w.y0;
-    if(hh<.01){w.me.visible=false;continue}w.me.visible=true;w.me.scale.y=hh/w.h;w.me.position.y=FLOOR+w.y0+hh/2}}
+    if(hh<.01){w.me.visible=false;continue}w.me.visible=true;w.me.scale.y=hh/w.h;w.me.position.y=FLOOR+w.y0+hh/2}
+  if(TOUCH)packWalls()}
 /* room tags: measure each tag once per build (full, and name only) so the render loop can dodge overlaps without reading the page */
 function sizeLabels(){const L=labels.filter(l=>l.el);if(!L.length)return;
   L.forEach(l=>{l.el.style.visibility="hidden";l.el.style.display=""});
@@ -2162,10 +2166,11 @@ function fpsTick(now){if(fpsLast&&now-fpsLast<250){const d=now-fpsLast;fpsN++;fp
 (function loop(){
   requestAnimationFrame(loop);
   if(tween)stepTween(performance.now());
-  const camMoved=WALK?stepWalk():ctl.update(),now=performance.now();
+  const camMoved=WALK?stepWalk():dozing()?false:ctl.update(),now=performance.now();
   const moving=(camMoved&&!tween)||drag||sdrag||WH_DRAG,dt=now-lastT;lastT=now;
   /* slow machine? while moving, step resolution down until it keeps up (~25fps+) */
-  if(moving&&dt<250){emaDt=emaDt*.9+dt*.1;if(emaDt>40&&MOVE_DPR>.75){MOVE_DPR=Math.max(.75,MOVE_DPR-.25);emaDt=24;if(lowRes){renderer.setPixelRatio(MOVE_DPR);size()}}}
+  if(TOUCH){if(moving)tuneRes(dt);else tuneRest()}
+  else if(moving&&dt<250){emaDt=emaDt*.9+dt*.1;if(emaDt>40&&MOVE_DPR>.75){MOVE_DPR=Math.max(.75,MOVE_DPR-.25);emaDt=24;if(lowRes){renderer.setPixelRatio(MOVE_DPR);size()}}}
   if(FULL_DPR>MOVE_DPR){
     if(moving){lastMove=now;if(!lowRes){lowRes=true;renderer.setPixelRatio(MOVE_DPR);size()}}
     else if(lowRes&&now-lastMove>220){lowRes=false;renderer.setPixelRatio(FULL_DPR);size()}
@@ -2175,10 +2180,10 @@ function fpsTick(now){if(fpsLast&&now-fpsLast<250){const d=now-fpsLast;fpsN++;fp
   if(glides.length||spins.length){stepMotion(now,dt);needs=true;renderer.shadowMap.needsUpdate=true}
   if(clrGroup.children.length&&!(drag&&!drag.open&&!drag.art)&&!(sdrag&&sdrag.i>=0&&sdrag.art===null))clrClear();   // drag over: warnings go away
   if(!(camMoved||needs||tween||fadeT))return;
-  needs=false;
+  needs=false;if(TOUCH)nearPlane();
   if(fadeT){const k=1-(performance.now()-fadeT)/450;
     if(k<=0){fadeT=0;clearG(gGroup)}else gGroup.traverse(o=>{if(o.material)o.material.opacity=(o.material.userData.base||.9)*k})}
-  mGroup.visible=!(VIEW||PREVIEW);renderer.render(scene,cam);drawMini();
+  mGroup.visible=!(VIEW||PREVIEW);renderer.render(scene,cam);emptyTrash();drawMini();
   if(FPSM)fpsTick(now);
   const w=view.clientWidth,h=view.clientHeight;   // read once, before any label writes (a read after a write forces layout)
   if(labels.length&&showLabels()){

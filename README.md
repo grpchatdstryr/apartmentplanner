@@ -19,6 +19,8 @@ python3 -m http.server 8000
 | `main.js` | plans, rooms, furniture, saving, ui |
 | `shapes.js` | 3d furniture models and the textures (drawn in code, no image files) |
 | `decor.js` | tabletop decor, wall shelves, clocks, string lights |
+| `fast.js` | phone and tablet speed: packs small parts into a few draws, sharpness that adapts |
+| `sheet.js` | phones: the item card and floor plan panel as sheets you drag |
 | `walk.js` | first-person walk mode |
 | `sun.js` | time of day: light through the windows by time and season |
 | `floor.js` | floor plan section: draw rooms from above, trace a picture, fix an ai draft |

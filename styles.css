@@ -834,3 +834,32 @@ html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload 
   #start .stcard{padding:8px 14px 8px 8px}#start .stcard .stpic{width:72px;height:50px}#start .stcard .stpic svg{max-height:40px}
   #start #stHome .stf{margin-top:14px;margin-bottom:0}
 }
+
+/* ---------- phones: fast glass and drag sheets (round 10) ---------- */
+/* see-through blur behind a panel has to be made again for every frame the 3d moves. on phones and tablets panels are solid */
+@media(hover:none) and (pointer:coarse){
+  :root{--glass:var(--panel)}
+  *,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  button{transition:background .15s,border-color .15s,color .15s,transform .12s}
+  .tb:active,.ab:active,.it:active,.dot:active,.stcard:active{transform:scale(.96)}   /* a press you can feel, since there's no hover */
+}
+.grab{display:none}
+body.sheets .grab{display:block;flex:none;width:100%;height:22px;min-height:22px;padding:0;margin:0;border:0;border-radius:0;background:var(--panel)!important;touch-action:none;cursor:grab}
+body.sheets .grab::before{content:"";display:block;width:40px;height:5px;margin:0 auto;border-radius:3px;background:var(--mute);opacity:.45}
+body.sheets .grab:active{transform:none}
+body.sheets #card,body.sheets #fpSide{transition:height .26s cubic-bezier(.3,.9,.3,1)}
+body.sheets #card.dragging,body.sheets #fpSide.dragging{transition:none}
+body.sheets #card .grab,body.sheets #fpSide .grab{position:sticky;top:0;z-index:2;padding-top:8px;height:24px;min-height:24px;width:calc(100% + 28px);margin:0 -14px}
+/* item card. sheet.js moves rotate, copy, delete and turn up under the name */
+body.sheets #card{padding-top:0;max-height:calc(100% - var(--kb,0px) - 62px);overscroll-behavior:contain}
+body.sheets #card>.acts.up{margin-top:10px}
+body.sheets #card>.turn.up{margin:8px 0 12px}
+body.sheets #card.small{overflow:hidden}
+body.sheets #card.small>*:not(.turn),body.sheets #fpSide.small>*{touch-action:none}
+/* floor plan panel */
+body.sheets #fpSide{padding-top:0;max-height:calc(100% - var(--kb,0px) - 62px)}
+body.sheets #fpSide.small{overflow:hidden}
+/* add drawer: a handle to pull it down with */
+body.sheets #add{padding-top:0;transition:transform .2s ease-out}
+body.sheets #add.dragging{transition:none}
+body.sheets #add .grab{padding-top:8px;height:24px;min-height:24px;background:transparent!important}
