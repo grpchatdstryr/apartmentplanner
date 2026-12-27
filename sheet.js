@@ -7,7 +7,7 @@ const sheetsOn=()=>TOUCH&&shMq.matches&&!shSide.matches;
 const SHT=[];
 function sheet(el,o){
   const s={el,big:false,key:null,h:0,drag:null,ate:-1e9},grab=document.createElement("button");SHT.push(s);
-  grab.type="button";grab.className="grab";grab.setAttribute("aria-label",o.dismiss?"close":"show more or less");
+  grab.type="button";grab.className="shgrab";grab.setAttribute("aria-label",o.dismiss?"close":"show more or less");
   const stageH=()=>$("stage").clientHeight,kb=()=>parseFloat(document.documentElement.style.getPropertyValue("--kb"))||0;
   /* how tall it wants to be: all of it (up to most of the screen), and the small size */
   s.measure=()=>{const t=el.style.transition,h=el.style.height;el.style.transition="none";el.style.height="auto";const all=el.scrollHeight+2;el.style.height=h;void el.offsetHeight;el.style.transition=t;
