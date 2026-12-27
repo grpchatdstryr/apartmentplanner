@@ -863,3 +863,5 @@ body.sheets #fpSide.small{overflow:hidden}
 body.sheets #add{padding-top:0;transition:transform .2s ease-out}
 body.sheets #add.dragging{transition:none}
 body.sheets #add .grab{padding-top:8px;height:24px;min-height:24px;background:transparent!important}
+
+#start .stf a.by{color:inherit;font-weight:400;white-space:nowrap}   /* quiet: same gray as the line it sits in */

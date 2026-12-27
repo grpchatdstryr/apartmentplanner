@@ -281,7 +281,7 @@ startEl.innerHTML=`
       <button class="stcard" data-go="ai"><span class="stpic">${PIC_AI}</span><b>build walls with ai</b><span>ai makes a rough draft. you fix it after.</span></button>
       <button class="stcard" data-go="file"><span class="stpic">${PIC_FILE}</span><b>open a saved plan</b><span>load a backup file you saved before.</span></button>
     </div>
-    <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a> · <a href="mailto:feedback@apartmentplanner.org?subject=apartment%20planner%20feedback">send feedback</a></p>
+    <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a> · <a href="mailto:feedback@apartmentplanner.org?subject=apartment%20planner%20feedback">send feedback</a> · <a class="by" href="https://nathanpatrick.net" target="_blank" rel="noopener">made by nathan patrick</a></p>
   </div>
   <div class="stnote" aria-hidden="true">don't let your place <br>look like this.
     <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M95 4C100 40 70 60 30 82"/><path d="M44 83.5 30 82 36 69.5"/></svg></div>
