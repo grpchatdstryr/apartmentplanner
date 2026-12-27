@@ -27,6 +27,8 @@ python3 -m http.server 8000
 | `plancheck.js` | floor plan math with no screen: starting shapes, typed sizes, doors by themselves, the finish check |
 | `tests/` | tests for the wall math. `node --test tests/*.test.js`, no install needed |
 | `start.js` | start screen: templates, open file, set up with ai |
+| `settings.js` | **the few things to fill in by hand**: the bug form link, the tip link, the version |
+| `feedback.js` | "report a bug" panel, and the tip link when there is one |
 | `fonts/` | inter + inter tight (variable woff2, sil open font license), hosted here so the page makes no google request |
 | `vendor/` | three.js r128 + orbit controls, copied in so the site needs no cdn |
 | `_headers` | security and cache headers, read by cloudflare |

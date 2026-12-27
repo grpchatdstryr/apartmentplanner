@@ -24,7 +24,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px
 header h1{font-size:19px;margin:0;cursor:text;border-radius:6px;padding:0 4px;margin-left:-4px;line-height:1.2}
 header h1:hover{background:var(--field)}
 .brand{display:flex;align-items:center;gap:11px;margin-right:6px}
-.logo{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--accf);color:var(--onaccf);box-shadow:0 2px 8px rgba(70,96,126,.3)}
+.logo{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--accf);color:var(--onaccf);box-shadow:0 2px 8px rgba(70,96,126,.3)}
 .logo svg{width:22px;height:22px}
 .bt{display:grid;gap:1px}
 #homeI{font:700 18px "Inter Tight",sans-serif;min-height:28px;padding:0 6px;width:200px}
@@ -69,7 +69,7 @@ header h1:hover{background:var(--field)}
 .tb.addb.on{background:var(--accs);color:var(--acc)}
 .tb.wl input{width:84px;accent-color:var(--acc);min-height:0;padding:0;border:0;background:none}
 .tb.tg input{position:absolute;opacity:0;width:1px;height:1px}
-.tb.tg:has(input:checked){background:var(--field);color:#46607e}
+.tb.tg:has(input:checked){background:var(--accs);color:var(--acc)}
 .tb.tg:has(input:focus-visible){outline:2px solid var(--acc)}
 [data-tip]:hover::after{animation:fadein .15s .25s both;content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--tip);color:#fff;font-size:12px;font-weight:500;padding:5px 11px;border-radius:999px;white-space:nowrap;pointer-events:none;z-index:9}
 @media(hover:none){[data-tip]:hover::after{display:none}}
@@ -80,11 +80,7 @@ header h1:hover{background:var(--field)}
 @media(max-width:700px){#mapdock{display:none}}
 #help{animation:fadein .15s;position:absolute;inset:0;background:rgba(20,24,30,.32);backdrop-filter:blur(2px);display:grid;place-items:center;z-index:8;padding:16px}
 #help .hp{animation:pop .18s ease-out;background:var(--panel);border-radius:var(--r);padding:18px 20px;width:min(560px,100%);box-shadow:var(--sh);max-height:100%;overflow:auto}
-#help .hh{display:flex;justify-content:space-between;align-items:center}
 #help .hf{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
-#help .fbl{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:var(--rb);background:var(--panel);color:var(--ink);font-weight:500;text-decoration:none;white-space:nowrap}
-#help .fbl:hover{border-color:var(--ink)}
-#help h3{margin:0;font:700 22px "Inter Tight",sans-serif}
 #help .hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 24px}
 #help h4{margin:12px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
 #help p{margin:6px 0;font-size:14px}
@@ -170,10 +166,7 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #card{max-height:calc(100% - 40px);overflow-y:auto}
 /* add: a floating panel under the toolbar, like the item card on the right. the toolbar never moves */
 #add{position:absolute;left:14px;top:var(--addtop,72px);width:min(330px,calc(100% - 28px));max-height:calc(100% - var(--addtop,72px) - 14px);background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);z-index:6;display:flex;flex-direction:column;padding:12px 14px 0;overflow:hidden}   /* z 6: above the mouse-help icon and the overlap warning in the corner */
-#add .ahd #addX{min-height:34px;padding:0 10px;color:var(--mute)}
 #items{min-height:0}
-#add .ahd{display:flex;justify-content:space-between;align-items:center}
-#add h2{margin:0;font:700 22px "Inter Tight",sans-serif}
 #add input{width:100%;margin-top:10px}
 #add .note{margin:8px 0 4px}
 #items{overflow-y:auto;flex:1;padding-bottom:16px;margin:0 -4px;padding-inline:4px}
@@ -203,7 +196,6 @@ td button{border:0;color:var(--mute);padding:0 8px}
 textarea{width:100%;min-height:160px;font:12.5px/1.45 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
 #shareBox{position:absolute;right:14px;top:14px;width:330px;max-width:calc(100% - 28px);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh);z-index:7;font-size:14px}
 #backupBox{position:absolute;right:14px;top:14px;width:330px;max-width:calc(100% - 28px);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh);z-index:7;font-size:14px}
-#backupBox h3,#shareBox h3{margin:0 0 6px;font:700 18px "Inter Tight",sans-serif}
 #shareBox ol{margin:8px 0;padding-left:20px}
 #walkbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:6;max-width:calc(100% - 28px);animation:fadein .2s}
 #walkbar kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;margin-right:2px}
@@ -296,7 +288,8 @@ button.ok{background:#3f7d58!important;border-color:#3f7d58!important;color:#fff
 #start .stalt a:hover,#start .stf a:hover{text-decoration:underline}
 #start #stHome .stf{text-align:left;margin-top:34px;font-size:13px;letter-spacing:.01em}
 #start .sc.bare .stx{position:fixed;top:84px;right:24px}
-body.starting #tools,body.starting #mapdock,body.starting #hint,body.starting #card,body.starting #labels,body.starting #mlabels,body.starting #warn,body.starting #hstats{visibility:hidden}
+body.starting #tools,body.starting #mapdock,body.starting #hint,body.starting #card,body.starting #labels,body.starting #mlabels,body.starting #warn{visibility:hidden}
+body.starting #hstats{display:none}
 @media (max-width:700px){#start{background:color-mix(in srgb,var(--bg) 80%,transparent);place-items:end center}}
 /* #19 drag ghost */
 #ighost{position:fixed;left:-28px;top:-28px;width:56px;height:56px;pointer-events:none;z-index:50;background:var(--panel);border:1px solid var(--acc);border-radius:14px;display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.25);opacity:.95;color:var(--ink)}
@@ -374,7 +367,7 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   /* iphone zooms the page into any text box under 16px */
   input,select,textarea{font-size:16px!important}
   /* keyboard-only help */
-  #helpB,#hint,#mouseHelp{display:none!important}
+  #hint,#mouseHelp{display:none!important}
   .kb{display:none!important}
   .tt{display:inline!important}
   /* hover lifts get stuck after a tap */
@@ -383,7 +376,7 @@ button,a,label,select,summary,.it{-webkit-tap-highlight-color:transparent;touch-
   .grp .tb{min-width:40px;height:40px;min-height:40px}
   #card .ab{min-height:42px}
   #card .dot{width:38px;height:38px}
-  #card .sty button,#card .x,#add .ahd #addX{min-height:38px}
+  #card .sty button,#card .x{min-height:38px}
   #tmenu .ab{min-height:40px}
   #mode>button,#walkbar button,#pickbar button,#sunbar button,#hint button{min-height:38px}
   #mode .seg button{min-height:36px}
@@ -509,12 +502,10 @@ body.viewing #tmenu,body.starting #tmenu{display:none!important}
 /* a toolbar tooltip hides once you press its button: the bar that opens (walk, place, add) would cover all but its top edge */
 [data-tip].nt::after{display:none!important}
 /* style tile labels stay on one line inside the tile */
-#card .sty button{min-width:0}#card .sty button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#card .sty button{min-width:0}#card .sty button>span{max-width:calc(100% + 8px);margin:0 -4px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* rough cost + walls fix: floating panels */
 #costBox,#fixBox{position:absolute;right:14px;top:14px;width:min(400px,calc(100% - 28px));max-height:calc(100% - 28px);overflow-y:auto;background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:pop .18s ease-out;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;z-index:7;font-size:14px}
-#costBox .hd,#fixBox .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#costBox h3,#fixBox h3{margin:0;font:700 18px "Inter Tight",sans-serif}
 #fixBox ol{margin:8px 0;padding-left:20px}
 #costBox textarea,#fixBox textarea{width:100%;box-sizing:border-box;font:12.5px/1.4 ui-monospace,Menlo,monospace;margin:6px 0}
 #fixBox #fixN{font-size:14px;font-family:inherit}
@@ -564,19 +555,22 @@ body.viewing #mlist,body.walking #mlist,body.starting #mlist{display:none!import
 @media print{
   html,body{background:#fff!important;color:#111!important;height:auto!important;overflow:visible!important}
   body>*:not(#printSheet){display:none!important}
-  #printSheet{display:block;font-family:Inter,Helvetica,Arial,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #printSheet header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:.3mm solid #111;padding-bottom:1.5mm;margin-bottom:2mm}
+  #printSheet{display:flex;flex-direction:column;overflow:hidden;font-family:Inter,Helvetica,Arial,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printSheet header{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:.3mm solid #111;padding:0 0 1.5mm;margin-bottom:2mm;background:none}
+  #printSheet header::after{display:none}
   #printSheet header b{font-size:15pt;letter-spacing:-.01em}
   #printSheet header span{font-size:9pt;color:#444}
-  #printSheet .pb{display:flex;gap:5mm}#printSheet .pb.under{flex-direction:column;gap:2mm}
-  #printSheet .pp{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
-  #printSheet .pp svg{display:block;max-width:100%;max-height:100%}
+  /* one page, always: the sheet is exactly one page tall and the drawing takes what the words leave */
+  #printSheet header,#printSheet footer{flex:none}
+  #printSheet .pb{display:flex;gap:5mm;flex:1;min-height:0}#printSheet .pb.under{flex-direction:column;gap:2mm}
+  #printSheet .pp{flex:1;position:relative;min-width:0;min-height:0}
+  #printSheet .pp svg{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%}
   #printSheet .key{width:50mm;flex:none;font-size:7.5pt;line-height:1.35}
   #printSheet .pb.under .key{width:auto;columns:3;column-gap:6mm}
   #printSheet .key h4{margin:0 0 1mm;font-size:8pt;font-weight:700;break-after:avoid}
-  #printSheet .key table{width:100%;border-collapse:collapse;margin-bottom:3mm;break-inside:avoid}
-  #printSheet .key th{font-weight:400;color:#777;text-align:left;font-size:6.5pt}
-  #printSheet .key td{padding:.3mm 1mm .3mm 0;white-space:nowrap}#printSheet .key td:last-child,#printSheet .key th:last-child{text-align:right;padding-right:0}
+  #printSheet .key table{width:100%;border-collapse:collapse;margin-bottom:3mm;break-inside:avoid;font-size:7.5pt}
+  #printSheet .key th{font-weight:400;color:#777;text-align:left;font-size:6.5pt;padding:0 1mm .3mm 0;border:0}
+  #printSheet .key td{padding:.3mm 1mm .3mm 0;white-space:nowrap;border:0}#printSheet .key td:last-child,#printSheet .key th:last-child{text-align:right;padding-right:0}
   #printSheet .key tfoot td{border-top:.2mm solid #999;font-weight:700}
   #printSheet .key ol{list-style:none;margin:0 0 3mm;padding:0}
   #printSheet .key li{display:flex;gap:1.5mm;align-items:baseline;padding:.25mm 0;break-inside:avoid}#printSheet .key li em{margin-left:auto;font-style:normal;color:#555;white-space:nowrap}
@@ -620,13 +614,13 @@ body.starting #afB{display:none}
 #secs button:hover{background:var(--accs);color:var(--acc)}
 #secs button.on{background:var(--panel);color:var(--ink)}
 #secs svg{width:18px;height:18px;flex:none}
+#secs b{font-weight:inherit;white-space:pre}
 body.starting #secs{display:none}@media(max-width:700px){body.starting header::after{display:none}}
 body.flooring #costB,body.flooring #backupB,body.flooring #shareB,body.flooring #ghB{display:none}
 /* one row in the header on laptops: export keeps its icon and tooltip, the quiet "saved" text steps aside (a problem still shows) */
 @media(max-width:1560px){#backupB span{display:none}#backupB{padding:0 10px!important}}
-@media(max-width:1400px){#status:not(.bad){display:none}}
-@media(max-width:1180px){#secs button span{display:none}#secs button.on span{display:inline}}
-#secs b{font-weight:inherit;white-space:pre}
+@media(max-width:1560px){#status:not(.bad){display:none}}
+@media(max-width:1180px){#secs b{display:none}#secs button{padding:0 10px}}   /* "floor | 3d": both words stay readable */
 @media(max-width:700px){header::after{content:"";order:1;flex:0 0 100%;height:0;margin-bottom:-4px}#plans{order:2;flex:1 1 0!important}#secs{order:2;border-radius:10px;padding:2px}#secs button{min-height:34px;padding:0 8px;font-size:13px;gap:5px}#secs button span{display:inline!important}#secs b{display:none}}   /* second row: plan picker, then the two sections in short words */
 
 /* ---------- floor plan editor ---------- */
@@ -743,7 +737,6 @@ body.flooring #fixBox{z-index:12}
 #fpLen label{flex:1 0 100%;font-size:12.5px;color:var(--mute)}#fpLen input{flex:1 1 0;width:0;min-width:0;font-weight:600;min-height:40px}
 /* undo history */
 #histBox{position:absolute;left:14px;top:var(--ht,72px);width:270px;max-height:min(460px,calc(100% - var(--ht,72px) - 14px));display:flex;flex-direction:column;padding:12px;background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);z-index:12;animation:pop .18s ease-out}
-#histBox .hd{display:flex;align-items:center;justify-content:space-between}#histBox .hd b{font:700 16px "Inter Tight",sans-serif}#histBox .hd button{min-height:32px;padding:0 9px;border:0;background:none;color:var(--mute)}
 #histBox .tip{margin:2px 0 8px;font-size:12.5px;line-height:1.4;color:var(--mute)}
 #histL{list-style:none;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain}
 #histL li{position:relative}
@@ -791,8 +784,8 @@ html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload 
   #walkB{touch-action:pan-x}
   .useg button{min-height:34px;padding:0 12px}.usys{min-height:34px}
   #tmenu .tc button{width:34px;height:34px}
-  #histBox .hd button,#mlist .hd .ab{min-height:36px;min-width:36px}
-  #start .stf a{display:inline-block;padding:6px 0}
+  #mlist .hd .ab{min-height:36px;min-width:36px}
+  #start .stf a,#start .stf .lnk{display:inline-block;padding:5px 0}
   #bkText summary{min-height:38px;line-height:38px}
 }
 @media(max-width:700px),(max-height:500px) and (min-width:560px){
@@ -803,7 +796,7 @@ html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload 
   #tools .sep{display:none}
   #tools #addB{order:0;position:sticky;left:0;z-index:1}
   #tools #addB.on{background:color-mix(in srgb,var(--acc) 22%,var(--panel))}   /* solid: buttons slide under it */
-  #undo{order:1!important}#redoB{order:2!important}#b3d{order:3!important}#btop{order:4!important}#walkB{order:5!important}#mMeas{order:6!important}#mWalls{order:7!important}#sunB{order:8!important}
+  #undo{order:1!important}#redoB{order:2!important}#b3d{order:3!important}#btop{order:4!important}#walkB{order:5!important}#mMeas{order:6!important}#sunB{order:8!important}
   /* messages go under the toolbar while something sits at the bottom, so they never cover its buttons */
   #stage:has(#card:not([hidden])) #msg,#stage:has(#mode:not([hidden])) #msg,#stage:has(#sunbar:not([hidden])) #msg,#stage:has(#fp:not([hidden])) #msg{top:58px;bottom:auto}
   #stage:has(#pickbar:not([hidden])) #msg{top:auto;bottom:calc(76px + var(--sb))}
@@ -844,7 +837,7 @@ html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload 
   #shareBox,#backupBox{left:auto;right:6px;top:6px;width:min(440px,calc(100% - 12px));max-width:none;max-height:calc(100% - 12px)}
   #add{left:6px;top:6px;width:min(360px,calc(100% - 12px));max-height:calc(100% - 12px);padding-top:8px}
   #stage.adding #tools{z-index:2}
-  #add h2{font-size:18px}#add input{margin-top:4px}#add .note{display:none}
+  #add input{margin-top:4px}#add .note{display:none}
   #histBox{left:6px;right:auto;top:52px;width:300px;max-height:calc(100% - 58px)}
   #mlist{left:auto;right:6px;top:52px;bottom:calc(66px + var(--sb));width:260px;max-height:none}
   #mode,#walkbar,#sunbar{bottom:calc(8px + var(--sb))}
@@ -910,3 +903,57 @@ body.sheets #add.dragging{transition:none}
 body.sheets #add .shgrab{padding-top:8px;height:24px;min-height:24px;background:transparent!important}
 
 #start .stf a.by{color:inherit;font-weight:400;white-space:nowrap}   /* quiet: same gray as the line it sits in */
+#start .stf .stl{display:block}
+.lnk{min-height:0;padding:0;border:0;background:none!important;color:var(--acc);font:inherit;font-weight:600}.lnk:hover{text-decoration:underline}
+
+/* ---------- polish pass (round 11) ---------- */
+/* every panel: the same title row and the same close button */
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+.hd h2,.hd h3{margin:0!important;font:700 19px/1.2 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em}
+.xb{display:grid;place-items:center;flex:none;width:36px;height:36px;min-height:36px;padding:0;margin-right:-6px;border:0;background:none;color:var(--mute)}
+.xb svg{width:18px;height:18px}.xb:hover{color:var(--ink)}
+#card .x{width:36px;padding:0}#card .x svg{width:18px;height:18px}
+#shareBox,#backupBox,#costBox,#fixBox,#feedBox{padding:12px 16px 16px;outline:none;animation:pop .18s ease-out}
+#shareBox>.row:last-child,#backupBox>.row:last-child{margin-bottom:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:var(--rb);font-weight:500;font-size:14px;text-decoration:none}
+.btn.pri{background:var(--accf);color:var(--onaccf)}.btn.pri:hover,button.pri:hover{filter:brightness(1.08)}
+#card .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}#card .acts.two,#card .acts:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+/* report a bug: works on every screen of the app, the start screen and the floor plan too */
+#feedBox{position:absolute;right:14px;top:14px;width:330px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);z-index:30;font-size:14px}
+#feedBox p{margin:4px 0 0}#feedBox h4{margin:14px 0 4px;font:600 13px "Inter Tight",sans-serif;color:var(--mute)}
+#feedBox .note{margin:8px 0 0}#feedGo{width:100%;margin-top:14px}
+#feedL{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--field)}
+#feedL li{display:flex;justify-content:space-between;gap:12px;padding:6px 12px}#feedL li+li{border-top:1px solid var(--line)}
+#feedL span{color:var(--mute)}#feedL b{font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:700px){#feedBox{left:8px;right:8px;top:8px;width:auto;max-width:none}#shareBox,#backupBox,#costBox,#fixBox{top:8px!important}}
+/* how it works */
+#help .hg kbd{margin:0 5px 0 0}#help .hg.kb b+kbd{margin-left:4px}#help .hg.tt{display:none!important}
+#help .hl{margin:10px 0 0;font-size:13px;color:var(--mute)}#help .hl a{color:var(--acc);font-weight:600;text-decoration:none}#help .hl a:hover{text-decoration:underline}
+#hint kbd,#walkbar kbd{margin:0 2px}
+@media(hover:none) and (pointer:coarse){#help .hg.tt{display:grid!important}#help .hg.tt b{display:block}}
+/* time of day: the page behind the room gets dark together with it (--night, set in sun.js) */
+#stage::before{content:"";position:absolute;inset:0;opacity:var(--night,0);background:radial-gradient(120% 90% at 50% 35%,#2a3344,#11151d);pointer-events:none}
+/* a tooltip from the top bar never slides under a panel: it's off while its panel is open */
+header .tb[aria-expanded=true]::after{display:none!important}
+header .tb.on:not(.pri){background:var(--accs);color:var(--acc)}
+/* top bar: always one row on computers and tablets. the least needed things step aside first */
+@media(max-width:1560px){#feedB span{display:none}#feedB{padding:0 10px}}
+@media(min-width:701px){header{flex-wrap:nowrap}header>*{flex:none}.brand{flex:0 1 auto;min-width:0}.bt{min-width:0}header h1,#hstats{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#spacer{flex:1 1 0}}
+@media(min-width:701px) and (max-width:1180px){#ghB,#hstats{display:none}header{gap:8px;padding-left:16px;padding-right:16px}#plan{max-width:150px}}
+@media(min-width:701px) and (max-width:1000px){#costB span,#shareB span{display:none}#costB,#shareB{padding:0 10px}.grp .gi,.grp .sep{display:none}}
+@media(min-width:701px) and (max-width:900px) and (min-height:501px){
+  /* tablet upright: the toolbar fits in one row */
+  #tools{flex-wrap:nowrap;max-width:calc(100% - 16px);left:8px}#tools .tb{min-width:38px;padding:0 7px}#tools .sep{margin:0 2px}#tools .tb.addb{padding:0 12px 0 8px}#tools .tb.wl input{width:64px}
+}
+/* the item card and the panels start below the toolbar when both don't fit side by side */
+@media(min-width:701px) and (max-width:1290px) and (min-height:501px){
+  #card,#shareBox,#backupBox,#costBox,#fixBox{top:74px}#card,#shareBox,#backupBox,#costBox,#fixBox{max-height:calc(100% - 88px)}
+  #hint{left:14px;transform:none}
+}
+/* phones: a third button in the first row */
+@media(max-width:700px){.brand{max-width:calc(100% - 136px)}#feedB svg{width:21px;height:21px}}
+/* start screen on a phone on its side: the words stay readable over the room */
+@media(max-height:500px) and (min-width:560px){#start{background:linear-gradient(90deg,var(--bg) 0,color-mix(in srgb,var(--bg) 90%,transparent) 62%,transparent 100%)}}
+/* no lone last words in the small texts */
+p,small,.tip,.note{text-wrap:pretty}
+@media(min-width:701px) and (max-width:900px) and (min-height:501px){header h1{font-size:17px}#secs svg{display:none}#plan{max-width:140px}#feedB,#costB,#backupB,#shareB{padding:0 9px!important}}

@@ -41,6 +41,10 @@
   Cache-Control: no-cache
 /start.js
   Cache-Control: no-cache
+/settings.js
+  Cache-Control: no-cache
+/feedback.js
+  Cache-Control: no-cache
 /styles.css
   Cache-Control: no-cache
 /manifest.webmanifest

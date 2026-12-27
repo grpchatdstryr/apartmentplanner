@@ -99,6 +99,15 @@ cv.addEventListener("pointerdown", e => {
   endPick(); enterWalk(fp);
 }, true);
 
+// first look: if that way is a wall in your face, turn to the longest open view instead
+function wkOpen(p, yaw) {
+  const far = w => { let d = .25; while (d < 24 && wkFree(p.x - Math.sin(w) * d, p.y - Math.cos(w) * d)) d += .25; return d };
+  if (far(yaw) >= 6) return yaw;
+  let best = yaw, bd = far(yaw);
+  for (let i = 1; i < 16; i++) { const w = yaw + i * Math.PI / 8, d = far(w); if (d > bd + .5) { bd = d; best = w } }
+  return best;
+}
+
 function enterWalk(pt) {
   if (WALK) return;
   if (MODE) setMode(MODE);
@@ -112,7 +121,7 @@ function enterWalk(pt) {
   // face the middle of the apartment (or the long way of the room)
   const b = bounds(), mx = (b.x0 + b.x1) / 2 - s.x, my = (b.y0 + b.y1) / 2 - s.y;
   const fx = ctl.target.x - cam.position.x, fz = ctl.target.z - cam.position.z;
-  wk.yaw = pt && Math.hypot(fx, fz) > .005 ? Math.atan2(-fx, -fz) : Math.hypot(mx, my) > 1 ? Math.atan2(-mx, -my) : 0; wk.tyaw = wk.yaw; wk.tpitch = wk.pitch;
+  wk.yaw = pt && Math.hypot(fx, fz) > .005 ? Math.atan2(-fx, -fz) : Math.hypot(mx, my) > 1 ? Math.atan2(-mx, -my) : 0; wk.yaw = wkOpen(s, wk.yaw); wk.tyaw = wk.yaw; wk.tpitch = wk.pitch;
   const toP = new THREE.Vector3(s.x - BC.cx, FLOOR + EYE, s.y - BC.cy);
   wk.fly = { t0: performance.now(), fP: cam.position.clone(), fT: ctl.target.clone(), tP: toP, tT: toP.clone().add(wkDir()), fFov: cam.fov };
   ctl.enabled = false; ctl.autoRotate = false; cam.near = .1; cam.updateProjectionMatrix();

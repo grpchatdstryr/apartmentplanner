@@ -95,7 +95,7 @@ function addPlans(list){
   let first=null;
   list.forEach((p,i)=>{const id="p"+Date.now().toString(36)+i;P[id]=fixPlan(Object.assign(p,{name:bareName(p.name)}));first=first||id});
   cur=first;tidyPlans();sel=null;hist=[];redo=[];   // no "(file)" tags; a plan you already have isn't added twice
-  planUI();persist();persistLocal();build();frame(false);renderCard();
+  planUI();persist();persistLocal();build();frame(false,true);renderCard();
   return list.length;
 }
 
@@ -281,7 +281,7 @@ startEl.innerHTML=`
       <button class="stcard" data-go="ai"><span class="stpic">${PIC_AI}</span><b>build walls with ai</b><span>ai makes a rough draft. you fix it after.</span></button>
       <button class="stcard" data-go="file"><span class="stpic">${PIC_FILE}</span><b>open a saved plan</b><span>load a backup file you saved before.</span></button>
     </div>
-    <p class="stf">your plans stay on your device · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a> · <a href="mailto:feedback@apartmentplanner.org?subject=apartment%20planner%20feedback">send feedback</a> · <a class="by" href="https://nathanpatrick.net" target="_blank" rel="noopener">made by nathan patrick</a></p>
+    <p class="stf"><span class="stl">your plans stay on your device.</span><button class="lnk" data-fb>report a bug</button> · <a href="https://github.com/grpchatdstryr/apartmentplanner" target="_blank" rel="noopener">code on github</a><span data-tip-jar hidden> · </span> · <a class="by" href="https://nathanpatrick.net" target="_blank" rel="noopener">made by nathan patrick</a></p>
   </div>
   <div class="stnote" aria-hidden="true">don't let your place <br>look like this.
     <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M95 4C100 40 70 60 30 82"/><path d="M44 83.5 30 82 36 69.5"/></svg></div>
@@ -319,7 +319,7 @@ const WAITING={name:"waiting room",ov:4,art:[],
         {n:"chair",x:14.2,y:11.1,w:1.6,d:1.7,h:3,c:"#7d6550",b:"E"}]};      // the lonely chair, in time-out facing the corner
 let WH_SAVE=null;
 function showWaiting(){if(PREVIEW)return;PREVIEW=fixPlan(clone(WAITING));sel=null;document.body.classList.add("starting");WH_SAVE=$("wh").value;$("wh").value=3;   // low walls so you can see in
-  build();frame(false);ctl.autoRotate=true;ctl.autoRotateSpeed=.55;offsetScene()}
+  build();frame(false);ctl.autoRotate=true;offsetScene()}
 /* push the scene to the right half so the hook text sits on empty floor */
 function offsetScene(){const r=cv.getBoundingClientRect(),W=r.width,H=r.height;
   if(PREVIEW&&W>760)cam.setViewOffset(W,H,-W*.2,-H*.07,W,H);
@@ -327,15 +327,15 @@ function offsetScene(){const r=cv.getBoundingClientRect(),W=r.width,H=r.height;
   else cam.clearViewOffset();cam.updateProjectionMatrix();req()}
 addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
-  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;ctl.autoRotateSpeed=.7;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard()}frame(false)}   // frame() = the camera flies to the real plan
+  const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard()}frame(false,true)}
 new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 /* the start screen is see-through, so close every panel and box first or they show behind it */
 function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openHelp(false);
-  ["shareBox","backupBox","costBox","fixBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});openHist(false);if(FP.on)fpClose(true);sel=null;renderCard()}
+  closeBoxes();openHist(false);if(FP.on)fpClose(true);sel=null;renderCard()}
 function openStart(){closeAll();showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
 function closeStart(){if(FRESH)return;startEl.hidden=true;if(P[cur]&&!P[cur].rooms.length)setTimeout(()=>fpOpen(),30)}
-function done(n,how){startEl.hidden=true;msg(`${how} — ${n} plan${n>1?"s":""} added to the plan menu`)}
+function done(n,how){startEl.hidden=true;msg(`${how} · ${n} plan${n>1?"s":""} added to the plan menu`)}
 
 startEl.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]"),tp=e.target.closest("[data-tpl]");if(go&&go.tagName==="A")e.preventDefault();
@@ -351,7 +351,7 @@ startEl.addEventListener("click",async e=>{
 $("stX").onclick=closeStart;
 startEl.addEventListener("keydown",e=>{if(e.key==="Escape")closeStart()});
 $("stCopy").onclick=async e=>{const b=e.currentTarget,ok=await copyText(AI_PROMPT);flash(b,ok);
-  if(ok)msg("prompt copied — paste it into your ai");
+  if(ok)msg("prompt copied · paste it into your ai");
   else{$("stAns").value=AI_PROMPT;$("stAns").select();msg(COPYK+" to copy, then clear the box")}};
 $("stBuild").onclick=()=>{
   try{let note={fixed:0,dropped:0};
@@ -412,33 +412,33 @@ async function openFromHash(){
   try{const txt=await unpackPlan(decodeURIComponent(h[1]));let home="";try{home=String(JSON.parse(txt).home||"").trim().slice(0,40)}catch(_){}
     const list=readPlans(txt,2e6),pn=list[0].name;
     takeHome(home);addPlans(list);startEl.hidden=true;
-    msg(`opened "${pn}"${home?` from "${home}"`:""} — your own copy, changes won't affect theirs`);return true}
-  catch(e){msg("that share link didn't open — it may be cut off. ask for a fresh link or the backup file.");return false}
+    msg(`opened "${pn}"${home?` from "${home}"`:""} · your own copy, changes won't affect theirs`);return true}
+  catch(e){msg("that share link didn't open · it may be cut off. ask for a fresh link or the backup file.");return false}
 }
 addEventListener("hashchange",openFromHash);
 
 if(!window.claude){
   /* on the real website the share box becomes "copy a link" (inside claude it keeps claude's own sharing) */
-  $("shareBox").innerHTML=`<h3>share this plan</h3>
+  $("shareBox").innerHTML=`<div class="hd"><h3>share this plan</h3><button id="shareX" class="xb" aria-label="close">${DELI}</button></div>
     <p style="margin:0">the link holds a full copy of <b id="shName"></b>. whoever opens it gets their own copy to change. yours stays the same.</p>
     <div class="row shl"><input id="shLink" readonly aria-label="share link"><button id="shCopy" class="pri">copy link</button><button id="shSend" hidden>send…</button></div>
     <p class="note" id="shInfo" style="margin:0"></p>
     <p class="note" style="margin:0">it's a snapshot: move something later and send a fresh link.</p>
-    <div class="row shbk"><button id="shBk">backup file or pdf…</button><button id="shareX">done</button></div>`;
+    <div class="row shbk"><button id="shBk">backup file or pdf…</button></div>`;
   $("shareX").onclick=()=>$("shareBox").hidden=true;
   $("shBk").onclick=()=>{$("shareBox").hidden=true;$("backupB").onclick()};   // phones: export folds into share (one button up top)
   const copy=async auto=>{const ok=await copyText($("shLink").value);if(auto===true&&!ok)return;   // the copy-on-open can be blocked (iphone): stay quiet, the button still works
-    flash($("shCopy"),ok);if(ok)msg("link copied — paste it anywhere");else{$("shLink").select();msg(COPYK+" to copy")}};
+    flash($("shCopy"),ok);if(ok)msg("link copied · paste it anywhere");else{$("shLink").select();msg(COPYK+" to copy")}};
   $("shCopy").onclick=()=>copy();
   /* phones: the system share sheet (messages, whatsapp, mail…) */
   $("shSend").onclick=()=>{const url=$("shLink").value;if(!/^https?:/.test(url))return;navigator.share({title:plan().name,url}).catch(()=>{})};
   $("shareB").onclick=async()=>{
     if(!$("shareBox").hidden){$("shareBox").hidden=true;return}
-    $("backupBox").hidden=true;$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
+    closeBoxes();$("shName").textContent=plan().name;$("shLink").value="making link…";$("shareBox").hidden=false;
     try{const code=await packPlan(plan()),url=shareURL(code);$("shLink").value=url;
       $("shSend").hidden=!(navigator.share&&TOUCH);
       const ph=(plan().art||[]).some(a=>a.img);
-      $("shInfo").textContent=`${url.length.toLocaleString()} characters · `+(ph?"photos stay out of links (too big) — send the backup file to share them":"nothing left out")+(url.length>8000?" · long link: if an app cuts it off, send the backup file":"");
+      $("shInfo").textContent=`${url.length.toLocaleString()} characters · `+(ph?"photos stay out of links (too big) · send the backup file to share them":"nothing left out")+(url.length>8000?" · long link: if an app cuts it off, send the backup file":"");
       copy(true)}
     catch(e){$("shLink").value="";$("shInfo").textContent="this browser can't make share links. use backup → save file instead."}
   };
@@ -532,7 +532,7 @@ function renderCost(){const G=costRooms(),tot=G.reduce((s,g)=>s+g.tot,0),unk=G.r
   const q=s=>"https://www.google.com/search?tbm=shop&q="+encodeURIComponent(s);
   $("costL").innerHTML=(G.length?`<p class="ctot">about <b>${usd(tot)}</b> for everything${unk?` · ${unk} piece${unk>1?"s":""} with a name I don't know, not counted`:""}</p>`:`<p class="note">add some furniture and its cost shows here.</p>`)+
     G.map(g=>`<details${G.length<4?" open":""}><summary><span>${esc(g.n)}</span><b>${g.tot?"~"+usd(g.tot):"—"}</b></summary>`+
-      [...g.list.values()].map(e=>`<div class="ci"><span>${esc(e.label)}${e.cnt>1?` ×${e.cnt}`:""}${e.size||e.lk?` <i>${[e.lk,e.size].filter(Boolean).join(" · ")}</i>`:""}</span><b>${e.pr==null?"?":"~"+usd(e.pr*e.cnt)}</b><a href="${q([e.lk.replace(/ style|, /g," "),e.label,e.size.replace(/×/g," x ")].filter(Boolean).join(" "))}" target="_blank" rel="noopener noreferrer">find</a></div>`).join("")+`</details>`).join("");
+      [...g.list.values()].map(e=>`<div class="ci"><span>${esc(e.label)}${e.cnt>1?` ×${e.cnt}`:""}${e.size||e.lk?` <i>${[e.lk,e.size.replace(/ (?=\S+$)/,"\u00a0")].filter(Boolean).join(" · ")}</i>`:""}</span><b>${e.pr==null?"?":"~"+usd(e.pr*e.cnt)}</b><a href="${q([e.lk.replace(/ style|, /g," "),e.label,e.size.replace(/×/g," x ")].filter(Boolean).join(" "))}" target="_blank" rel="noopener noreferrer">find</a></div>`).join("")+`</details>`).join("");
   costTag()}
 /* a prompt for any chat ai: the sizes are exact, so it can look for pieces that actually fit */
 /* only what the app knows about each piece: name, exact size, color, style, rug pattern, its room (and that room's size), and the
@@ -547,7 +547,7 @@ function shopPrompt(){const G=costRooms(),IN=insideOf(plan()).rooms;
 - If you can't check current prices or links, say so and give search terms instead. Don't make up products or links.
 
 `+G.map(g=>`${room(g)}:\n`+[...g.list.values()].map(e=>`- ${e.label}${e.cnt>1?` (×${e.cnt})`:""}${e.size?`, ${e.size}`:""}${e.lk?`, ${e.lk}`:""}${e.pr!=null?`, ~${usd(e.pr)}${e.cnt>1?" each":""}`:""}`).join("\n")).join("\n\n")}
-function oneBox(id){["shareBox","backupBox","costBox","fixBox"].forEach(b=>{const el=$(b);if(el&&b!==id)el.hidden=true})}
+const oneBox=closeBoxes;   // every other panel closes
 $("costB").onclick=()=>{const on=$("costBox").hidden;oneBox("costBox");$("costBox").hidden=!on;if(on)renderCost()};
 $("costX").onclick=()=>$("costBox").hidden=true;
 /* copy, and if the browser won't, show the text selected so it can be copied by hand */

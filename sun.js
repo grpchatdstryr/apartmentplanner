@@ -33,10 +33,11 @@ function sunApply() {
   sun.position.copy(d.multiplyScalar(70));
   sun.intensity = (.35 * Math.min(1, up / .04) + 1.35 * Math.min(1, up / .35));
   sun.color.setRGB(1, .96 - .16 * low, .9 - .32 * low);                          // warmer when low
-  hemi.intensity = .16 + (.14 + .15 * Math.min(1, up / .5)) * dusk;
+  hemi.intensity = .26 + (.04 + .15 * Math.min(1, up / .5)) * dusk;
   hemi.color.setHex(0x8ea4c8).lerp(SUN_WHITE, dusk);                              // night: dim and blue
   DARK = 1 - Math.max(0, Math.min(1, (Math.sin(el) + .05) / .2)); lampLevel();    // lamps come up from late afternoon light to full at night
   const ch = SUN.live ? clockNow().h : SUN.hour, m = Math.round(ch * 60) % 1440, h2 = Math.floor(m / 60), m2 = m % 60;   // live: show the clock time, not sun time. rounded as whole minutes, so 2:59 goes to 3:00 and not 2:00
+  $("stage").style.setProperty("--night", DARK.toFixed(3));                       // the page behind the room goes dark with it
   $("sunT").textContent = `${(h2 + 11) % 12 + 1}:${String(m2).padStart(2, "0")} ${h2 < 12 ? "am" : "pm"}${el <= 0 ? " · dark" : ""}`;
   reqS();
 }
@@ -64,7 +65,7 @@ function sunOn(on) {
     build(); sunLive(true);                                                        // always opens at the time right now. the slider takes over until next open
     msg("time of day · showing right now · slide the time to try another hour");
   } else {
-    sunLive(false); $("wh").value = WALK ? CH : SUN.wh; SUN = null; DARK = 0;
+    sunLive(false); $("wh").value = WALK ? CH : SUN.wh; SUN = null; DARK = 0; $("stage").style.removeProperty("--night");
     sun.position.copy(SUN_HOME.pos); sun.color.setHex(SUN_HOME.col); sun.intensity = SUN_HOME.int;
     hemi.intensity = SUN_HOME.hemi; hemi.color.setHex(SUN_HOME.sky);
     $("sunbar").hidden = true; $("sunbar").classList.remove("more"); $("sunB").classList.remove("on");
