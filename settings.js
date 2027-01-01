@@ -7,5 +7,5 @@ const SITE={
   bugForm:"",
   coffee:"",
   email:"feedback@apartmentplanner.org",
-  version:"2026.12.27"
+  version:"2027.01.01"
 };

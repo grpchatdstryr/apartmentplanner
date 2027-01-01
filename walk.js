@@ -102,6 +102,12 @@ cv.addEventListener("pointerdown", e => {
 // first look: if that way is a wall in your face, turn to the longest open view instead
 function wkOpen(p, yaw) {
   const far = w => { let d = .25; while (d < 24 && wkFree(p.x - Math.sin(w) * d, p.y - Math.cos(w) * d)) d += .25; return d };
+  // a tall phone screen only shows a narrow slice, so a wall 6 ft away fills it: look at the furniture in this room instead
+  if (view.clientHeight > view.clientWidth) {
+    const rm = roomAt(p.x, p.y), L = plan().furn.map(f => [f.x + f.w / 2, f.y + f.d / 2]).filter(([x, y]) => roomAt(x, y) === rm && Math.hypot(x - p.x, y - p.y) > 2.5);
+    const score = w => Math.min(10, far(w)) / 2 + 3 * L.filter(([x, y]) => { const d = Math.atan2(p.x - x, p.y - y) - w; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < .4 }).length;
+    let best = yaw; for (let i = 1; i < 16; i++) { const w = yaw + i * Math.PI / 8; if (score(w) > score(best) + .5) best = w } return best;
+  }
   if (far(yaw) >= 6) return yaw;
   let best = yaw, bd = far(yaw);
   for (let i = 1; i < 16; i++) { const w = yaw + i * Math.PI / 8, d = far(w); if (d > bd + .5) { bd = d; best = w } }
@@ -111,7 +117,7 @@ function wkOpen(p, yaw) {
 function enterWalk(pt) {
   if (WALK) return;
   if (MODE) setMode(MODE);
-  openAdd(false); openHelp(false);
+  openAdd(false); openHelp(false); $("msg").classList.remove("on");   // walking has its own hint in the same spot
   const back = { wh: SUN ? SUN.wh : $("wh").value, fov: cam.fov, near: cam.near };
   WALK = true; sel = null; renderCard(); tween = null;
   $("wh").value = Math.max(plan().ch || WALK_WH, +back.wh); build();

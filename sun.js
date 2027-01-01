@@ -52,43 +52,68 @@ function sunCeil(p, cx, cy) {
   });
   $("sunN").value = SUN_DIRS[Math.round(((p.nor || 0) % 360) / 45) % 8]; sunApply();   // another plan or an undo may face another way
 }
-function sunOn(on) {
+// what you picked last, kept in this browser. the light stays on after a reload, and turning it on again brings the same time back
+const SUN_KEY = "apt3d-sun";
+function sunSaved() { try { return JSON.parse(localStorage.getItem(SUN_KEY)) || {} } catch (_) { return {} } }
+function sunSave(on) { if (SUN) try { localStorage.setItem(SUN_KEY, JSON.stringify({ on, live: !!SUN.live, hour: +SUN.hour.toFixed(2) })) } catch (_) { } }
+// quiet: another screen needs plain light for a bit, or this is coming back from one. no bar, no message, and the saved choice stays
+function sunOn(on, quiet) {
   if (!!SUN === on) return;
   if (on) {
-    if (MODE) setMode(MODE);                                                      // works while walking too: light through the windows at eye level
-    let ss = "spring"; try { ss = localStorage.getItem("apt3d-season") || ss } catch (_) { }
-    SUN = { hour: 15, season: ss, wh: $("wh").value };
+    if (MODE && !quiet) setMode(MODE);                                            // works while walking too: light through the windows at eye level
+    const was = sunSaved(), h = +was.hour; let ss = "spring"; try { ss = localStorage.getItem("apt3d-season") || ss } catch (_) { }
+    SUN = { hour: h >= 0 && h <= 24 ? h : 15, season: ss, wh: $("wh").value };
     if (!SUN_DAYS[SUN.season]) SUN.season = "spring";
     $("wh").value = CH;                                                            // full walls, or light pours in over the top
     $("sunH").value = SUN.hour; $("sunS").value = SUN.season; $("sunN").value = SUN_DIRS[Math.round(((plan().nor || 0) % 360) / 45) % 8];
-    $("sunbar").hidden = false; $("sunB").classList.add("on");
-    build(); sunLive(true);                                                        // always opens at the time right now. the slider takes over until next open
-    msg("time of day · showing right now · slide the time to try another hour");
+    $("sunB").classList.add("on");
+    build(); if (was.live !== false || !(h >= 0)) sunLive(true);                   // first time: the time right now
+    if (!quiet) { sunSave(true); sunBar(true) }
   } else {
-    sunLive(false); $("wh").value = WALK ? CH : SUN.wh; SUN = null; DARK = 0; $("stage").style.removeProperty("--night");
+    sunStop(); if (!quiet) sunSave(false);
+    const wh = $("wh"), mine = Math.abs(wh.value - CH) > .01; clearInterval(sunTick); sunTick = 0;
+    if (WALK) wh.value = CH; else if (!mine) wh.value = SUN.wh;                    // walls you lowered yourself meanwhile stay that way
+    SUN = null; DARK = 0; $("stage").style.removeProperty("--night");
     sun.position.copy(SUN_HOME.pos); sun.color.setHex(SUN_HOME.col); sun.intensity = SUN_HOME.int;
     hemi.intensity = SUN_HOME.hemi; hemi.color.setHex(SUN_HOME.sky);
-    $("sunbar").hidden = true; $("sunbar").classList.remove("more"); $("sunB").classList.remove("on");
+    sunBar(false); $("sunB").classList.remove("on");
     build();
   }
 }
-$("sunB").onclick = () => sunOn(!SUN);
-$("sunX").onclick = () => sunOn(false);
+// back from the floor plan or the start screen: the light you had set returns. true if it did (it builds the room itself)
+function sunBack() { if (SUN || PREVIEW || WALK || FP.on || !sunSaved().on) return false; sunOn(true, true); return true }
+// the bar is only for changing it. closing the bar leaves the light as it is
+function sunBar(show) {
+  const b = $("sunbar"); if (b.hidden === !show) return;
+  if (show) { if (MODE) setMode(MODE); openAdd(false); closeBoxes(); if (sheetsOn() && sel) { sel = null; build(); renderCard() } }
+  else if (sunPlay) { sunStop(); sunSave(true) }
+  b.hidden = !show; b.classList.remove("more"); $("sunM").setAttribute("aria-expanded", false);
+}
+// anything else opens: the bar steps aside by itself. next to the card there's room on a big screen
+{
+  const ob = new MutationObserver(L => { if (L.some(({ target: t }) => !t.hidden && (t.id !== "card" || sheetsOn()))) sunBar(false) });
+  ["add", "card", "mode", "pickbar", ...Object.keys(BOXES)].forEach(id => { if ($(id)) ob.observe($(id), { attributes: true, attributeFilter: ["hidden"] }) });
+}
+$("sunB").onclick = () => { if (!SUN) sunOn(true); else sunBar($("sunbar").hidden) };
+$("sunX").onclick = () => { sunBar(false); msg(sheetsOn() ? "light stays on · change it in more" : "light stays on · the sun button changes it") };
+$("sunOff").onclick = () => sunOn(false);
 $("sunM").onclick = () => { const b = $("sunbar"), on = !b.classList.contains("more"); b.classList.toggle("more", on); $("sunM").setAttribute("aria-expanded", on) };   // phones: season and direction live in this small menu
 $("sunH").addEventListener("input", e => { if (!SUN) return; sunStop(); sunLive(false); SUN.hour = +e.target.value; sunApply() });   // grabbing the slider stops play
-$("sunS").onchange = e => { if (!SUN) return; sunLive(false); SUN.season = e.target.value; try { localStorage.setItem("apt3d-season", SUN.season) } catch (_) { } sunApply() };
+$("sunH").addEventListener("change", () => sunSave(true));
+$("sunS").onchange = e => { if (!SUN) return; sunLive(false); SUN.season = e.target.value; try { localStorage.setItem("apt3d-season", SUN.season) } catch (_) { } sunApply(); sunSave(true) };
 $("sunN").onchange = e => { const p = plan(), v = SUN_DIRS.indexOf(e.target.value) * 45; if (v < 0) return; snap(); p.nor = v || undefined; if (!v) delete p.nor; persist(); sunApply() };
 // play: sweep sunrise to sunset in about 12 seconds, one frame of shadow work per step
 let sunPlay = 0;
-function sunStop() { if (!sunPlay) return; cancelAnimationFrame(sunPlay); sunPlay = 0; $("sunP").textContent = "▶" }
+const sunPl = on => { $("sunP").textContent = on ? "❚❚ pause" : "▶ play the day" };
+function sunStop() { if (!sunPlay) return; cancelAnimationFrame(sunPlay); sunPlay = 0; sunPl(false) }
 $("sunP").onclick = () => {
-  if (sunPlay) { sunStop(); return }
+  if (sunPlay) { sunStop(); sunSave(true); return }
   if (!SUN) return; sunLive(false); if (SUN.hour >= 19.9) SUN.hour = 6;
-  let last = performance.now(); $("sunP").textContent = "❚❚";
+  let last = performance.now(); sunPl(true);
   const step = now => {
-    if (!SUN) { sunPlay = 0; $("sunP").textContent = "▶"; return }
+    if (!SUN) { sunPlay = 0; sunPl(false); return }
     SUN.hour = Math.min(20, SUN.hour + (now - last) / 1000 * 14 / 12); last = now; $("sunH").value = SUN.hour; sunApply();
-    if (SUN.hour >= 20) { sunPlay = 0; $("sunP").textContent = "▶"; return }
+    if (SUN.hour >= 20) { sunPlay = 0; sunPl(false); sunSave(true); return }
     sunPlay = requestAnimationFrame(step);
   };
   sunPlay = requestAnimationFrame(step);
@@ -114,4 +139,4 @@ function sunLive(on) {
     $("sunS").value = n.day > 120 && n.day < 244 ? "summer" : n.day < 60 || n.day > 304 ? "winter" : "spring"; sunApply() };
   tick(); sunTick = setInterval(tick, 60000);
 }
-$("sunNow").onclick = () => { if (!SUN) return; const on = !SUN.live; sunLive(on); if (on) msg("following your clock · the light matches the time right now") };
+$("sunNow").onclick = () => { if (!SUN) return; const on = !SUN.live; sunLive(on); sunSave(true); if (on) msg("following your clock") };

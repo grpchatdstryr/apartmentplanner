@@ -132,7 +132,6 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #card .lk{position:relative;display:grid;place-items:center;width:38px;min-height:38px;padding:0;border:1px solid var(--line);border-radius:var(--rb);background:var(--panel);color:var(--mute)}
 #card .lk svg{width:18px;height:18px}
 #card .lk.on{background:var(--accs);color:var(--acc);border-color:transparent}
-#card .lkn{margin:8px 0 0;font-size:12px;color:var(--acc)}
 #card input:disabled,#card select:disabled{opacity:.55;cursor:not-allowed}
 #card .bad{color:var(--bad);font-size:13px;margin:0 0 8px}
 #card .fit{display:inline-flex;max-width:100%;align-items:center;gap:6px;font-size:12.5px;line-height:1.3;margin:0 0 10px;padding:5px 11px 5px 9px;border-radius:999px;background:var(--field)}   /* info, so a pill */
@@ -149,8 +148,7 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 .useg button{min-height:26px;padding:0 9px;border:0;border-radius:7px;font-size:12px;background:none;color:var(--mute)}
 .useg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .useg.wside{margin:0 0 8px}
-.usys{margin:10px 0 0 6px;min-height:28px;padding:0 9px;border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;text-underline-offset:3px}
-.usys:hover{color:var(--ink)}.useg button.acc{color:var(--ink);font-weight:600}   /* walls that have their own color */
+.useg button.acc{color:var(--ink);font-weight:600}   /* walls that have their own color */
 #card .ch{margin:10px 0 6px;font-size:12px;font-weight:600;color:var(--mute)}
 #card .sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #card .sw button{height:54px;min-height:0;padding:0;border-radius:10px;border:2px solid transparent;background-size:cover;background-blend-mode:multiply;display:flex;align-items:end;overflow:hidden}
@@ -170,12 +168,12 @@ body.viewing #undo,body.viewing #redoB,body.viewing #mMeas,body.viewing #mapB{di
 #add input{width:100%;margin-top:10px}
 #add .note{margin:8px 0 4px}
 #items{overflow-y:auto;flex:1;padding-bottom:16px;margin:0 -4px;padding-inline:4px}
-#items details{border-top:1px solid var(--line);padding:6px 0}
-#items summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:40px;font-weight:600;font-size:15px}
-#items summary::-webkit-details-marker{display:none}
-#items summary::after{content:"+";color:var(--mute);font-size:20px;font-weight:400}
-#items details[open] summary::after{content:"–"}
-#items summary small{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px;flex:1}
+#items section+section{margin-top:14px}
+#items h3{margin:0;padding:4px 0 6px;font:600 15px/1.3 Inter,system-ui,sans-serif}
+#items h3 small{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px}
+#items{position:relative}
+#cats{display:flex;gap:6px;flex:none;overflow-x:auto;margin:10px -14px 6px;padding:0 14px;scrollbar-width:none;position:relative}#cats::-webkit-scrollbar{display:none}
+#cats button{flex:none;min-height:34px;padding:0 13px;border:0;border-radius:999px;background:var(--soft);color:var(--mute);font-size:13.5px}#cats button.on{background:var(--accf);color:var(--onaccf)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:4px 0 8px}
 .it{transition:border-color .15s,transform .15s,box-shadow .15s;display:grid;justify-items:center;gap:2px;padding:10px 4px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:grab;touch-action:none;user-select:none;min-height:0;white-space:normal;text-align:center}
 .it.st{cursor:pointer}
@@ -210,7 +208,7 @@ body.walking #hint,body.walking #warn,body.walking #labels{display:none!importan
 body.walking #mode{bottom:calc(76px + var(--sb,0px))}body.walking #sunbar{bottom:calc(76px + var(--sb,0px))}body.walking #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(132px + var(--sb,0px))}
 body.walking #view canvas,body.walking #view.grab canvas{cursor:crosshair}
 body.walking #view.drag canvas{cursor:grabbing}
-body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#mMeas):not(#sunB):not(#undo):not(#redoB):not(#walkB):not(#helpB):not(#photoB){display:none!important}
+body.walking #tools>:not(#addB):not(#b3d):not(#btop):not(#gridB):not(#mMeas):not(#sunB):not(#undo):not(#redoB):not(#walkB):not(#helpB):not(#photoB):not(#moreB){display:none!important}
 #pickbar{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--tip);color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:var(--sh);z-index:7;max-width:calc(100% - 28px);animation:fadein .2s}
 #view.place canvas{cursor:crosshair}
 @media(max-width:700px),(max-height:500px){header{padding:8px 12px;gap:6px 8px}#status,#hstats{display:none}#shareB span,#backupB span,#costB span{display:none}#shareB,#backupB,#costB{padding:0 10px}.logo{width:32px;height:32px}header h1{font-size:17px}#plan{min-width:90px}#tools{left:8px;top:8px;max-width:calc(100% - 16px)}}
@@ -293,7 +291,7 @@ body.starting #hstats{display:none}
 @media (max-width:700px){#start{background:color-mix(in srgb,var(--bg) 80%,transparent);place-items:end center}}
 /* #19 drag ghost */
 #ighost{position:fixed;left:-28px;top:-28px;width:56px;height:56px;pointer-events:none;z-index:50;background:var(--panel);border:1px solid var(--acc);border-radius:14px;display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.25);opacity:.95;color:var(--ink)}
-#ighost svg{width:44px;height:auto}
+#ighost svg,#ighost img{width:48px;height:auto}
 /* #20 mouse help */
 #mouseHelp{position:absolute;left:14px;bottom:14px;width:40px;height:40px;border-radius:var(--rb);background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;color:var(--mute);cursor:help;z-index:5}
 #mouseHelp>svg{width:20px;height:20px}
@@ -782,7 +780,7 @@ html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload 
 @media(hover:none) and (pointer:coarse){
   /* swiping the toolbar from the walk button scrolls it. pulling it down still drags the person out */
   #walkB{touch-action:pan-x}
-  .useg button{min-height:34px;padding:0 12px}.usys{min-height:34px}
+  .useg button{min-height:34px;padding:0 12px}
   #tmenu .tc button{width:34px;height:34px}
   #mlist .hd .ab{min-height:36px;min-width:36px}
   #start .stf a,#start .stf .lnk{display:inline-block;padding:5px 0}
@@ -837,7 +835,7 @@ html,body{overscroll-behavior:none}   /* a drag from the top bar doesn't reload 
   #shareBox,#backupBox{left:auto;right:6px;top:6px;width:min(440px,calc(100% - 12px));max-width:none;max-height:calc(100% - 12px)}
   #add{left:6px;top:6px;width:min(360px,calc(100% - 12px));max-height:calc(100% - 12px);padding-top:8px}
   #stage.adding #tools{z-index:2}
-  #add input{margin-top:4px}#add .note{display:none}
+  #add input{margin-top:4px}#add .note:not(#noHit){display:none}
   #histBox{left:6px;right:auto;top:52px;width:300px;max-height:calc(100% - 58px)}
   #mlist{left:auto;right:6px;top:52px;bottom:calc(66px + var(--sb));width:260px;max-height:none}
   #mode,#walkbar,#sunbar{bottom:calc(8px + var(--sb))}
@@ -888,10 +886,7 @@ body.sheets .shgrab:active{transform:none}
 body.sheets #card,body.sheets #fpSide{transition:height .26s cubic-bezier(.3,.9,.3,1)}
 body.sheets #card.dragging,body.sheets #fpSide.dragging{transition:none}
 body.sheets #card .shgrab,body.sheets #fpSide .shgrab{position:sticky;top:0;z-index:2;padding-top:8px;height:24px;min-height:24px;width:calc(100% + 28px);margin:0 -14px}
-/* item card. sheet.js moves rotate, copy, delete and turn up under the name */
 body.sheets #card{padding-top:0;max-height:calc(100% - var(--kb,0px) - 62px);overscroll-behavior:contain}
-body.sheets #card>.acts.up{margin-top:10px}
-body.sheets #card>.turn.up{margin:8px 0 12px}
 body.sheets #card.small{overflow:hidden}
 body.sheets #card.small>*:not(.turn),body.sheets #fpSide.small>*{touch-action:none}
 /* floor plan panel */
@@ -969,3 +964,230 @@ p,small,.tip,.note{text-wrap:pretty}
   #fpGo{padding:10px}#fpGo .fgc{padding:14px 18px}#fpGo h2{font-size:22px}#fpGo .fgo{margin-top:12px}#fpGo .fgp{height:60px}#fpGo .fgp svg{height:50px}#fpGo .fgl{margin-top:8px}
   body.flooring #msg{left:calc(50% - 160px);max-width:calc(100% - 350px)}
 }
+
+/* ---------- cleaner panels (round 12) ---------- */
+/* fewer boxes: things you tap are a soft fill, not an outline. the picked one in a row of choices is lifted, never a dark hole */
+:root{--lift:light-dark(#fff,#3b434f);--soft:light-dark(#f1eee8,#242930);--softer:light-dark(#e9e5dd,#2c323b)}
+.useg{border-color:transparent}
+.useg button.on,#secs button.on{background:var(--lift);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+/* item card: name and size on top, what you can do, then one tab at a time */
+#card{padding:14px 16px 16px}
+#card .top{gap:2px;align-items:center}
+#card .nm{flex:1;display:grid}
+#card .top input{width:calc(100% + 8px);min-height:28px;margin:0 0 0 -8px;padding:0 8px;border:0;border-radius:8px;background:none;font:700 19px/1.2 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em;text-overflow:ellipsis}
+#card .top input:hover:not(:disabled){background:var(--soft)}#card .top input:focus{background:var(--soft);outline:2px solid var(--acc);outline-offset:0}
+#card .top input:disabled{opacity:1;cursor:default;color:var(--ink);-webkit-text-fill-color:var(--ink)}
+#card .sub{margin:1px 0 0;font-size:13px;line-height:1.35;color:var(--mute);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#card .lk,#card .x{display:grid;place-items:center;flex:none;width:38px;min-height:38px;padding:0;border:0;background:none;color:var(--mute)}
+#card .lk.on{background:var(--accs);color:var(--acc)}
+#card .x{margin-right:-8px}
+#card .acts,#card .acts.two,#card .acts:has(>:nth-child(4):last-child){display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:12px}
+#card .acts .ab{flex-direction:column;gap:4px;min-height:54px;padding:7px 2px 6px;border:0;background:var(--soft);font-size:12px;line-height:1.2}
+#card .acts .ab svg{width:19px;height:19px}
+#card .acts .ab span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#card .acts:has(>:only-child) .ab{flex-direction:row;gap:7px;min-height:42px;font-size:13px}   /* one button alone is a plain row, not a big tile */
+#card .szs.line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:end;margin-top:14px}#card .szs.line>*{margin:0}#card .szs.line .useg{min-height:40px}#card .szs.line .useg button{align-self:stretch}
+#card .turn{margin-top:10px}#card .turn .deg input{border:0;background:var(--soft);font-weight:600}
+#card .useg{display:flex;margin:10px 0 0;border-radius:10px}#card .useg button{flex:1;min-height:30px;padding:0 4px;font-size:13px;border-radius:8px}
+#card .useg.tabs{margin-top:14px;padding:3px;border-radius:12px}#card .useg.tabs button{min-height:34px;font-weight:600;border-radius:9px}
+#card .ch+.useg,#card .ch+div[title]>.useg{margin-top:0}
+#card .useg button.acc:not(.on)::after{content:"";width:5px;height:5px;margin-left:4px;border-radius:50%;background:var(--acc);display:inline-block;vertical-align:middle}
+#card .cb.in{animation:fadein .18s ease-out}
+#card .ch{display:flex;justify-content:space-between;gap:10px;margin:16px 0 8px;font-size:13px;line-height:1.3}
+#card .ch b{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* floors, patterns and colors share one grid, seven across, so every row lines up */
+#card .sw,#card .dots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#card .sw button,#card .dot{width:100%;height:auto;aspect-ratio:1;border:0;box-shadow:inset 0 0 0 1px var(--line);overflow:visible;transition:box-shadow .15s,transform .12s}
+#card .sw button{border-radius:10px;background-size:cover}
+#card .dot{background:var(--c)}
+#card .dot.none{background:linear-gradient(135deg,transparent 46%,var(--mute) 46%,var(--mute) 54%,transparent 54%) var(--soft)}
+#card .dot.mix{background:conic-gradient(#d9b38c 0 20%,#b8735a 0 40%,#e9e4da 0 60%,#7a8b99 0 80%,#8fa58a 0)}
+#card .dot.cust{display:block;background:conic-gradient(#e5484d,#e8a33a,#f5d90a,#30a46c,#0091ff,#8e4ec6,#e5484d)}
+#card .sw button.on,#card .dot.on{border:0;box-shadow:inset 0 0 0 1px var(--line),0 0 0 2px var(--panel),0 0 0 4px var(--acc)}
+#card .dot.cust:focus-within{outline:2px solid var(--acc);outline-offset:4px}#card .dot.cust input{min-height:0;padding:0}
+#card .wide{width:100%;margin-top:14px;border:0;background:var(--soft)}
+#card .sty button{border:0;background:var(--soft);color:var(--mute);padding:8px 6px 7px;font-size:12px}#card .sty{margin:0}#card .sty:not(:has(>:nth-child(6))){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#card .sty button.on{background:var(--accs);color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+#card .sty:has(>:nth-child(5):last-child){gap:4px}#card .sty:has(>:nth-child(5):last-child) button{padding-left:0;padding-right:0;font-size:11px}   /* five in a row: whole words fit */
+#card .sty.sz{margin-top:14px;grid-template-columns:repeat(4,minmax(0,1fr))}#card .sty.sz button{flex:none;padding:8px 2px;font-size:13px;font-weight:600}#card .sty.sz small{font-weight:500;font-size:10.5px;letter-spacing:-.02em}
+#card .grid{margin:12px 0 0}#card .ch+.grid{margin-top:0}
+#card .grid.n1{grid-template-columns:minmax(0,1fr)}#card .grid.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#card .grid label{gap:5px;font-size:13px}#card .grid input{border-color:transparent;background:var(--soft)}#card .grid input:focus{background:var(--panel);border-color:var(--acc)}
+#card .tip{margin:12px 0 0;font-size:12.5px;line-height:1.4}#card .tip.hit{color:var(--acc)}#card .tip.grp{margin-bottom:0}#card .tip .lnk{min-height:0;margin-left:4px;padding:4px}
+#card p.bad{margin:10px 0 0}#card .fit{margin:12px 0 0;border-radius:12px;background:var(--soft)}
+@media(hover:hover){#card .acts .ab:hover,#card .wide:hover,#card .sty button:not(.on):hover{background:var(--softer);color:var(--ink)}#card .ab.bad:hover{background:rgba(212,84,90,.14);color:var(--bad)}
+  #card .lk:not(.on):hover,#card .x:hover{background:var(--soft);color:var(--ink)}#card .sw button:hover,#card .dot:hover{transform:scale(1.07)}}
+/* the other panels, same feel */
+#shareBox button:not(.pri):not(.xb):not(.ok),#backupBox button:not(.pri):not(.xb),#costBox button:not(.pri):not(.xb),#fixBox button:not(.pri):not(.xb){border-color:transparent;background-color:var(--soft)}
+#backupBox h4{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink);letter-spacing:0;font-size:14px}#backupBox h4:first-of-type{margin-top:4px;padding-top:0;border:0}
+#backupBox p{color:var(--mute);line-height:1.45}
+#bkText summary{list-style:none;display:flex;align-items:center;gap:6px}#bkText summary::-webkit-details-marker{display:none}
+#bkText summary::before{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);transition:transform .15s;margin:0 3px}#bkText[open] summary::before{transform:rotate(45deg)}
+#msg{text-wrap:balance}
+@media(hover:none) and (pointer:coarse){
+  #card .useg button{min-height:36px}#card .useg.tabs button{min-height:38px}#card .lk,#card .x{width:42px;min-height:42px}
+  #card .sw button:active,#card .dot:active,#card .sty button:active,#card .wide:active,.useg button:active{transform:scale(.95)}
+}
+@media(max-width:700px){
+  #card{padding:14px}
+  #msg{font-size:13.5px;line-height:1.4;padding:8px 18px;border-radius:18px}
+  /* how it works: what to do on the left, what it does on the right */
+  #help .hg.tt p{display:grid;grid-template-columns:116px minmax(0,1fr);gap:10px;margin:8px 0}
+}
+/* phones: every panel comes up from the bottom, like the item card, so your thumb reaches it and the toolbar stays in view */
+@keyframes rise{from{opacity:.4;transform:translateY(28px)}to{opacity:1;transform:none}}
+body.sheets #card{padding-top:0;animation:rise .22s cubic-bezier(.3,.9,.3,1)}
+body.sheets :is(#shareBox,#backupBox,#costBox,#fixBox,#feedBox,#histBox){top:auto!important;bottom:calc(10px + max(var(--sb,0px),var(--kb,0px)));left:10px;right:10px;width:auto;max-width:none;max-height:calc(100% - var(--kb,0px) - 72px);padding:0 16px 16px;overscroll-behavior:contain;transition:transform .2s ease-out;animation:rise .22s cubic-bezier(.3,.9,.3,1)}
+body.sheets :is(#shareBox,#backupBox,#costBox,#fixBox,#feedBox,#histBox).dragging{transition:none}
+body.sheets :is(#shareBox,#backupBox,#costBox,#fixBox,#feedBox,#histBox)>.shgrab{position:sticky;top:0;z-index:2;padding-top:8px;height:24px;min-height:24px;width:calc(100% + 32px);margin:0 -16px}
+body.sheets :is(#shareBox,#backupBox,#costBox,#fixBox) .row button{flex:1}body.sheets #shareBox .shl button{flex:none}#shareBox #shBk{justify-content:center}
+body.sheets #stage:has(:is(#shareBox,#backupBox,#costBox,#fixBox,#feedBox,#histBox):not([hidden])) #msg{top:58px;bottom:auto}
+
+/* ---------- add panel pictures, phone top and bottom bars (round 13) ---------- */
+.it{border-color:transparent;background:var(--soft);padding:6px 4px 9px}
+.it .pic{display:grid;place-items:center;width:100%;height:66px;font-style:normal;background:radial-gradient(closest-side,light-dark(transparent,rgba(214,226,242,.3)),transparent)}   /* a soft light behind, so dark pieces show in dark mode */
+.it .pic img{width:100%;height:100%;object-fit:contain;pointer-events:none;animation:fadein .2s}
+.it.st .pic svg{height:44px}
+#items.find{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;padding-top:8px}#items.find :is(section,.tiles){display:contents}#items.find h3{display:none}#noHit{grid-column:1/-1}   /* searching: one grid, no group names */
+#noHit{padding:20px 0;text-align:center}
+.tl,#planB,#tools #moreB{display:none}
+#planBox,#moreBox{position:absolute;left:10px;right:10px;bottom:calc(10px + max(var(--sb),var(--kb,0px)));max-height:calc(100% - var(--kb,0px) - 24px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:12px 16px 16px;z-index:14;font-size:14px;outline:none;animation:rise .22s cubic-bezier(.3,.9,.3,1)}
+.phl{display:grid;gap:2px;margin:6px -8px 0}
+.phl button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:6px 10px;border:0;border-radius:12px;background:none;text-align:left}
+.phl button.on{background:var(--accs)}.phl button>svg{width:20px;height:20px;flex:none;color:var(--acc)}
+.phl i{flex:none;display:grid;place-items:center;width:62px;height:46px;border-radius:9px;background:var(--soft)}.phl .mini{width:52px;height:38px}
+.phl .mini .w{fill:none;stroke:var(--ink);stroke-width:2}.phl .mini .d{stroke:var(--panel);stroke-width:2.6}
+.phl span{flex:1;display:grid}.phl b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis}.phl small{color:var(--mute);font-size:12.5px;font-weight:400}
+.pha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.pha button,.pht button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:58px;padding:7px 2px;border:0;background:var(--soft);font-size:12px;line-height:1.2}
+.pha svg,.pht svg{width:20px;height:20px}.pha .bad{color:var(--bad)}.pha button:disabled{opacity:.4}
+.phn{width:100%;min-height:44px;margin-top:10px}
+.phh{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;margin-top:8px;padding:0 2px;border:0;background:none}.phh span{color:var(--mute);font-weight:400}.phh b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.phe{display:grid;gap:5px;margin-top:10px;font-size:13px;color:var(--mute)}.phe input{width:100%;min-height:44px;color:var(--ink);font-weight:600}
+.pht{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.pht button{min-height:64px}.pht button.on{background:var(--accs);color:var(--acc)}
+.phw{display:flex;gap:16px;align-items:end;margin:14px 0 4px}.phw label{display:grid;gap:5px;flex:1;font-size:13px;color:var(--mute)}.phw input{width:100%;color:var(--ink)}.phw [type=range]{height:40px;min-height:40px;padding:0;border:0;background:none;accent-color:var(--acc)}.phw .phc{flex:0 0 92px}.phc input{border-color:transparent;background:var(--soft);font-weight:600}
+.phr{margin-top:8px}.phr button{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 2px;border:0;border-radius:0;background:none;text-align:left}.phr button+button{border-top:1px solid var(--line)}.phr span{flex:1}.phr svg{width:20px;height:20px;flex:none;color:var(--mute)}
+@media(max-width:700px) and (min-height:501px),(max-width:559px){
+  /* top: one row */
+  header{flex-wrap:nowrap;gap:8px;min-height:52px}header::after{display:none!important}
+  body:not(.starting) :is(.brand,#plans,#costB,#spacer),body:not(.starting):not(.flooring) #feedB{display:none}
+  body:not(.starting) #planB{display:grid;grid-template-columns:minmax(0,auto) 16px;column-gap:4px;align-items:center;justify-content:start;flex:1;min-height:40px;padding:0 4px;border:0;background:none;text-align:left}
+  #planB small{grid-column:1/3;font-size:11.5px;line-height:1.2;font-weight:400;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+  #planB b{font:700 17px/1.2 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis}#planB svg{width:16px;height:16px;color:var(--mute)}
+  #secs{flex:none}#secs button{min-height:36px;padding:0 11px}#secs svg{display:block}
+  .tb.hb.pri{min-width:40px;height:40px}
+  /* bottom: what you reach for most, by your thumb */
+  #tools{top:auto;bottom:calc(8px + var(--sb));left:8px;right:8px;width:auto;max-width:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0!important;padding:5px;border-radius:18px;overflow:visible;-webkit-mask-image:none!important;mask-image:none!important}
+  #tools>*{display:none}
+  #tools>:is(#undo,#redoB,#b3d,#addB,#walkB,#mMeas,#moreB){display:flex;flex-direction:column;gap:3px;min-width:0;width:auto;height:50px;min-height:50px;padding:0;border-radius:13px}
+  #tools .tb svg{width:21px;height:21px}#tools .tl,#tools #addB span{display:block;font-size:10.5px;line-height:1.1;font-weight:500}
+  #tools #b3d{order:3!important}#tools #addB{order:4;position:static;padding:0;margin:0 3px}#tools #addB span{font-weight:600}#walkB{order:5!important}#mMeas{order:6!important}#tools #moreB{order:7}
+  #tools #b3d.on{background:none;color:var(--ink)}   /* it's a "take me back" button here, not a switch */
+  /* a card or a tape line is open: that takes the bottom, undo and redo wait in the corner */
+  #stage:has(:is(#card,#mode,#pickbar):not([hidden])) #tools{top:8px;bottom:auto;right:auto;padding:3px;border-radius:14px;grid-auto-columns:44px}
+  #stage:has(:is(#card,#mode,#pickbar):not([hidden])) #tools>*{display:none!important}
+  #stage:has(:is(#card,#mode,#pickbar):not([hidden])) #tools>:is(#undo,#redoB){display:flex!important;height:40px;min-height:40px}
+  #stage:has(:is(#card,#mode,#pickbar):not([hidden])) #tools .tl{display:none}
+  body.viewing #tools{grid-auto-columns:84px;left:50%;right:auto;transform:translateX(-50%)}
+  body.viewing #tools>*{display:none!important}body.viewing #tools>:is(#b3d,#photoB,#viewB){display:flex!important;flex-direction:column;gap:3px;height:50px;padding:0}#tools #viewB{order:8}
+  /* the small bars and messages sit right above it */
+  #sunbar,#walkbar{bottom:calc(76px + var(--sb))}#warn{bottom:calc(78px + var(--sb))}#msg{bottom:calc(80px + var(--sb))}
+  #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(122px + var(--sb))}
+  body.walking #sunbar{bottom:calc(130px + var(--sb))}body.walking #stage:has(#mode:not([hidden])) #walkbar{bottom:calc(122px + var(--sb))}body.walking #mode{bottom:calc(20px + var(--sb))}
+  body.walking #stage:has(#mode:not([hidden])) #sunbar{bottom:calc(176px + var(--sb))}
+  #stage:has(#mode:not([hidden])) #mlist{bottom:calc(120px + var(--sb))}
+  #stage:has(:is(#sunbar,#shareBox,#backupBox,#costBox,#fixBox,#feedBox,#histBox,#planBox,#moreBox):not([hidden])) #msg{top:10px!important;bottom:auto}
+  /* add: half the screen, pictures first */
+  #add{left:8px;right:8px;top:auto;bottom:calc(8px + max(var(--sb),var(--kb,0px)));height:58%;max-height:calc(100% - var(--kb,0px) - 16px);padding-bottom:0;animation:rise .22s cubic-bezier(.3,.9,.3,1);z-index:6}
+  #stage.adding #tools,#stage:has(:is(#shareBox,#backupBox,#costBox,#fixBox,#feedBox,#histBox,#planBox,#moreBox):not([hidden])) #tools{z-index:2;visibility:hidden}   /* a panel took its place */
+  #add .note:not(#noHit){display:none}#add .hd{position:absolute;right:12px;top:24px;z-index:2}#add .hd h2{display:none}
+  #add #q{width:calc(100% - 42px);margin-top:4px;flex:none;border-color:transparent;background:var(--soft)}
+  .it .pic{height:72px}
+}
+@media not all and (max-width:700px){#planBox,#moreBox{display:none}}
+body.sheets #add{transition:height .26s cubic-bezier(.3,.9,.3,1)}
+body.sheets :is(#planBox,#moreBox){padding-top:0;max-height:calc(100% - var(--kb,0px) - 24px);overscroll-behavior:contain;transition:transform .2s ease-out}body.sheets :is(#planBox,#moreBox).dragging{transition:none}
+body.sheets :is(#planBox,#moreBox)>.shgrab{position:sticky;top:0;z-index:2;padding-top:8px;height:24px;min-height:24px;width:calc(100% + 32px);margin:0 -16px}
+@media(hover:none) and (pointer:coarse){#cats button{min-height:38px}:is(.pha,.pht,.phl,.phr,#cats) button:active{transform:scale(.97)}}
+
+/* ---------- less space, same look everywhere (round 14) ---------- */
+/* panels are solid on every screen. the room showing through made dark smudges behind the buttons */
+#card,#add,#costBox,#fixBox,#histBox,#mlist{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}
+:is(#card,#add,#items,#costBox,#fixBox,#shareBox,#backupBox,#feedBox,#histL,#planBox,#moreBox,#fpSide){scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--mute) 45%,transparent) transparent}
+body.sheets #card{scrollbar-width:none}
+/* item card: one slim row of buttons, tighter gaps, colors nine across */
+#card{width:300px;padding:10px 14px 14px}
+#card .top input{min-height:26px;font-size:18px}#card .sub{margin-top:0;font-size:12.5px}
+#card .acts,#card .acts.two,#card .acts:has(>:nth-child(4):last-child){margin-top:8px}
+#card .acts .ab{flex-direction:row;gap:6px;min-height:36px;padding:0 4px;font-size:12.5px}#card .acts .ab svg{width:17px;height:17px}
+#card .acts:has(>:nth-child(4)) .ab{flex-direction:column;gap:3px;min-height:46px;padding:5px 0;font-size:11.5px}   /* four or five: the words need the width */
+#card .useg.tabs{margin-top:10px}#card .useg.tabs button{min-height:30px;padding:0 2px}#card .useg{margin-top:8px}#card .useg button{min-height:28px}
+#card .ch{margin:12px 0 6px;font-size:12.5px}
+#card .dots{grid-template-columns:repeat(9,minmax(0,1fr));gap:7px}#card .sw{gap:7px}#card .sw button{aspect-ratio:5/4;border-radius:9px}
+#card .sty button{gap:1px;padding:5px 4px 4px;font-size:11.5px}#card .sty button svg{width:30px;height:18px}
+#card .sty.sz{margin-top:10px}#card .sty.sz button{padding:5px 0}
+#card .grid{margin-top:8px}#card .grid label{gap:3px;font-size:12.5px}#card .grid input{min-height:36px}#card .szs.line{margin-top:10px}#card .szs.line .useg{min-height:36px}
+#card .turn{margin-top:8px}#card .wide{min-height:36px;margin-top:10px}#card .tip,#card .fit{margin-top:8px}
+/* add: search and close share a row, on every screen */
+#add{padding-top:10px}#add .hd{position:absolute;right:12px;top:11px;z-index:2}#add .hd h2,#add .note:not(#noHit){display:none}
+#add #q{width:calc(100% - 40px);margin-top:0;flex:none;border-color:transparent;background:var(--soft)}
+#cats{margin:8px -14px 4px}#cats button{min-height:32px;padding:0 12px;font-size:13px}#items section+section{margin-top:8px}#items h3{font-size:14px;padding:4px 0}
+.it{padding:4px 4px 7px}.it .pic{height:58px}
+body.sheets #add{padding-top:0}body.sheets #add .hd{top:25px}body.sheets #add #q{margin-top:2px}
+@media(min-width:701px) and (min-height:501px){header{padding-top:8px;padding-bottom:8px}}
+@media(hover:none) and (pointer:coarse){
+  #card .acts .ab{min-height:40px}#card .acts:has(>:nth-child(4)) .ab{min-height:48px}#card .useg.tabs button{min-height:36px}#card .useg button{min-height:34px}#card .wide,#card .grid input{min-height:40px}#card .szs.line .useg{min-height:40px}
+  #card .lk,#card .x{width:40px;min-height:40px}#card .dots{gap:6px}#cats button{min-height:36px}
+}
+body.sheets #card{width:auto;padding:0 14px 14px}body.sheets #card .shgrab{height:20px;min-height:20px}
+@media(max-width:700px) and (min-height:501px),(max-width:559px){.it .pic{height:64px}#card{width:auto}}
+/* ten or eleven colors still fit one row, one leftover dot used to take a whole row */
+#card .dots:has(>:nth-child(10):last-child){grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+#card .dots:has(>:nth-child(11):last-child){grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}
+/* sizes: the name sits inside the box, the whole box is the place to tap */
+#card .szs .grid label{gap:0;padding:5px 10px 3px;border:1px solid transparent;border-radius:11px;background:var(--soft);font-size:11.5px;line-height:1.2;cursor:text}
+#card .szs .grid input{min-height:24px;padding:0;border:0;background:none;box-shadow:none;outline:0}
+#card .szs .grid label:focus-within{border-color:var(--acc);background:var(--panel)}
+#card .szs .useg{margin-top:6px}#card .szs.line .useg{margin-top:0}#card .szs+.turn{margin-top:6px}
+body.sheets #stage.adding #msg{top:10px;bottom:auto}   /* the message sat on top of the pictures */
+#card .szs.line{align-items:stretch}
+
+/* ---------- time of day stays on, its bar steps aside (round 15) ---------- */
+#sunbar,#sunMore{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}
+#sunbar #sunP{width:auto;padding:0 14px;background:var(--field);color:var(--ink);white-space:nowrap}#sunbar #sunOff{flex:none;padding:0 12px}
+/* the short bar on every screen: the long one ran into the mini map */
+#sunM{display:block}#sunMore{display:none;position:absolute;right:0;bottom:calc(100% + 8px);flex-direction:column;align-items:stretch;gap:8px;padding:10px;border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh)}
+#sunbar.more #sunMore{display:flex}#sunbar.more #sunM{background:var(--accs);color:var(--acc)}#sunbar .sunn{justify-content:space-between;font-size:13px}
+/* card: delete by the lock when it's the only button, dots with air around the ring, width and units the same height */
+#card .x.del{margin-right:0;color:var(--bad)}
+#card .dots{padding:0 2px}#card .dots:has(>:nth-child(10):last-child),#card .dots:has(>:nth-child(11):last-child){gap:7px}
+#card .dot.on{box-shadow:inset 0 0 0 1px var(--line),0 0 0 1.5px var(--panel),0 0 0 3.5px var(--acc)}
+#card .szs.line .grid label{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:36px;padding:0 10px;font-size:12.5px}#card .szs.line .grid input{flex:1;min-width:0;width:0;min-height:34px;text-align:right}
+#card .tip{text-wrap:pretty}
+@media(hover:none) and (pointer:coarse){#card .szs.line .grid label{min-height:40px}}
+
+/* ---------- export: one list, same rows as the more menu (round 16) ---------- */
+#backupBox{width:300px;padding-bottom:12px}
+#backupBox .xr button[id]:not(.pri):not(.lnk):not(.xb){display:flex;align-items:center;gap:12px;width:calc(100% + 16px);min-height:52px;margin:0 -8px;padding:6px 8px;border:0;border-radius:12px;background:none;text-align:left}
+#backupBox .xr svg{width:20px;height:20px;flex:none;color:var(--mute)}
+.xr span{flex:1;min-width:0}.xr b,.xr small{display:block;line-height:1.3}.xr b{font-weight:600;font-size:14.5px}.xr small{color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xr small.warn{color:var(--bad)}
+.swt{flex:none;width:38px;height:22px;border-radius:99px;background:var(--line);position:relative;transition:background .15s}.swt::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+[aria-checked=true]>.swt{background:var(--accf)}[aria-checked=true]>.swt::after{transform:translateX(16px)}
+.xa{margin:0 0 6px 32px!important;font-size:13px}.xa p{margin:4px 0 8px}#backupBox .xa .lnk{min-height:28px;margin-right:14px;padding:0;background:none}
+#backupBox #bkText{margin-top:4px;padding-top:4px;border-top:1px solid var(--line)}#backupBox #bkText summary{min-height:36px;line-height:1.3}#backupBox .xn{margin:0;font-size:12px}
+@media(hover:hover){#backupBox .xr button[id]:not(.pri):not(.lnk):not(.xb):hover{background:var(--soft)}}
+@media(hover:none) and (pointer:coarse){#backupBox .xa .lnk{min-height:40px}}
+
+/* ---------- phone check (round 17) ---------- */
+#msg{box-sizing:border-box}
+@media(max-width:700px){#msg{font-size:13px;line-height:1.35;padding:7px 14px;border-radius:16px}}
+#modeTxt{text-wrap:balance}
+.phw{align-items:stretch}.phw label{align-content:start}.phw .phc input{min-height:40px}   /* both names on one line */
+.pht:has(>:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}.pht:has(>:nth-child(5):last-child) button{font-size:11px;letter-spacing:-.01em}
+#card .szs.one .grid label{display:flex;flex-direction:row;align-items:center;min-height:38px;padding:0 10px;font-size:12.5px}#card .szs.one .grid input{flex:1;width:0;min-width:0;min-height:36px;text-align:right}
+#card .szs .grid label{white-space:nowrap}
+#noHit[hidden]{display:none}
+@media(hover:none) and (pointer:coarse){#card .tip .lnk{padding:8px 6px;margin:-6px 0 -6px 2px}#help a{display:inline-block;padding:10px 0}}
+@media(max-height:500px) and (min-width:560px){#card .dots:has(>:nth-child(10):last-child),#card .dots:has(>:nth-child(11):last-child){gap:5px}#mlist{bottom:auto!important;max-height:calc(100% - 130px)!important}
+  #fpSide .flist li{gap:3px}#fpSide .flist input:not(.frn){flex-basis:58px;width:58px;padding:0 1px}}
+@media(max-width:375px){#card .dots:has(>:nth-child(11):last-child){gap:6px}}

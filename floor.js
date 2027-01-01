@@ -236,7 +236,7 @@ const fOkAll=()=>{try{return JSON.parse(localStorage.getItem(FOKEY)||"{}")||{}}c
 function fOkAdd(id){FP.ok.push(id);const o=fOkAll();Object.keys(o).forEach(k=>{if(!P[k])delete o[k]});o[FP.id]=FP.ok.slice(-40);try{localStorage.setItem(FOKEY,JSON.stringify(o))}catch(e){}}
 
 /* ---------- opening and leaving ---------- */
-function fpOpen(i){if(PREVIEW||FP.on)return;if(SUN)sunOn(false);if(WALK)exitWalk();if(VIEW)setView(false);if(MODE)setMode(MODE);if(pickCancel)pickCancel();
+function fpOpen(i){if(PREVIEW||FP.on)return;if(SUN)sunOn(false,true);if(WALK)exitWalk();if(VIEW)setView(false);if(MODE)setMode(MODE);if(pickCancel)pickCancel();
   openAdd(false);openHist(false);["shareBox","backupBox","costBox","fixBox"].forEach(id=>{const el=$(id);if(el)el.hidden=true});
   const r=i!=null?plan().rooms[i]:null;sel=null;renderCard();GRP.clear();
   FP.on=true;fpEl.hidden=false;document.body.classList.add("flooring");$("secF").classList.add("on");$("sec3").classList.remove("on");fpLoad();
@@ -252,7 +252,7 @@ function fpClose(quiet){if(!FP.on)return;fpDrop();const p=plan(),bare=!p.rooms.l
   if(bare){const others=Object.keys(P).filter(k=>k!==cur);
     if(quiet){if(!FP.tr&&others.length){delete P[cur];cur=others[others.length-1];hist=[];redo=[];planUI();persistLocal()}}
     else{Object.assign(p,TEMPLATES.blank.make());persist();msg("nothing drawn yet, so here's a blank 12 × 12 room",3500)}}
-  if(quiet)return;build();frame(false);renderCard();touchTip(1500)}
+  if(quiet)return;if(!sunBack())build();frame(false);renderCard();touchTip(1500)}
 $("secF").onclick=()=>fpOpen();$("sec3").onclick=()=>fpClose();
 /* while this screen is up, "rebuild the 3d" means "redraw the plan". 3d is built once, on the way out */
 const _build3=build;build=function(){if(!FP.on||PREVIEW)return _build3.apply(this,arguments);syncJoins(plan());if(FP.id!==cur)fpLoad();statsLine();updUR();FP.E=null;fpAll()};

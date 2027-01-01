@@ -20,9 +20,11 @@ python3 -m http.server 8000
 | `shapes.js` | 3d furniture models and the textures (drawn in code, no image files) |
 | `decor.js` | tabletop decor, wall shelves, clocks, string lights |
 | `fast.js` | phone and tablet speed: packs small parts into a few draws, sharpness that adapts |
-| `sheet.js` | phones: the item card and floor plan panel as sheets you drag |
+| `sheet.js` | phones: every panel is a sheet at the bottom that you drag, plus the plan menu and the more menu |
+| `pics.js` | the small 3d pictures in the add panel, made from the real models while you scroll |
 | `walk.js` | first-person walk mode |
-| `sun.js` | time of day: light through the windows by time and season |
+| `touch.js` | fingers: pinch and slide where you touch, hold a piece to pick it up, double tap a room to fly in |
+| `sun.js` | time of day: light through the windows by time and season. it stays on until you turn it off |
 | `floor.js` | floor plan section: four guided steps, draw rooms from above, trace a picture, fix an ai draft |
 | `plancheck.js` | floor plan math with no screen: starting shapes, typed sizes, doors by themselves, the finish check |
 | `tests/` | tests for the wall math. `node --test tests/*.test.js`, no install needed |
@@ -33,7 +35,7 @@ python3 -m http.server 8000
 | `vendor/` | three.js r128 + orbit controls, copied in so the site needs no cdn |
 | `_headers` | security and cache headers, read by cloudflare |
 | `og.png`, icons, `manifest.webmanifest` | link preview picture, app icons, add to home screen |
-| `plans/` | **git-ignored.** personal plan backups. open one with backup → open file |
+| `plans/` | **git-ignored.** personal plan backups. open one with export → open a backup |
 | `styles.css` | look and feel |
 
 ## saving

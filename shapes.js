@@ -39,64 +39,80 @@ function baseTex(kind){
   const noise=(n,a,s)=>{n*=Q*Q;s*=Q;for(let i=0;i<n;i++){g.fillStyle=`rgba(${Math.random()<.5?"0,0,0":"255,255,255"},${Math.random()*a})`;wrap(Math.random()*N,Math.random()*N,s,(x,y)=>g.fillRect(x,y,s,s))}};
   const blotch=(n,a,r0,r1)=>{for(let i=0;i<n;i++){const r=(r0+Math.random()*(r1-r0))*Q,col=Math.random()<.5?"0,0,0":"255,255,255";   /* soft-edged clouds */
     wrap(Math.random()*N-r,Math.random()*N-r,2*r,(x,y)=>{const rg=g.createRadialGradient(x+r,y+r,0,x+r,y+r,r);rg.addColorStop(0,`rgba(${col},${a})`);rg.addColorStop(1,`rgba(${col},0)`);g.fillStyle=rg;g.fillRect(x,y,2*r,2*r)})}};
+  /* a board that crosses the edge is drawn on both sides, so both times with the same dice, or its grain breaks there */
+  let D=Math.random;const dice=sd=>{D=()=>{sd=(sd*16807)%2147483647;return sd/2147483647}},seed=()=>1+Math.floor(Math.random()*2147483000);
   /* rows of boards: each row is cut into boards that add up to exactly one texture width, then shifted, so rows join up seamlessly */
   const boards=(rows,lo,hi,draw)=>{const h=N/rows;for(let r=0;r<rows;r++){const off=Math.random()*N;let x=0;
-    while(x<N){let L=N*(lo+Math.random()*(hi-lo));if(N-x-L<N*lo*.6)L=N-x;const bx=(x+off)%N;
-      for(const ox of[0,-N])if(bx+ox<N&&bx+ox+L>0){g.save();g.beginPath();g.rect(bx+ox,r*h,L,h);g.clip();draw(bx+ox,r*h,L,h);g.restore()}x+=L}}};
+    while(x<N){let L=N*(lo+Math.random()*(hi-lo));if(N-x-L<N*lo*.6)L=N-x;const bx=(x+off)%N,sd=seed();
+      for(const ox of[0,-N])if(bx+ox<N&&bx+ox+L>0){g.save();g.beginPath();g.rect(bx+ox,r*h,L,h);g.clip();dice(sd);draw(bx+ox,r*h,L,h);g.restore()}x+=L}}};
   const seams=(rows,a)=>{const h=N/rows;for(let r=0;r<rows;r++){g.fillStyle=`rgba(0,0,0,${a})`;g.fillRect(0,r*h,N,1.4*Q);g.fillStyle="rgba(255,255,255,.18)";g.fillRect(0,r*h+1.4*Q,N,Q)}};
   g.fillStyle="#fff";g.fillRect(0,0,N,N);
   if(kind==="wood"){
-    boards(8,.55,1,(x,y,L,h)=>{const v=222+Math.random()*26|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
+    boards(8,.55,1,(x,y,L,h)=>{const v=222+D()*26|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
       /* a soft light-to-dark sweep along each board, like real planks cut from different parts of the tree */
-      const sw=g.createLinearGradient(x,0,x+L,0),sa=.03+Math.random()*.05;sw.addColorStop(0,`rgba(0,0,0,${sa})`);sw.addColorStop(.5,"rgba(0,0,0,0)");sw.addColorStop(1,`rgba(255,255,255,${sa})`);g.fillStyle=sw;g.fillRect(x,y,L,h);
+      const sw=g.createLinearGradient(x,0,x+L,0),sa=.03+D()*.05;sw.addColorStop(0,`rgba(0,0,0,${sa})`);sw.addColorStop(.5,"rgba(0,0,0,0)");sw.addColorStop(1,`rgba(255,255,255,${sa})`);g.fillStyle=sw;g.fillRect(x,y,L,h);
       /* grain: long wavy lines along the board, a few darker ones, and the odd knot with rings bent around it */
-      for(let k=0;k<40;k++){const dark=Math.random()<.2;g.strokeStyle=`rgba(${dark?"70,45,25":"0,0,0"},${dark?.06+Math.random()*.08:.025+Math.random()*.05})`;g.lineWidth=(.35+Math.random()*(dark?1.3:.8))*Q;
-        const yy=y+Math.random()*h,w=(Math.random()-.5)*h*.35;g.beginPath();g.moveTo(x,yy);g.bezierCurveTo(x+L*.33,yy+w,x+L*.66,yy-w,x+L,yy+w*.4);g.stroke()}
-      if(Math.random()<.3){const kx=x+L*(.15+Math.random()*.7),ky=y+h*(.3+Math.random()*.4);g.fillStyle="rgba(70,40,20,.22)";g.beginPath();g.ellipse(kx,ky,6*Q,2.6*Q,0,0,7);g.fill();
+      for(let k=0;k<40;k++){const dark=D()<.2;g.strokeStyle=`rgba(${dark?"70,45,25":"0,0,0"},${dark?.06+D()*.08:.025+D()*.05})`;g.lineWidth=(.35+D()*(dark?1.3:.8))*Q;
+        const yy=y+D()*h,w=(D()-.5)*h*.35;g.beginPath();g.moveTo(x,yy);g.bezierCurveTo(x+L*.33,yy+w,x+L*.66,yy-w,x+L,yy+w*.4);g.stroke()}
+      if(D()<.14){const kx=x+L*(.15+D()*.7),ky=y+h*(.3+D()*.4);g.fillStyle="rgba(70,40,20,.22)";g.beginPath();g.ellipse(kx,ky,6*Q,2.6*Q,0,0,7);g.fill();
         g.strokeStyle="rgba(70,40,20,.08)";g.lineWidth=Q;for(let r=1;r<4;r++){g.beginPath();g.ellipse(kx,ky,(6+r*7)*Q,(2.6+r*2.2)*Q,0,0,7);g.stroke()}}
       g.fillStyle="rgba(0,0,0,.17)";g.fillRect(x,y,1.3*Q,h);g.fillStyle="rgba(255,255,255,.12)";g.fillRect(x+1.3*Q,y,Q,h)});   // end joints: a fine line, not a groove
-    seams(8,.2);
+    seams(8,.15);
   }else if(kind==="tile"){
     /* 4x4 tiles: each a slightly different shade, soft bevel on the edges, grout lines between */
     const T=N/4,gr=3*Q;for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=244+Math.random()*9|0,x=i*T,y=j*T;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,T,T);
       g.fillStyle="rgba(255,255,255,.5)";g.fillRect(x+gr,y+gr,T-2*gr,1.5*Q);g.fillRect(x+gr,y+gr,1.5*Q,T-2*gr);
       g.fillStyle="rgba(0,0,0,.06)";g.fillRect(x+gr,y+T-gr-1.5*Q,T-2*gr,1.5*Q);g.fillRect(x+T-gr-1.5*Q,y+gr,1.5*Q,T-2*gr)}
-    noise(1500,.035,3);g.fillStyle="rgba(0,0,0,.2)";for(let i=0;i<4;i++){g.fillRect(i*T-gr/2,0,gr,N);g.fillRect(0,i*T-gr/2,N,gr)}
+    noise(2000,.035,1);g.fillStyle="rgba(0,0,0,.2)";for(let i=0;i<4;i++){g.fillRect(i*T-gr/2,0,gr,N);g.fillRect(0,i*T-gr/2,N,gr)}
     g.fillRect(N-gr/2,0,gr/2,N);g.fillRect(0,N-gr/2,N,gr/2);
   }else if(kind==="chevron"){
-    const cw=N/4,ph=N/12;
+    const cw=N/4,ph=N/12,sd=Array.from({length:48},seed);
     for(let c=0;c<4;c++){const x0=c*cw,dy=(c%2?-1:1)*cw*.9;
-      for(let y=-2*cw;y<N+2*cw;y+=ph){const v=222+Math.random()*33|0;g.fillStyle=`rgb(${v},${v},${v})`;
-        g.beginPath();g.moveTo(x0,y);g.lineTo(x0+cw,y+dy);g.lineTo(x0+cw,y+dy+ph);g.lineTo(x0,y+ph);g.closePath();g.fill();
-        g.strokeStyle="rgba(0,0,0,.24)";g.lineWidth=1.5*Q;g.stroke()}}
+      for(let j=-6;j<18;j++){const y=j*ph;dice(sd[c*12+(j+12)%12]);const v=222+D()*33|0;g.fillStyle=`rgb(${v},${v},${v})`;
+        const bd=()=>{g.beginPath();g.moveTo(x0,y);g.lineTo(x0+cw,y+dy);g.lineTo(x0+cw,y+dy+ph);g.lineTo(x0,y+ph);g.closePath()};bd();g.fill();
+        for(let k=0;k<6;k++){const o=ph*(.06+.88*D()),w=(D()-.5)*ph*.16;g.strokeStyle=`rgba(70,45,25,${.03+D()*.055})`;g.lineWidth=(.4+D()*.9)*Q;
+          g.beginPath();g.moveTo(x0,y+o);g.quadraticCurveTo(x0+cw/2,y+dy/2+o+w,x0+cw,y+dy+o);g.stroke()}   // grain follows the board
+        bd();g.strokeStyle="rgba(50,32,18,.2)";g.lineWidth=Q;g.stroke()}}
   }else if(kind==="vinyl"){
-    boards(5,.6,1,(x,y,L,h)=>{const v=234+Math.random()*18|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
-      g.strokeStyle="rgba(0,0,0,.035)";g.lineWidth=Q;for(let k=0;k<12;k++){g.beginPath();const yy=y+Math.random()*h;g.moveTo(x,yy);g.lineTo(x+L,yy+(Math.random()-.5)*4*Q);g.stroke()}
+    boards(5,.6,1,(x,y,L,h)=>{const v=234+D()*18|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,L,h);
+      g.strokeStyle="rgba(0,0,0,.035)";g.lineWidth=Q;for(let k=0;k<12;k++){g.beginPath();const yy=y+D()*h;g.moveTo(x,yy);g.lineTo(x+L,yy+(D()-.5)*4*Q);g.stroke()}
       g.fillStyle="rgba(0,0,0,.2)";g.fillRect(x,y,1.5*Q,h)});
-    seams(5,.22);
+    seams(5,.15);
   }else if(kind==="marble"){
-    /* veins: a wide soft haze with a thin line on top. each vein ends where it began, so it runs on into the next copy */
-    noise(800,.03,3);blotch(24,.018,60,160);g.lineCap=g.lineJoin="round";
-    for(let k=0;k<9;k++){const st=12+Math.random()*6|0,x0=Math.random()*N,pts=[[x0,0]];let x=x0;
-      for(let i=1;i<=st;i++){x+=(Math.random()-.5)*70*Q;pts.push([x,N*i/st])}const drift=(x-x0)/st;pts.forEach((p,i)=>p[0]-=drift*i);
-      const a=.05+Math.random()*.1;
+    /* veins: a wide soft haze with a thin line on top, all on the same slant. each one drifts exactly one copy over, so it runs on into the next */
+    noise(2500,.025,1);blotch(30,.03,60,180);g.lineCap=g.lineJoin="round";
+    for(let k=0;k<5;k++){const st=9+Math.random()*5|0,x0=Math.random()*N,pts=[[x0,0]];let x=x0;
+      for(let i=1;i<=st;i++){x+=(Math.random()-.5)*70*Q;pts.push([x,N*i/st])}const drift=(x-x0-N)/st;pts.forEach((p,i)=>p[0]-=drift*i);
+      const a=.05+Math.random()*.12;
       for(const ox of[0,-N,N]){const path=()=>{g.beginPath();g.moveTo(pts[0][0]+ox,0);for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i];g.quadraticCurveTo(p[0]+ox,p[1],(p[0]+q[0])/2+ox,(p[1]+q[1])/2)}g.lineTo(pts[pts.length-1][0]+ox,N)};
         path();g.strokeStyle=`rgba(80,80,90,${a*.35})`;g.lineWidth=(6+Math.random()*8)*Q;g.stroke();
         path();g.strokeStyle=`rgba(60,60,70,${a})`;g.lineWidth=(.6+Math.random()*1.4)*Q;g.stroke()}}
     g.strokeStyle="rgba(0,0,0,.16)";g.lineWidth=2*Q;for(let i=0;i<=2;i++){g.beginPath();g.moveTo(i*N/2,0);g.lineTo(i*N/2,N);g.moveTo(0,i*N/2);g.lineTo(N,i*N/2);g.stroke()}
-  }else if(kind==="concrete"){noise(5000,.06,4);noise(300,.04,30);blotch(30,.045,60,160)}
+  }else if(kind==="concrete"){   /* troweled: clouds in three sizes, a fine tooth, a few pinholes. no square specks, you could see them up close */
+    blotch(26,.05,90,220);blotch(60,.035,30,90);blotch(160,.03,8,26);noise(5000,.06,1);
+    for(let i=0;i<70;i++){const s=(1+Math.random()*1.6)*Q;g.fillStyle=`rgba(0,0,0,${.06+Math.random()*.1})`;wrap(Math.random()*N,Math.random()*N,2*s,(x,y)=>{g.beginPath();g.arc(x+s,y+s,s/2,0,7);g.fill()})}}
   else if(kind==="grain"){
-    for(let y=0;y<N;y+=Q){const v=230+Math.sin(y*.018/Q)*4+Math.sin(y*.071/Q)*2+Math.random()*6|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,N,Q)}
-    g.lineCap="round";for(let k=0;k<200;k++){g.strokeStyle=`rgba(70,45,20,${.03+Math.random()*.08})`;g.lineWidth=(.4+Math.random()*1.4)*Q;g.beginPath();
-      let x=-20,y=Math.random()*N;g.moveTo(x,y);while(x<N+20){const nx=x+60+Math.random()*80;g.quadraticCurveTo(x+30,y+(Math.random()-.5)*10,nx,y+(Math.random()-.5)*6);x=nx}g.stroke()}
-    for(let k=0;k<5;k++){const x=Math.random()*N,y=Math.random()*N;for(let r=1;r<7;r++){g.strokeStyle=`rgba(70,45,20,${.06})`;g.lineWidth=Q;g.beginPath();g.ellipse(x,y,r*9*Q,r*2.6*Q,0,0,7);g.stroke()}}
+    /* veneer: every line follows the same slow bend, like one slice of a tree. whole waves only, so it tiles */
+    const P=Math.PI*2/N,rn=[1,2,3].map(()=>Math.random()*6.28),bend=(x,y)=>(Math.sin(x*P+rn[0]+y*P)*9+Math.sin(x*P*2+rn[1]+y*P*2)*4)*Q,
+      ln=(y,a,w)=>{g.strokeStyle=`rgba(70,45,20,${a})`;g.lineWidth=w*Q;for(const o of[0,-N,N]){if(y+o<-20*Q||y+o>N+20*Q)continue;g.beginPath();for(let x=0;x<=N;x+=N/24)g[x?"lineTo":"moveTo"](x,y+o+bend(x,y));g.stroke()}};
+    g.fillStyle="rgb(238,238,238)";g.fillRect(0,0,N,N);
+    for(let k=0;k<26;k++)ln(Math.random()*N,.018+Math.random()*.022,10+Math.random()*26);      // wide soft bands
+    for(let k=0;k<230;k++)ln(Math.random()*N,.03+Math.random()*.07,.4+Math.random()*1.1);      // fine lines
+    g.lineCap="round";for(let k=0;k<900;k++){const x=Math.random()*N,y=Math.random()*N,l=(5+Math.random()*16)*Q;g.strokeStyle=`rgba(50,30,12,${.06+Math.random()*.1})`;g.lineWidth=.7*Q;g.beginPath();g.moveTo(x,y+bend(x,y));g.lineTo(x+l,y+bend(x+l,y));g.stroke()}   // pores
   }else if(kind==="mirror"){const gr=g.createLinearGradient(0,0,N*.4,N);gr.addColorStop(0,"#f1f5f8");gr.addColorStop(.55,"#c9d3db");gr.addColorStop(1,"#aab6c1");g.fillStyle=gr;g.fillRect(0,0,N,N);
     g.globalAlpha=.55;[[.18,.16],[.34,.06],[.62,.12]].forEach(([x,w])=>{const sg=g.createLinearGradient(0,0,N,0);sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(.5,"rgba(255,255,255,.9)");sg.addColorStop(1,"rgba(255,255,255,0)");
       g.save();g.translate(N*x,0);g.transform(1,0,-.45,1,0,0);g.fillStyle="#fff";g.fillRect(0,0,N*w,N);g.restore()});g.globalAlpha=1;
   }else if(kind==="fabric"){
-    /* upholstery weave, one foot across: little squares of three threads, turned every other square (basket weave).
-       each thread is darker at its edges and light along its middle, which the bump map reads as round threads.
-       then slubs (thicker bits of yarn) and a faint heather so it doesn't look printed */
+    /* linen, one foot across: single threads going over and under each other, each a touch lighter or darker than the next.
+       a thread is darker at its edges and light along its middle, which the bump map reads as round. then slubs and a faint heather */
+    const th=N/64,hv=[0,1].map(()=>Array.from({length:64},()=>228+Math.random()*20|0));g.fillStyle="rgb(200,200,200)";g.fillRect(0,0,N,N);
+    for(let cy=0;cy<64;cy++)for(let cx=0;cx<64;cx++){const x=cx*th,y=cy*th,hz=(cx+cy)%2===0,v=hv[hz?0:1][hz?cy:cx];
+      [[0,1,24],[.16,.68,9],[.34,.32,0]].forEach(([o,w,d])=>{const c=v-d;g.fillStyle=`rgb(${c},${c},${c})`;hz?g.fillRect(x,y+th*o,th,th*w):g.fillRect(x+th*o,y,th*w,th)})}
+    for(let i=0;i<300*Q*Q;i++){const lt=Math.random()<.5,hz=Math.random()<.5,L=(10+Math.random()*44)*Q;g.fillStyle=`rgba(${lt?"255,255,255":"0,0,0"},${.04+Math.random()*.07})`;
+      wrap(Math.random()*N,Math.random()*N,L,(x,y)=>hz?g.fillRect(x,y,L,1.6*Q):g.fillRect(x,y,1.6*Q,L))}
+    blotch(18,.02,60,180);noise(2500,.04,1)}
+  else if(kind==="wicker"){
+    /* basket: little squares of three strands, turned every other square */
     const cs=16*Q,th=cs/3;g.fillStyle="rgb(196,196,196)";g.fillRect(0,0,N,N);
     for(let cy=0;cy<N/cs;cy++)for(let cx=0;cx<N/cs;cx++){const x=cx*cs,y=cy*cs,hz=(cx+cy)%2===0;
       for(let t=0;t<3;t++){const v=232+Math.random()*16|0,o=t*th;
@@ -148,6 +164,13 @@ function floorMat(r,on){
   /* floors keep a real bump map: its crisp board seams don't survive as a normal map, and the floor is the look */
   return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:f==="carpet"?.25:f==="concrete"?.15:f==="wood"?.22:.35,color:lin(r.c),roughness:f==="marble"?.22:f==="tile"?.35:/wood|chevron|vinyl/.test(f)?.55:f==="concrete"?.85:.95});
 }
+/* door panel: a flat field set back into its frame. light comes from above, so the top and one side are in shadow and the bottom edge catches it */
+function panelTex(){
+  if(texCache.panel)return texCache.panel;
+  const c=document.createElement("canvas");c.width=128;c.height=192;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,128,192);
+  const ed=(x0,y0,x1,y1,w,h,x,y,a)=>{const q=g.createLinearGradient(x0,y0,x1,y1);q.addColorStop(0,`rgba(40,34,26,${a})`);q.addColorStop(.35,`rgba(40,34,26,${a*.35})`);q.addColorStop(1,"rgba(40,34,26,0)");g.fillStyle=q;g.fillRect(x,y,w,h)};
+  ed(0,0,0,14,128,14,0,0,.5);ed(0,0,9,0,9,192,0,0,.38);ed(128,0,121,0,7,192,121,0,.24);ed(0,192,0,187,128,5,0,187,.16);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=ANISO;KEEP.add(t);return texCache.panel=t}
 function keysTex(){
   if(texCache.keys)return texCache.keys;
   const c=document.createElement("canvas");c.width=1024;c.height=128;const g=c.getContext("2d"),n=52,w=1024/n;
@@ -199,7 +222,13 @@ function rgeo(w,h,d,r){
     sh.lineTo(x0+rc,y0+id);sh.quadraticCurveTo(x0,y0+id,x0,y0+id-rc);sh.lineTo(x0,y0+rc);sh.quadraticCurveTo(x0,y0,x0+rc,y0)}
   else{sh.moveTo(x0,y0);sh.lineTo(x0+iw,y0);sh.lineTo(x0+iw,y0+id);sh.lineTo(x0,y0+id);sh.lineTo(x0,y0)}
   const dep=Math.max(.001,h-2*r),g=new THREE.ExtrudeGeometry(sh,{depth:dep,bevelEnabled:true,bevelThickness:r,bevelSize:r,bevelSegments:2,curveSegments:3});
-  g.rotateX(-Math.PI/2);g.translate(0,-dep/2,0);KEEPG.add(g);RGEO.set(key,g);return g;
+  g.rotateX(-Math.PI/2);g.translate(0,-dep/2,0);
+  /* texture laid on from the side each face looks at, in feet (the ready-made one smears on the round edges). wood grain runs along the longer side */
+  const P=g.attributes.position,NN=g.attributes.normal,UV=g.attributes.uv,up=h>1.25*Math.max(w,d),o=(w*3.7+h*1.3+d*2.1)%1;
+  for(let k=0;k<P.count;k+=3){let ax=0,ay=0,az=0;for(let q=k;q<k+3;q++){ax+=NN.getX(q);ay+=NN.getY(q);az+=NN.getZ(q)}ax=Math.abs(ax);ay=Math.abs(ay);az=Math.abs(az);
+    for(let q=k;q<k+3;q++){const x=P.getX(q),y=P.getY(q),z=P.getZ(q);let a,b;
+      if(ay>=ax&&ay>=az)[a,b]=d>w?[z,x]:[x,z];else{const s=ax>az?z:x;[a,b]=up?[y,s]:[s,y]}UV.setXY(q,a+o,b+o)}}
+  KEEPG.add(g);RGEO.set(key,g);return g;
 }
 function box(parent,w,h,d,x,y,z,m,ud,noShadow){
   let geo=null;if(BOXR>0){const r=Math.min(BOXR,w/2-.005,h/2-.005,d/2-.005);if(r>=.015)geo=rgeo(w,h,d,r)}
@@ -241,7 +270,9 @@ function plush(parent,w,h,d,x,y,z,m,ud,r=.13,crown=0,puff=0){
 // cylinders repeat a lot (legs, knobs, lamp parts) and rebuild on every change: share one geometry per size
 const CGEO=new Map();
 function cylGeo(rt,rb,h){const key=rt.toFixed(3)+"|"+rb.toFixed(3)+"|"+h.toFixed(3);let g=CGEO.get(key);
-  if(!g){if(CGEO.size>600){CGEO.forEach(x=>x.dispose());CGEO.clear()}g=new THREE.CylinderGeometry(rt,rb,h,28);KEEPG.add(g);CGEO.set(key,g)}return g}
+  if(!g){if(CGEO.size>600){CGEO.forEach(x=>x.dispose());CGEO.clear()}g=new THREE.CylinderGeometry(rt,rb,h,28);
+    const UV=g.attributes.uv,R=Math.max(rt,rb),c=Math.max(1,Math.round(6.28*R)),up=h>2*R;for(let k=0;k<UV.count;k++){const u=UV.getX(k),v=UV.getY(k);if(k<58)up?UV.setXY(k,v*h,u*c):UV.setXY(k,u*c,v*h);else UV.setXY(k,u*2*R,v*2*R)}   // in feet too
+    KEEPG.add(g);CGEO.set(key,g)}return g}
 function cyl(parent,rt,rb,h,x,y,z,m,ud){const me=new THREE.Mesh(cylGeo(+rt,+rb,+h),m);me.position.set(x,y,z);me.castShadow=me.receiveShadow=true;me.userData=ud;parent.add(me);return me}
 const inRoom=(q,x,y)=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.d;
 const roomAt=(x,y)=>plan().rooms.find(q=>inRoom(q,x,y));
@@ -379,7 +410,7 @@ function beanGeo(ss){if(BEANG[ss])return BEANG[ss];
     if(y>-.28)y+=.012*Math.sin(x*26+z*7)*Math.sin(z*21-x*5);                                 // soft wrinkles
     p.setXYZ(k,x,y,z)}
   g.computeBoundingBox();const bb=g.boundingBox,sx=1/(bb.max.x-bb.min.x),sy=1/(bb.max.y-bb.min.y),sz=1/(bb.max.z-bb.min.z);
-  g.translate(0,-bb.min.y,0);g.scale(sx,sy,sz);g.computeVertexNormals();KEEPG.add(g);return BEANG[ss]=g}
+  g.translate(0,-bb.min.y,0);g.scale(sx,sy,sz);g.computeVertexNormals();{const u=g.attributes.uv;for(let k=0;k<u.count;k++)u.setXY(k,u.getX(k)*9,u.getY(k)*4)}KEEPG.add(g);return BEANG[ss]=g}
 /* which way a piece's parts point. ss: the side its back is on. sl: its one-sided parts (for beds and toilets the head end) */
 function sides(f,n){const b=f.b||autoB(f),sq=Math.abs(f.w-f.d)<1e-6,ew=b==="E"||b==="W",rot=sq?(longKind(n)?!ew:ew):f.d>f.w;
   let ss,sl;if(!rot){ss=b==="S"?1:-1;sl=b==="E"?1:-1}else{ss=b==="E"?1:-1;sl=b==="N"?1:-1}return{b,rot,ss,sl}}
@@ -753,9 +784,9 @@ function piece(f,i){
   }else if(/plant/.test(n)){
     const st=f.s?styleOf(f,"plant"):(H>3.4?"fiddle":H<1.2?"succulent":"monstera"),lf=mat(f.c,.75),lf2=mat(shade(f.c,.25),.75);lf.side=lf2.side=THREE.DoubleSide;
     const pr=Math.min(W*.32,st==="succulent"?.3:.75),ph=st==="succulent"?Math.min(.35,H*.5):Math.min(1.3,H*.3);
-    cyl(g,pr,pr*.78,ph,0,ph/2,0,mat("#d8cfc2",.75),ud);box(g,pr*1.6,.03,pr*1.6,0,ph-.04,0,mat("#4a3a2c",1),ud,true);
+    cyl(g,pr,pr*.78,ph,0,ph/2,0,mat("#d8cfc2",.75),ud);cyl(g,pr*.9,pr*.9,.02,0,ph+.001,0,mat("#4a3a2c",1),ud);
     let sd=(i+3)*48271;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
-    const leaf=(x,y,z,sx,sy,ry,rx,m)=>{const me=new THREE.Mesh(new THREE.SphereGeometry(.5,8,6),m);me.scale.set(sx,sy,sx*.18);me.position.set(x,y,z);me.rotation.set(rx,ry,0);me.castShadow=true;me.userData=ud;g.add(me)};
+    const leaf=(x,y,z,sx,sy,ry,rx,m)=>{const me=new THREE.Mesh(new THREE.SphereGeometry(.5,12,8),m);me.scale.set(sx,sy,sx*.18);me.position.set(x,y,z);me.rotation.set(rx,ry,0);me.castShadow=true;me.userData=ud;g.add(me)};
     if(st==="fiddle"){cyl(g,.05,.07,H-ph,0,ph+(H-ph)/2,0,mat("#6b5340",.9),ud);
       for(let k=0;k<16;k++){const t=.25+.75*k/15,a=k*2.4,r=.25+.35*rnd();leaf(Math.cos(a)*r,ph+(H-ph)*t,Math.sin(a)*r,.55,.75,a,.5,k%3?lf:lf2)}}
     else if(st==="snake"){for(let k=0;k<9;k++){const a=k*.7,r=.12*rnd(),h=(H-ph)*(.6+.4*rnd()),bl=new THREE.Mesh(new THREE.ConeGeometry(.11,h,4),k%2?lf:lf2);

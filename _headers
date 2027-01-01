@@ -26,6 +26,8 @@
   Cache-Control: no-cache
 /shapes.js
   Cache-Control: no-cache
+/pics.js
+  Cache-Control: no-cache
 /decor.js
   Cache-Control: no-cache
 /fast.js
@@ -35,6 +37,8 @@
 /walk.js
   Cache-Control: no-cache
 /sun.js
+  Cache-Control: no-cache
+/touch.js
   Cache-Control: no-cache
 /floor.js
   Cache-Control: no-cache

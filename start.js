@@ -328,14 +328,14 @@ function offsetScene(){const r=cv.getBoundingClientRect(),W=r.width,H=r.height;
 addEventListener("resize",()=>{if(PREVIEW)setTimeout(offsetScene,50)});
 function hideWaiting(){document.body.classList.remove("starting");if(!PREVIEW&&!ctl.autoRotate)return;
   const was=PREVIEW;PREVIEW=null;ctl.autoRotate=false;touchTip(2600);if(WH_SAVE!=null){$("wh").value=WH_SAVE;WH_SAVE=null}cam.clearViewOffset();cam.updateProjectionMatrix();if(was){build();renderCard()}frame(false,true)}
-new MutationObserver(()=>{if(startEl.hidden){hideWaiting();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
+new MutationObserver(()=>{if(startEl.hidden){hideWaiting();sunBack();try{sessionStorage.removeItem("apt3d-pane")}catch(_){}}}).observe(startEl,{attributes:true,attributeFilter:["hidden"]});
 /* the start screen is see-through, so close every panel and box first or they show behind it */
-function closeAll(){if(SUN)sunOn(false);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openHelp(false);
+function closeAll(){if(SUN)sunOn(false,true);if(VIEW)setView(false);if(WALK)exitWalk();if(MODE)setMode(MODE);if(pickCancel)pickCancel();openAdd(false);openHelp(false);
   closeBoxes();openHist(false);if(FP.on)fpClose(true);sel=null;renderCard()}
 function openStart(){closeAll();showWaiting();let back=null;try{back=sessionStorage.getItem("apt3d-pane")}catch(_){}pane(back==="stAi"?"stAi":"stHome");$("stErr").hidden=true;$("stX").hidden=FRESH;startEl.hidden=false;
   const b=startEl.querySelector(".stcard");if(b&&!TOUCH)b.focus()}
 function closeStart(){if(FRESH)return;startEl.hidden=true;if(P[cur]&&!P[cur].rooms.length)setTimeout(()=>fpOpen(),30)}
-function done(n,how){startEl.hidden=true;msg(`${how} · ${n} plan${n>1?"s":""} added to the plan menu`)}
+function done(n,how){startEl.hidden=true;msg(`${how} · ${n} plan${n>1?"s":""} added`)}
 
 startEl.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]"),tp=e.target.closest("[data-tpl]");if(go&&go.tagName==="A")e.preventDefault();
@@ -420,7 +420,7 @@ addEventListener("hashchange",openFromHash);
 if(!window.claude){
   /* on the real website the share box becomes "copy a link" (inside claude it keeps claude's own sharing) */
   $("shareBox").innerHTML=`<div class="hd"><h3>share this plan</h3><button id="shareX" class="xb" aria-label="close">${DELI}</button></div>
-    <p style="margin:0">the link holds a full copy of <b id="shName"></b>. whoever opens it gets their own copy to change. yours stays the same.</p>
+    <p style="margin:0">whoever opens the link gets their own copy of <b id="shName"></b>. yours stays the same.</p>
     <div class="row shl"><input id="shLink" readonly aria-label="share link"><button id="shCopy" class="pri">copy link</button><button id="shSend" hidden>send…</button></div>
     <p class="note" id="shInfo" style="margin:0"></p>
     <p class="note" style="margin:0">it's a snapshot: move something later and send a fresh link.</p>
@@ -447,7 +447,7 @@ if(!window.claude){
 /* ---------- #19 a floating icon follows the cursor when you drag a tile out of the add drawer ---------- */
 addEventListener("pointermove",e=>{const s=sdrag;let g=$("ighost");
   if(s&&!s.sticky&&s.i<0&&s.el&&Math.hypot(e.clientX-s.x,e.clientY-s.y)>=8){
-    if(!g){g=document.createElement("div");g.id="ighost";const sv=s.el.querySelector("svg");g.innerHTML=sv?sv.outerHTML:"";document.body.appendChild(g)}
+    if(!g){g=document.createElement("div");g.id="ighost";const sv=s.el.querySelector(".pic");g.innerHTML=sv?sv.innerHTML:"";document.body.appendChild(g)}
     g.style.transform=`translate(${e.clientX}px,${e.clientY}px)`}
   else if(g)g.remove()});
 ["pointerup","pointercancel"].forEach(t=>addEventListener(t,()=>{const g=$("ighost");if(g)g.remove()},true));
@@ -620,3 +620,4 @@ $("fixGo").onclick=()=>{try{const r=applyWallFix($("fixA").value);$("fixA").valu
     msg(`walls updated · ${r.rooms} rooms${r.fixed?` · lined up ${r.fixed}`:""}${r.dropped?` · removed ${r.dropped} door${r.dropped>1?"s":""} not on a wall`:""} · undo puts the old walls back`)}
   catch(err){$("fixErr").textContent="that didn't load: "+(err.message||"not valid json")+". ask the ai for the whole json in one code block, then paste again.";$("fixErr").hidden=false}};
 costTag();
+if(startEl.hidden)sunBack();   // time of day was left on last time

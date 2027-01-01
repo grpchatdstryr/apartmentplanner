@@ -65,7 +65,7 @@ function rugPiece(g,f,L,W,ud){
 
 /* ---------- things that sit on tables, dressers and shelves ---------- */
 const glowMat=()=>glowing(new THREE.MeshStandardMaterial({color:lin("#fff4dc"),emissive:lin("#ffd9a0"),emissiveIntensity:.8,side:THREE.DoubleSide}));
-const SPH=new Map();function sphGeo(r){let s=SPH.get(r);if(!s){s=new THREE.SphereGeometry(r,10,8);KEEPG.add(s);SPH.set(r,s)}return s}
+const SPH=new Map();function sphGeo(r){let s=SPH.get(r);if(!s){s=r>.05?new THREE.SphereGeometry(r,22,14):new THREE.SphereGeometry(r,10,8);KEEPG.add(s);SPH.set(r,s)}return s}
 function ball(par,r,x,y,z,m,ud){const me=new THREE.Mesh(sphGeo(r),m);me.position.set(x,y,z);me.castShadow=true;if(ud)me.userData=ud;par.add(me);return me}
 function decorPiece(g,f,n,L,W,H,ss,ud,i){
   const C=f.c||"#e9e4da",M=mat(C,.4);
@@ -87,7 +87,7 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
       const fm=new THREE.Mesh(sphGeo(.03),fl);fm.scale.set(1,2,1);fm.position.set(q*L/3,h+.05,0);g.add(fm);fp.push([q*L/3,h+.06,0])});
     candleGlow(g,fp,Math.max(.6,L*.9));
   }else if(/bowl/.test(n)){
-    const r=Math.min(L,W)/2,bw=new THREE.Mesh(new THREE.SphereGeometry(r,20,8,0,Math.PI*2,Math.PI/2,Math.PI/2),M);bw.material.side=THREE.DoubleSide;
+    const r=Math.min(L,W)/2,bw=new THREE.Mesh(new THREE.SphereGeometry(r,40,12,0,Math.PI*2,Math.PI/2,Math.PI/2),M);bw.material.side=THREE.DoubleSide;
     bw.scale.y=H/r;bw.position.y=H;bw.castShadow=true;bw.userData=ud;g.add(bw);
     [["#e9883a",0,0],["#9cbf4a",.6,.4],["#c8423a",-.5,.5]].forEach(([c,a,b])=>ball(g,r*.28,a*r*.45,H*.55+r*.15,b*r*.45,mat(c,.5),ud));
   }else if(/picture frame/.test(n)){
@@ -110,11 +110,14 @@ function decorPiece(g,f,n,L,W,H,ss,ud,i){
   }else if(/speaker/.test(n)){      // round smart speaker: fabric body, darker top
     const r=Math.min(L,W)*.45;cyl(g,r*.92,r,H*.94,0,H*.47,0,mat(C,.95),ud);cyl(g,r*.9,r*.92,H*.06,0,H*.97,0,mat(shade(C,.35),.5),ud);
   }else if(/\bmug\b/.test(n)){        // coffee mug with a handle
-    const r=Math.min(L,W)*.36;cyl(g,r,r*.92,H,0,H/2,0,M,ud);cyl(g,r*.86,r*.86,.005,0,H-.02,0,mat("#3b2a20",.4),ud);
+    const r=Math.min(L,W)*.36;const wl=(a,b,m)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(a,b,H,32,1,true),m);q.position.y=H/2;q.castShadow=true;q.userData=ud;g.add(q)},inn=mat(C,.5);inn.side=THREE.BackSide;
+    wl(r,r*.92,M);wl(r*.88,r*.82,inn);const rim=new THREE.Mesh(new THREE.RingGeometry(r*.88,r,32),M);rim.rotation.x=-Math.PI/2;rim.position.y=H;rim.userData=ud;g.add(rim);
+    cyl(g,r*.86,r*.86,.01,0,H*.8,0,mat("#3b2a20",.25),ud);   // open at the top, coffee inside
     const hd=new THREE.Mesh(new THREE.TorusGeometry(H*.22,.022,6,12,Math.PI),M);hd.rotation.z=-Math.PI/2;hd.position.set(r,H*.5,0);hd.userData=ud;g.add(hd);
   }else if(/floor basket/.test(n)){ // woven basket with a rolled blanket in it
-    const r=Math.min(L,W)/2,bm=mat(C,.95),bt=baseTex("fabric");KEEP.add(bt);bm.map=bt;
-    const b=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.82,H*.8,24,1,true),bm);b.material.side=THREE.DoubleSide;b.position.y=H*.4;b.castShadow=true;b.userData=ud;g.add(b);
+    const r=Math.min(L,W)/2,bm=mat(C,.95),bt=baseTex("wicker");KEEP.add(bt);bm.map=bt;
+    const bg=new THREE.CylinderGeometry(r,r*.82,H*.8,36,1,true),bu=bg.attributes.uv;for(let k=0;k<bu.count;k++)bu.setXY(k,bu.getX(k)*3,bu.getY(k)*.6);
+    const b=new THREE.Mesh(bg,bm);b.material.side=THREE.DoubleSide;b.position.y=H*.4;b.castShadow=true;b.userData=ud;g.add(b);
     cyl(g,r*.82,r*.82,.03,0,.015,0,bm,ud);
     const tm=throwMat({th:f.th||TEXTILE[(i||0)%TEXTILE.length][1]});[[-.3,.1],[.25,-.15]].forEach(([x,z],k)=>{const roll=cyl(g,r*.28,r*.28,H*.9,x*r,H*.62+k*.05,z*r,tm,ud);roll.rotation.z=(k?-.25:.3)});
   }else if(/blanket ladder/.test(n)){ // leans on the wall, a throw over one rung
