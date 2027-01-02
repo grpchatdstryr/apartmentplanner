@@ -101,6 +101,28 @@ function midRoom(p,d,e){const h=d.o==="h",q=.05;return[[-q,-q],[q,-q],[-q,q],[q,
 /* inside area of a whole room: its boxes, plus the strip where the wall between them would be */
 const roomArea=(p,r)=>matesOf(p,r).reduce((s,q)=>s+ISZ(q.w)*ISZ(q.d),0)+(r.j?joints(p).filter(q=>q.j===r.j).reduce((s,q)=>s+T*Math.max(0,q.b-q.a-T),0):0);
 const planArea=p=>soloRooms(p).reduce((s,r)=>s+roomArea(p,r),0);
+/* ---------- where the 1 ft grid goes ----------
+   each room counts from its own inside walls (top left), so a room that is 12 ft inside shows 12 whole squares. one origin for the
+   whole plan can't do that: every wall is T thick, so each next room would be off by a bit more. a joined room is one room with one
+   grid. only math here, in plan feet, so tests can check it. gridBuild draws it */
+const gridStep=()=>MET?50/CM:1;
+const gridRooms=p=>soloRooms(p).map(r=>{const B=matesOf(p,r);return{r,B,x:Math.min(...B.map(q=>q.x))+HT,y:Math.min(...B.map(q=>q.y))+HT}});
+const gridAt=(a,b,o,G=gridStep())=>{const out=[];for(let k=Math.ceil((a-o)/G-1e-3);k<=Math.floor((b-o)/G+1e-3);k++)out.push(o+k*G);return out};
+/* the stretches of a line that are inside a room, wall face to wall face. o "h": the line runs along x, at y = k */
+function gridRuns(B,o,k){const[a,w,c,d]=o==="h"?["x","w","y","d"]:["y","d","x","w"],e=.002,out=[];
+  B.filter(q=>k>q[c]-e&&k<q[c]+q[d]+e).map(q=>[q[a],q[a]+q[w]]).sort((m,n)=>m[0]-n[0]).forEach(([s,t])=>{const l=out[out.length-1];if(l&&s<=l[1]+.012)l[1]=Math.max(l[1],t);else out.push([s,t])});
+  return out.map(([s,t])=>[s+HT,t-HT])}
+/* floor lines of one room. a line needs floor on both its sides, so it stops at the face of a wall that sticks into the room */
+function gridFloor(R){const out=[];["v","h"].forEach(o=>{const[c,d]=o==="v"?["x","w"]:["y","d"];
+    gridAt(R[c],Math.max(...R.B.map(q=>q[c]+q[d]))-HT,R[c]).forEach(k=>{const A=gridRuns(R.B,o,k-HT),Z=gridRuns(R.B,o,k+HT);
+      A.forEach(m=>Z.forEach(n=>{const a=Math.max(m[0],n[0]),b=Math.min(m[1],n[1]);if(b-a>.02)out.push({o,k,a,b})}))})});return out}
+/* side s of a wall piece: which stretch belongs to which room, and where that room's floor lines meet it */
+const gridWall=(L,w,s)=>L.flatMap(R=>gridRuns(R.B,w.o,w.k+s*(HT+.01)).map(([a,b])=>[Math.max(a,w.a),Math.min(b,w.b)]).filter(([a,b])=>b-a>.02).map(([a,b])=>({a,b,at:gridAt(a,b,w.o==="h"?R.x:R.y)})));
+/* ruler numbers: every foot (every meter), outside each room's top and left wall where no other room is in the way */
+function gridNums(p,L){const out=[],RS=MET?100/CM:1,room=(x,y)=>p.rooms.some(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.d);
+  L.forEach(R=>[["x","w","y","d"],["y","d","x","w"]].forEach(([a,w,c,d])=>gridAt(R[a]+RS,Math.max(...R.B.map(q=>q[a]+q[w]))-HT,R[a],RS).forEach(v=>{
+    const q=R.B.filter(q=>v>=q[a]&&v<=q[a]+q[w]).sort((m,n)=>m[c]-n[c])[0];if(!q)return;
+    const x=a==="x"?v:q.x-.45,y=a==="x"?q.y-.4:v;if(!room(x,y))out.push({n:Math.round((v-R[a])/RS),x,y,top:a==="x"})})));return out}
 /* room sizes are INSIDE sizes, wall face to wall face. walls are T thick and sit centered on room edges,
    so a room's inside is w - T. ISZ = the inside size people see and type.
    expandPlan takes a layout typed as inside sizes (rooms touching, no space for walls) and makes every room
@@ -704,8 +726,8 @@ function build(){
 
 /* ---------- 1 ft grid ----------
    webgl lines are always 1 px, too faint, so each line is also a thin flat strip: 1 ft lines ½″ wide, 5 ft lines 1″.
-   strips sit on each room's floor (not the ground around it) and on wall faces.
-   dark floors get light lines. ruler numbers every 5 ft run along the top and left edge, like a tape on the floor. */
+   strips sit on each room's floor (not the ground around it) and on wall faces. where they go: gridRooms and friends, above.
+   dark floors get light lines. ruler numbers run along each room's outside top and left wall, like a tape on the floor. */
 const lum=h=>{const n=parseInt(String(h||"").replace("#",""),16);return isNaN(n)?.7:(.2126*((n>>16)&255)+.7152*((n>>8)&255)+.0722*(n&255))/255};
 const RULER=new Map(),RULERG=new THREE.PlaneGeometry(.7,.35);RULERG.rotateX(-Math.PI/2);KEEPG.add(RULERG);
 function rulerTex(t,light){const key=t+(light?"l":"d");if(RULER.has(key))return RULER.get(key);
@@ -715,17 +737,15 @@ function rulerTex(t,light){const key=t+(light?"l":"d");if(RULER.has(key))return 
 function gridBuild(p,b,cx,cy,WR,dark){
   const B={d1:[],d5:[],l1:[],l5:[]},W1=.012,W5=.012,y=FLOOR+.025,V=(x,yy,z)=>new THREE.Vector3(x,yy,z);
   const seg=(k,A,Bp,N)=>B[k].push(A,Bp,N);
-  /* floor: lines every foot (every 50 cm in metric) from the plan's top-left, only inside rooms */
-  const ox=Math.floor(b.x0),oy=Math.floor(b.y0),ix=v=>Math.round(v*1e3)/1e3,G=MET?50/CM:1;
-  const at=(a,c,o,lo=-1e9)=>{const out=[];for(let k=Math.max(lo,Math.ceil(ix((a-o)/G)));k<=Math.floor(ix((c-o)/G));k++)out.push(o+k*G);return out};
-  p.rooms.forEach(r=>{const L=lum(r.c||(SWATCH[floorOf(r)]||[[0,"#bbbbbb"]])[0][1])<.42?"l":"d",k=L+"1";
-    at(r.x,r.x+r.w,ox).forEach(x=>seg(k,V(x-cx,y,r.y-cy),V(x-cx,y,r.y+r.d-cy),V(W1,0,0)));
-    at(r.y,r.y+r.d,oy).forEach(z=>seg(k,V(r.x-cx,y,z-cy),V(r.x+r.w-cx,y,z-cy),V(0,0,W1)))});
-  /* wall faces: 1 ft lines along the wall and up from the floor, offset off the face so they don't flicker */
-  WR.forEach(r=>[1,-1].forEach(s=>{if(!roomOnSide(p,r.o,r.k,(r.a+r.b)/2,s))return;
+  const L=gridRooms(p);
+  /* floor: lines every foot (every 50 cm in metric) from each room's inside corner */
+  L.forEach(R=>{const r=R.r,k=(lum(r.c||(SWATCH[floorOf(r)]||[[0,"#bbbbbb"]])[0][1])<.42?"l":"d")+"1";
+    gridFloor(R).forEach(l=>l.o==="v"?seg(k,V(l.k-cx,y,l.a-cy),V(l.k-cx,y,l.b-cy),V(W1,0,0)):seg(k,V(l.a-cx,y,l.k-cy),V(l.b-cx,y,l.k-cy),V(0,0,W1)))});
+  /* wall faces: the same lines going up the wall, and 1 ft lines up from the floor. offset off the face so they don't flicker */
+  WR.forEach(r=>[1,-1].forEach(s=>gridWall(L,r,s).forEach(g=>{
     const f=r.k+s*(HT+.012),P=(al,h)=>r.o==="h"?V(al-cx,FLOOR+h,f-cy):V(f-cx,FLOOR+h,al-cy),along=w=>r.o==="h"?V(w,0,0):V(0,0,w);
-    at(r.a,r.b,r.o==="h"?ox:oy).forEach(i=>seg("d1",P(i,r.y0),P(i,r.y1),along(W1)));
-    at(r.y0,r.y1,0,1).forEach(h=>seg("d1",P(r.a,h),P(r.b,h),V(0,W1,0)))}));
+    g.at.forEach(i=>seg("d1",P(i,r.y0),P(i,r.y1),along(W1)));
+    gridAt(Math.max(r.y0,gridStep()),r.y1,0).forEach(h=>seg("d1",P(g.a,h),P(g.b,h),V(0,W1,0)))})));
   const COL={d:0x5c6066,l:0xe6e7ea},OP={d1:.2,d5:.2,l1:.18,l5:.18};
   Object.keys(B).forEach(k=>{const a=B[k];if(!a.length)return;
     const pos=new Float32Array(a.length/3*18),lp=new Float32Array(a.length/3*6);let n=0,m=0;
@@ -740,9 +760,7 @@ function gridBuild(p,b,cx,cy,WR,dark){
     const l=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({...mt,opacity:OP[k]*.7}));l.renderOrder=3;l.raycast=()=>{};group.add(l)});
   /* ruler numbers on the ground just outside the plan */
   const light=dark,rm=t=>new THREE.MeshBasicMaterial({map:rulerTex(t,light),transparent:true,depthWrite:false,toneMapped:false});
-  const RS=MET?100/CM:1,rt=k=>MET?k+" m":k+"′";   // a number every foot, or every meter
-  for(let k=0;ox+k*RS<=Math.ceil(b.x1);k++){const x=ox+k*RS,m=new THREE.Mesh(RULERG,rm(rt(k)));m.position.set(x-cx,.012,b.y0-cy-.4);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
-  for(let k=1;oy+k*RS<=Math.ceil(b.y1);k++){const z=oy+k*RS,m=new THREE.Mesh(RULERG,rm(rt(k)));m.position.set(b.x0-cx-.45,.012,z-cy);m.renderOrder=3;m.raycast=()=>{};group.add(m)}
+  gridNums(p,L).forEach(q=>{const m=new THREE.Mesh(RULERG,rm(q.n+(MET?" m":"′")));m.position.set(q.x-cx,.012,q.y-cy);m.renderOrder=3;m.raycast=()=>{};group.add(m)});
 }
 
 /* camera */
